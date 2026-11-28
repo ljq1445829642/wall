@@ -1,0 +1,355 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CampfireModal, EventModal, ShopModal } from './components/AdventureModals';
+import { ExpeditionMapModal } from './components/ExpeditionMapModal';
+import {
+  ArmoryModal,
+  AugmentDraftModal,
+  GameOverModal,
+  LeaderboardModal,
+  PauseModal,
+} from './components/GameModals';
+import { HudOverlay } from './components/HudOverlay';
+import { TitleOverlay } from './components/TitleOverlay';
+import { INITIAL_LIVES, MAX_LIVES } from './game/constants';
+import { PrismBreakerEngine } from './game/engine';
+import {
+  getBestLeaderboardScore,
+  loadLeaderboard,
+  saveLeaderboardScore,
+} from './game/leaderboard';
+import { bankRunProgress, loadMetaState, purchaseMetaUpgrade } from './game/meta';
+import {
+  AugmentId,
+  HudSnapshot,
+  LeaderboardEntry,
+  MetaState,
+  MetaUpgradeId,
+} from './game/types';
+
+export default function App() {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const engineRef = useRef<PrismBreakerEngine | null>(null);
+
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>(() => loadLeaderboard());
+  const [metaState, setMetaState] = useState<MetaState>(() => loadMetaState());
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showArmory, setShowArmory] = useState(false);
+  const [muted, setMuted] = useState(false);
+
+  const initialBest = getBestLeaderboardScore(leaderboard);
+  const [hud, setHud] = useState<HudSnapshot>({
+    phase: 'title',
+    score: 0,
+    bestScore: initialBest,
+    stage: 1,
+    nodeTitle: '远征前线',
+    nodeHazard: '',
+    lives: INITIAL_LIVES,
+    maxLives: MAX_LIVES,
+    gold: 60,
+    combo: 0,
+    maxCombo: 0,
+    maxBallRally: 0,
+    parriesCount: 0,
+    shardsEarned: 0,
+    totalShards: metaState.shards,
+    isBossStage: false,
+    bossName: '',
+    bossHp: 0,
+    bossMaxHp: 0,
+    laserTime: 0,
+    wideTime: 0,
+    shieldTime: 0,
+    parryCooldown: 0,
+    parryActive: false,
+    blockActive: false,
+    dashCooldown: 0,
+    dashActive: false,
+    ballStuck: true,
+    stageBannerText: '',
+    stageBannerTimer: 0,
+    actionCalloutText: '',
+    actionCalloutTimer: 0,
+    outcome: 'none',
+    bricksCleared: 0,
+    enemiesDefeated: 0,
+    bossesDefeated: 0,
+    activeAugments: {},
+    activeRelics: [],
+    activeCurses: [],
+    draftChoices: [],
+    expeditionMap: null,
+    activeEvent: null,
+    shopItems: [],
+    campfireDone: false,
+    forgeBonusDamage: 0,
+  });
+
+  useEffect(() => {
+    const mountEl = mountRef.current;
+    if (!mountEl) return;
+
+    const entries = loadLeaderboard();
+    const initialMeta = loadMetaState();
+    const best = getBestLeaderboardScore(entries);
+
+    const engine = new PrismBreakerEngine(
+      mountEl,
+      best,
+      initialMeta,
+      (snapshot) => setHud(snapshot),
+      (isMuted) => setMuted(isMuted),
+      (runResult) => {
+        setMetaState((prev) => {
+          const updated = bankRunProgress(prev, {
+            shardsEarned: runResult.shardsEarned,
+            stageReached: runResult.stage,
+            bossesDefeated: runResult.bossesDefeated,
+          });
+          engine.updateMetaState(updated);
+          return updated;
+        });
+      }
+    );
+
+    engineRef.current = engine;
+    engine.mount();
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('autostart') === '1') {
+      const stageParam = Number(params.get('stage') || '1');
+      const startStage = Number.isFinite(stageParam) && stageParam >= 1 ? Math.floor(stageParam) : 1;
+      engine.startNewGame(startStage, false);
+    } else if (params.get('map') === '1') {
+      engine.startNewGame(0, false);
+    }
+
+    return () => {
+      engine.destroy();
+      engineRef.current = null;
+    };
+  }, []);
+
+  const handleStartExpedition = useCallback(() => {
+    setShowLeaderboard(false);
+    setShowArmory(false);
+    engineRef.current?.startNewGame(0);
+  }, []);
+
+  const handleSelectMapNode = useCallback((nodeId: string) => {
+    engineRef.current?.selectMapNode(nodeId);
+  }, []);
+
+  const handlePause = useCallback(() => {
+    engineRef.current?.pauseGame();
+  }, []);
+
+  const handleResume = useCallback(() => {
+    engineRef.current?.resumeGame();
+    engineRef.current?.getCanvas().focus();
+  }, []);
+
+  const handleQuitToTitle = useCallback(() => {
+    setShowArmory(false);
+    engineRef.current?.returnToTitle();
+  }, []);
+
+  const handleToggleMute = useCallback(() => {
+    engineRef.current?.toggleMute();
+  }, []);
+
+  const handleParry = useCallback(() => {
+    engineRef.current?.triggerParry();
+    engineRef.current?.getCanvas().focus();
+  }, []);
+
+  const handleDash = useCallback(() => {
+    engineRef.current?.triggerDash();
+    engineRef.current?.getCanvas().focus();
+  }, []);
+
+  const handleSelectAugment = useCallback((augmentId: AugmentId) => {
+    engineRef.current?.selectAugment(augmentId);
+  }, []);
+
+  const handleChooseEventOption = useCallback((choiceId: string) => {
+    engineRef.current?.chooseEventOption(choiceId);
+  }, []);
+
+  const handleFinishEvent = useCallback(() => {
+    engineRef.current?.finishEvent();
+  }, []);
+
+  const handleBuyShopItem = useCallback((itemId: string) => {
+    engineRef.current?.buyShopItem(itemId);
+  }, []);
+
+  const handleLeaveShop = useCallback(() => {
+    engineRef.current?.leaveShop();
+  }, []);
+
+  const handleCampfireAction = useCallback((action: 'rest' | 'forge' | 'meditate' | 'cleanse') => {
+    engineRef.current?.chooseCampfireAction(action);
+  }, []);
+
+  const handleLeaveCampfire = useCallback(() => {
+    engineRef.current?.leaveCampfire();
+  }, []);
+
+  const handlePurchaseUpgrade = useCallback((upgradeId: MetaUpgradeId) => {
+    setMetaState((prev) => {
+      const { nextState, purchased } = purchaseMetaUpgrade(prev, upgradeId);
+      if (purchased) {
+        engineRef.current?.updateMetaState(nextState);
+      }
+      return nextState;
+    });
+  }, []);
+
+  const handleSaveScore = useCallback(
+    (name: string): LeaderboardEntry | null => {
+      const { entries, savedEntry } = saveLeaderboardScore({
+        name,
+        score: hud.score,
+        stage: hud.stage,
+      });
+      setLeaderboard(entries);
+      engineRef.current?.setBestScore(getBestLeaderboardScore(entries));
+      return savedEntry;
+    },
+    [hud.score, hud.stage]
+  );
+
+  // Bind Enter / Space on Title screen to open Expedition Map when no modal is open
+  useEffect(() => {
+    if (hud.phase !== 'title' || showLeaderboard || showArmory) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Enter' || e.code === 'Space') {
+        e.preventDefault();
+        handleStartExpedition();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [hud.phase, showLeaderboard, showArmory, handleStartExpedition]);
+
+  const showCombatHud = hud.phase === 'playing' || hud.phase === 'paused';
+
+  return (
+    <main className="relative h-full w-full overflow-hidden bg-[#0b0d14]">
+      {/* Isolated Three.js WebGL Mount — never unmounts on HUD updates */}
+      <div ref={mountRef} className="absolute inset-0 cursor-crosshair" />
+
+      {hud.phase === 'title' && (
+        <TitleOverlay
+          bestScore={hud.bestScore}
+          shards={metaState.shards}
+          muted={muted}
+          onStart={handleStartExpedition}
+          onOpenArmory={() => setShowArmory(true)}
+          onOpenLeaderboard={() => setShowLeaderboard(true)}
+          onToggleMute={handleToggleMute}
+        />
+      )}
+
+      {showCombatHud && (
+        <HudOverlay
+          hud={hud}
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onPause={handlePause}
+          onParry={handleParry}
+          onDash={handleDash}
+        />
+      )}
+
+      {hud.phase === 'map' && hud.expeditionMap && (
+        <ExpeditionMapModal
+          hud={hud}
+          expeditionMap={hud.expeditionMap}
+          onSelectNode={handleSelectMapNode}
+          onOpenArmory={() => setShowArmory(true)}
+          onQuitToTitle={handleQuitToTitle}
+        />
+      )}
+
+      {hud.phase === 'event' && hud.activeEvent && (
+        <EventModal
+          event={hud.activeEvent}
+          lives={hud.lives}
+          gold={hud.gold}
+          onChoose={handleChooseEventOption}
+          onContinue={handleFinishEvent}
+        />
+      )}
+
+      {hud.phase === 'shop' && (
+        <ShopModal
+          items={hud.shopItems}
+          gold={hud.gold}
+          lives={hud.lives}
+          maxLives={hud.maxLives}
+          activeCursesCount={hud.activeCurses.length}
+          onBuy={handleBuyShopItem}
+          onLeave={handleLeaveShop}
+        />
+      )}
+
+      {hud.phase === 'campfire' && (
+        <CampfireModal
+          lives={hud.lives}
+          maxLives={hud.maxLives}
+          forgeBonusDamage={hud.forgeBonusDamage}
+          activeCursesCount={hud.activeCurses.length}
+          campfireDone={hud.campfireDone}
+          onAction={handleCampfireAction}
+          onLeave={handleLeaveCampfire}
+        />
+      )}
+
+      {showLeaderboard && hud.phase === 'title' && (
+        <LeaderboardModal
+          entries={leaderboard}
+          onClose={() => setShowLeaderboard(false)}
+        />
+      )}
+
+      {showArmory && (
+        <ArmoryModal
+          meta={metaState}
+          onUpgrade={handlePurchaseUpgrade}
+          onClose={() => setShowArmory(false)}
+        />
+      )}
+
+      {hud.phase === 'draft' && (
+        <AugmentDraftModal
+          stage={hud.stage}
+          choices={hud.draftChoices}
+          activeAugments={hud.activeAugments}
+          onSelect={handleSelectAugment}
+        />
+      )}
+
+      {hud.phase === 'paused' && (
+        <PauseModal
+          hud={hud}
+          onResume={handleResume}
+          onRestart={handleStartExpedition}
+          onQuitToTitle={handleQuitToTitle}
+        />
+      )}
+
+      {(hud.phase === 'gameover' || hud.phase === 'victory') && (
+        <GameOverModal
+          hud={hud}
+          leaderboard={leaderboard}
+          onSaveScore={handleSaveScore}
+          onOpenArmory={() => setShowArmory(true)}
+          onPlayAgain={handleStartExpedition}
+          onQuitToTitle={handleQuitToTitle}
+        />
+      )}
+    </main>
+  );
+}

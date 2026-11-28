@@ -1,0 +1,357 @@
+import {
+  ARENA_HEIGHT,
+  ARENA_TOP_RAIL,
+  ARENA_WALL_MARGIN,
+  ARENA_WIDTH,
+  BALL_MAX_SPEED,
+  MAX_ACTIVE_BALLS,
+  PADDLE_BASE_WIDTH,
+  PADDLE_STUN_WIDTH,
+  PADDLE_WIDE_WIDTH,
+  RALLY_MAX_STACKS_BASE,
+  RALLY_SPEED_STEP,
+} from './constants';
+import { Ball, BossEntity, Brick, EnemyEntity, EnemyProjectile, Paddle, PowerUpKind } from './types';
+
+export function clamp(val: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, val));
+}
+
+export function getEffectivePaddleWidth(paddle: Paddle): number {
+  const base = paddle.baseWidth || PADDLE_BASE_WIDTH;
+  if (paddle.stunTimer > 0) return Math.round(base * (PADDLE_STUN_WIDTH / PADDLE_BASE_WIDTH));
+  if (paddle.wideTimer > 0) return Math.round(base * (PADDLE_WIDE_WIDTH / PADDLE_BASE_WIDTH));
+  return base;
+}
+
+export function clampPaddlePosition(paddle: Paddle): void {
+  const half = paddle.width * 0.5;
+  const minX = ARENA_WALL_MARGIN + half;
+  const maxX = ARENA_WIDTH - ARENA_WALL_MARGIN - half;
+  paddle.x = clamp(paddle.x, minX, maxX);
+}
+
+export function enforceMinimumVerticalVelocity(ball: Ball): void {
+  const minVy = ball.speed * 0.28;
+  if (Math.abs(ball.vy) < minVy) {
+    const signY = ball.vy >= 0 ? 1 : -1;
+    const signX = ball.vx >= 0 ? 1 : -1;
+    ball.vy = signY * minVy;
+    const rem = Math.max(1, ball.speed * ball.speed - ball.vy * ball.vy);
+    ball.vx = signX * Math.sqrt(rem);
+  }
+}
+
+/**
+ * Reflects ball off warrior paddle with contact-offset angle + momentum escalation:
+ * Continuous catches increment ball.rallyCount, accelerating speed and raising damage!
+ * If Parry or Dash is active on impact, ball enters Charged Strike mode.
+ */
+export function reflectBallOffPaddle(
+  ball: Ball,
+  paddle: Paddle,
+  maxRallyStacks = RALLY_MAX_STACKS_BASE
+): boolean {
+  const halfW = paddle.width * 0.5;
+  const paddleTop = paddle.y;
+  const paddleBottom = paddle.y + paddle.height;
+
+  const withinX = ball.x + ball.radius >= paddle.x - halfW && ball.x - ball.radius <= paddle.x + halfW;
+  const withinY = ball.y + ball.radius >= paddleTop && ball.y - ball.radius <= paddleBottom;
+
+  if (!withinX || !withinY || ball.vy <= 0) {
+    return false;
+  }
+
+  const rel = clamp((ball.x - paddle.x) / Math.max(1, halfW), -1, 1);
+  const maxAngle = Math.PI * 0.37;
+  const angle = rel * maxAngle;
+
+  const isActionStrike = paddle.parryTimer > 0 || paddle.dashTimer > 0;
+  ball.charged = isActionStrike;
+  ball.rallyCount = Math.min(maxRallyStacks, (ball.rallyCount ?? 0) + 1);
+
+  const speedGain = ball.speed * RALLY_SPEED_STEP + (isActionStrike ? 42 : 4);
+  ball.speed = Math.min(BALL_MAX_SPEED, ball.speed + speedGain);
+
+  const vx = Math.sin(angle) * ball.speed + paddle.vx * 0.14;
+  const vy = -Math.cos(angle) * ball.speed;
+
+  const mag = Math.hypot(vx, vy) || 1;
+  ball.vx = (vx / mag) * ball.speed;
+  ball.vy = (vy / mag) * ball.speed;
+  enforceMinimumVerticalVelocity(ball);
+
+  ball.y = paddleTop - ball.radius - 0.5;
+  return true;
+}
+
+export interface RectHit {
+  collided: boolean;
+  normalX: number;
+  normalY: number;
+}
+
+export function checkCircleRectCollision(
+  cx: number,
+  cy: number,
+  radius: number,
+  rx: number,
+  ry: number,
+  rw: number,
+  rh: number
+): RectHit {
+  const closestX = clamp(cx, rx, rx + rw);
+  const closestY = clamp(cy, ry, ry + rh);
+  const dx = cx - closestX;
+  const dy = cy - closestY;
+  const distSq = dx * dx + dy * dy;
+
+  if (distSq > radius * radius) {
+    return { collided: false, normalX: 0, normalY: 0 };
+  }
+
+  const overlapLeft = cx + radius - rx;
+  const overlapRight = rx + rw - (cx - radius);
+  const overlapTop = cy + radius - ry;
+  const overlapBottom = ry + rh - (cy - radius);
+
+  const minOverlapX = Math.min(overlapLeft, overlapRight);
+  const minOverlapY = Math.min(overlapTop, overlapBottom);
+
+  if (minOverlapX < minOverlapY) {
+    return {
+      collided: true,
+      normalX: overlapLeft < overlapRight ? -1 : 1,
+      normalY: 0,
+    };
+  }
+  return {
+    collided: true,
+    normalX: 0,
+    normalY: overlapTop < overlapBottom ? -1 : 1,
+  };
+}
+
+export function applyWallCollisions(
+  ball: Ball,
+  shieldActive: boolean
+): { hitWall: boolean; hitShield: boolean; lost: boolean } {
+  let hitWall = false;
+  let hitShield = false;
+  let lost = false;
+
+  const leftBound = ARENA_WALL_MARGIN + ball.radius;
+  const rightBound = ARENA_WIDTH - ARENA_WALL_MARGIN - ball.radius;
+  const topBound = ARENA_TOP_RAIL + ball.radius;
+
+  if (ball.x < leftBound) {
+    ball.x = leftBound;
+    ball.vx = Math.abs(ball.vx);
+    hitWall = true;
+  } else if (ball.x > rightBound) {
+    ball.x = rightBound;
+    ball.vx = -Math.abs(ball.vx);
+    hitWall = true;
+  }
+
+  if (ball.y < topBound) {
+    ball.y = topBound;
+    ball.vy = Math.abs(ball.vy);
+    hitWall = true;
+  }
+
+  if (shieldActive && ball.y + ball.radius >= ARENA_HEIGHT - 14 && ball.vy > 0) {
+    ball.y = ARENA_HEIGHT - 14 - ball.radius;
+    ball.vy = -Math.abs(ball.vy);
+    enforceMinimumVerticalVelocity(ball);
+    hitShield = true;
+  } else if (ball.y - ball.radius > ARENA_HEIGHT + 16) {
+    lost = true;
+  }
+
+  return { hitWall, hitShield, lost };
+}
+
+export function spawnMultiBalls(
+  balls: Ball[],
+  nextId: () => number,
+  maxBalls: number = MAX_ACTIVE_BALLS
+): Ball[] {
+  const result = [...balls];
+  const active = balls.filter((b) => !b.stuckToPaddle);
+  const sources = active.length > 0 ? active : balls;
+
+  for (const src of sources) {
+    if (result.length >= maxBalls) break;
+    const baseAngle = Math.atan2(src.vy, src.vx);
+    const offsets = [-0.38, 0.38];
+    for (const offset of offsets) {
+      if (result.length >= maxBalls) break;
+      const angle = baseAngle + offset;
+      const clone: Ball = {
+        id: nextId(),
+        x: src.x,
+        y: src.y,
+        vx: Math.cos(angle) * src.speed,
+        vy: Math.sin(angle) * src.speed,
+        radius: src.radius,
+        speed: src.speed,
+        stuckToPaddle: false,
+        paddleOffset: 0,
+        charged: src.charged,
+        rallyCount: src.rallyCount ?? 0,
+        trail: [],
+      };
+      enforceMinimumVerticalVelocity(clone);
+      result.push(clone);
+    }
+  }
+  return result;
+}
+
+export function findExplosiveChainTargets(origin: Brick, bricks: Brick[], radius = 96): Brick[] {
+  const ox = origin.x + origin.width * 0.5;
+  const oy = origin.y + origin.height * 0.5;
+  return bricks.filter((b) => {
+    if (b.id === origin.id || b.dying || b.kind === 'steel') return false;
+    const bx = b.x + b.width * 0.5;
+    const by = b.y + b.height * 0.5;
+    return Math.hypot(bx - ox, by - oy) <= radius;
+  });
+}
+
+export function rollPowerUpKind(lives: number, maxLives: number, rand: () => number = Math.random): PowerUpKind {
+  const r = rand();
+  if (lives < maxLives && r < 0.09) return 'life';
+  if (r < 0.36) return 'multiball';
+  if (r < 0.62) return 'laser';
+  if (r < 0.83) return 'wide';
+  return 'shield';
+}
+
+export function countRemainingClearableBricks(bricks: Brick[]): number {
+  let count = 0;
+  for (const b of bricks) {
+    if (!b.dying && b.kind !== 'steel') count++;
+  }
+  return count;
+}
+
+export function applyPowerUpMagnet(
+  dropX: number,
+  dropY: number,
+  paddleX: number,
+  paddleY: number,
+  magnetStrength: number,
+  dt: number
+): { vx: number; vyBoost: number } {
+  if (magnetStrength <= 0) return { vx: 0, vyBoost: 0 };
+  const dx = paddleX - dropX;
+  const dy = paddleY - dropY;
+  const dist = Math.hypot(dx, dy);
+  if (dist > 340 || dist < 1) return { vx: 0, vyBoost: 0 };
+  const pull = (1 - dist / 340) * magnetStrength;
+  return {
+    vx: (dx / dist) * pull * dt,
+    vyBoost: Math.max(0, (dy / dist) * pull * 0.35 * dt),
+  };
+}
+
+/**
+ * Checks if an incoming enemy projectile hits the player's active Parry Shield Arc and reflects it upward.
+ */
+export function checkParryDeflect(proj: EnemyProjectile, paddle: Paddle): boolean {
+  if (paddle.parryTimer <= 0 || proj.deflected) return false;
+  const parryRadiusW = paddle.width * 0.66;
+  const dx = proj.x - paddle.x;
+  const dy = proj.y - (paddle.y - 6);
+  if (Math.abs(dx) <= parryRadiusW && dy >= -36 && dy <= 28) {
+    proj.deflected = true;
+    proj.vy = -720;
+    proj.vx = clamp(dx * 3.2, -260, 260);
+    proj.damage = 3;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Updates monster patrol & dive movement; returns true when monster finishes telegraph and should execute attack.
+ */
+export function updateEnemyMovement(
+  enemy: EnemyEntity,
+  paddleX: number,
+  dt: number,
+  cadenceScale = 1
+): 'none' | 'fire' | 'dive_start' {
+  if (enemy.dying) return 'none';
+
+  const half = enemy.width * 0.5;
+  const minX = ARENA_WALL_MARGIN + 22 + half;
+  const maxX = ARENA_WIDTH - ARENA_WALL_MARGIN - 22 - half;
+
+  if (enemy.diving) {
+    enemy.y += enemy.vy * dt;
+    if (enemy.y > ARENA_HEIGHT - 88 && enemy.vy > 0) {
+      enemy.vy = -340;
+    } else if (enemy.vy < 0 && enemy.y <= enemy.baseY) {
+      enemy.y = enemy.baseY;
+      enemy.vy = 0;
+      enemy.diving = false;
+      enemy.attackTimer = 2.6 * cadenceScale;
+    }
+    return 'none';
+  }
+
+  if (enemy.telegraphTimer > 0) {
+    enemy.telegraphTimer -= dt;
+    if (enemy.telegraphTimer <= 0) {
+      if (enemy.kind === 'dasher') {
+        enemy.diving = true;
+        enemy.vy = 420;
+        return 'dive_start';
+      }
+      return 'fire';
+    }
+    return 'none';
+  }
+
+  enemy.x += enemy.vx * dt;
+  if (enemy.x < minX) {
+    enemy.x = minX;
+    enemy.vx = Math.abs(enemy.vx);
+  } else if (enemy.x > maxX) {
+    enemy.x = maxX;
+    enemy.vx = -Math.abs(enemy.vx);
+  }
+
+  enemy.attackTimer -= dt;
+  if (enemy.attackTimer <= 0) {
+    enemy.targetX = paddleX;
+    enemy.telegraphTimer = enemy.kind === 'dasher' ? 0.72 : 0.6;
+    enemy.attackTimer = (enemy.kind === 'obelisk' ? 3.1 : 2.5) * cadenceScale;
+  }
+
+  return 'none';
+}
+
+export function updateBossMovement(boss: BossEntity, dt: number): void {
+  if (!boss.active || boss.dying) return;
+  const half = boss.width * 0.5;
+  const minX = ARENA_WALL_MARGIN + 24 + half;
+  const maxX = ARENA_WIDTH - ARENA_WALL_MARGIN - 24 - half;
+
+  if (boss.pattern === 'barrage' && boss.telegraphTimer > 0) {
+    return;
+  }
+
+  boss.x += boss.vx * dt;
+  if (boss.x < minX) {
+    boss.x = minX;
+    boss.vx = Math.abs(boss.vx);
+  } else if (boss.x > maxX) {
+    boss.x = maxX;
+    boss.vx = -Math.abs(boss.vx);
+  }
+}

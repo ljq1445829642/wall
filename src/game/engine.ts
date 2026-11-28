@@ -1,0 +1,2314 @@
+import { ArcadeAudio } from './audio';
+import {
+  ARENA_HEIGHT,
+  ARENA_TOP_RAIL,
+  ARENA_WALL_MARGIN,
+  ARENA_WIDTH,
+  BALL_BASE_SPEED,
+  BALL_MAX_SPEED,
+  BALL_RADIUS,
+  DASH_COOLDOWN,
+  DASH_DURATION,
+  DASH_SPEED,
+  LASER_COOLDOWN,
+  LASER_DURATION,
+  LASER_SPEED,
+  LIGHT_ATTACK_COOLDOWN,
+  MAX_LIVES,
+  PADDLE_BASE_WIDTH,
+  PADDLE_HEIGHT,
+  PADDLE_KEY_SPEED,
+  PADDLE_Y,
+  PARRY_COOLDOWN,
+  PARRY_DURATION,
+  POWERUP_DROP_CHANCE,
+  POWERUP_FALL_SPEED,
+  POWERUP_RADIUS,
+  SHIELD_DURATION,
+  WIDE_DURATION,
+} from './constants';
+import { CURSE_MAP, rollRandomCurse } from './curses';
+import { generateShopInventory, pickRandomEvent, resolveEventChoice } from './events';
+import { generateExpeditionMap, getNodeById, getReachableNodeIds } from './map';
+import {
+  applyPowerUpMagnet,
+  applyWallCollisions,
+  checkCircleRectCollision,
+  checkParryDeflect,
+  clamp,
+  clampPaddlePosition,
+  countRemainingClearableBricks,
+  enforceMinimumVerticalVelocity,
+  findExplosiveChainTargets,
+  getEffectivePaddleWidth,
+  reflectBallOffPaddle,
+  rollPowerUpKind,
+  spawnMultiBalls,
+  updateBossMovement,
+  updateEnemyMovement,
+} from './physics';
+import { RELIC_MAP, rollAvailableRelic } from './relics';
+import { ThreeArenaRenderer } from './renderer3d';
+import { computeRunModifiers, rollAugmentChoices } from './roguelike';
+import { createBossShieldBricks, createEncounterLayout, createStageLayout, isBossStage } from './stages';
+import {
+  ActiveEventState,
+  AugmentId,
+  Ball,
+  BossEntity,
+  Brick,
+  CurseId,
+  EnemyEntity,
+  EnemyProjectile,
+  ExpeditionMap,
+  GamePhase,
+  HudSnapshot,
+  LaserBolt,
+  MapNode,
+  MetaState,
+  Paddle,
+  Particle,
+  PowerUpDrop,
+  PowerUpKind,
+  RelicId,
+  RoguelikeAugment,
+  RunModifiers,
+  ShopItem,
+} from './types';
+
+const PARTICLE_POOL_SIZE = 400;
+
+export class PrismBreakerEngine {
+  private mountEl: HTMLElement;
+  private renderer: ThreeArenaRenderer;
+  public audio: ArcadeAudio;
+  private onHudChange: (snapshot: HudSnapshot) => void;
+  private onMuteSync: (muted: boolean) => void;
+  private onRunEnd: (result: { shardsEarned: number; stage: number; bossesDefeated: number }) => void;
+
+  private frameHandle: number | null = null;
+  private isTimeoutHandle = false;
+  private destroyed = false;
+
+  private resizeObserver: ResizeObserver | null = null;
+  private lastFrameMs = 0;
+  private elapsedTime = 0;
+  private nextEntityId = 1;
+
+  // Game & Adventure Expedition state
+  private phase: GamePhase = 'title';
+  private metaState: MetaState;
+  private modifiers: RunModifiers;
+  private activeAugments: Partial<Record<AugmentId, number>> = {};
+  private activeRelics: RelicId[] = [];
+  private activeCurses: CurseId[] = [];
+  private draftChoices: RoguelikeAugment[] = [];
+  private expeditionMap: ExpeditionMap | null = null;
+  private activeEvent: ActiveEventState | null = null;
+  private seenEventIds: string[] = [];
+  private shopItems: ShopItem[] = [];
+  private campfireDone = false;
+  private forgeBonusDamage = 0;
+  private counterStrikeBonus = 0;
+  private undyingUsed = false;
+
+  private score = 0;
+  private bestScore = 0;
+  private stage = 1;
+  private lives = 4;
+  private maxLives = MAX_LIVES;
+  private gold = 60;
+  private combo = 0;
+  private maxCombo = 0;
+  private parriesCount = 0;
+  private bricksCleared = 0;
+  private enemiesDefeated = 0;
+  private volatileCounter = 0;
+  private bossesDefeated = 0;
+  private shardsEarned = 0;
+  private outcome: 'none' | 'victory' | 'defeat' = 'none';
+
+  // Juice & timers
+  private trauma = 0;
+  private hitstopTimer = 0;
+  private hitFlashScreen = 0;
+  private stageBannerText = '';
+  private stageBannerTimer = 0;
+  private actionCalloutText = '';
+  private actionCalloutTimer = 0;
+  private stageAdvancePendingTimer = 0;
+  private gameOverDelayTimer = 0;
+  private lastHudPushTime = 0;
+  private lastHudKey = '';
+  private needsStaticRepaint = true;
+
+  // Entities
+  private paddle: Paddle;
+  private balls: Ball[] = [];
+  private bricks: Brick[] = [];
+  private enemies: EnemyEntity[] = [];
+  private enemyProjectiles: EnemyProjectile[] = [];
+  private powerUps: PowerUpDrop[] = [];
+  private lasers: LaserBolt[] = [];
+  private boss: BossEntity | null = null;
+
+  // Zero-GC 3D particle pool
+  private particles: Particle[] = [];
+  private particleCursor = 0;
+
+  // Input hub
+  private heldKeys = new Set<string>();
+  private justPressedKeys = new Set<string>();
+  private pointerActive = false;
+  private pointerTargetX = ARENA_WIDTH / 2;
+  private pointerDown = false;
+  private pointerRightDown = false;
+  private pointerJustClicked = false;
+  private lastMoveDir = 1;
+
+  // Attract-mode demo state
+  private attractBricks: Brick[] = [];
+  private attractBall: Ball;
+  private attractPaddle: Paddle;
+
+  constructor(
+    mountEl: HTMLElement,
+    initialBestScore: number,
+    initialMeta: MetaState,
+    onHudChange: (snapshot: HudSnapshot) => void,
+    onMuteSync: (muted: boolean) => void,
+    onRunEnd: (result: { shardsEarned: number; stage: number; bossesDefeated: number }) => void
+  ) {
+    this.mountEl = mountEl;
+    this.bestScore = initialBestScore;
+    this.metaState = initialMeta;
+    this.modifiers = computeRunModifiers({}, initialMeta, [], 0);
+    this.onHudChange = onHudChange;
+    this.onMuteSync = onMuteSync;
+    this.onRunEnd = onRunEnd;
+
+    this.renderer = new ThreeArenaRenderer(mountEl);
+    this.audio = new ArcadeAudio();
+
+    for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+      this.particles.push({
+        active: false,
+        x: 0,
+        y: 0,
+        z: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        size: 1,
+        color: '#e09f3e',
+        life: 0,
+        maxLife: 0.4,
+        drag: 0.95,
+      });
+    }
+
+    this.paddle = this.createPaddle();
+    this.attractPaddle = this.createPaddle();
+    this.attractBall = this.createBall(false, 0);
+    this.setupAttractMode();
+  }
+
+  private nextId = (): number => {
+    return this.nextEntityId++;
+  };
+
+  private createPaddle(): Paddle {
+    const baseW = Math.round(PADDLE_BASE_WIDTH * (this.modifiers?.paddleWidthScale ?? 1));
+    return {
+      x: ARENA_WIDTH / 2,
+      y: PADDLE_Y,
+      width: baseW,
+      baseWidth: baseW,
+      height: PADDLE_HEIGHT,
+      vx: 0,
+      squashX: 1,
+      squashY: 1,
+      hitFlash: 0,
+      laserTimer: 0,
+      laserCooldown: 0,
+      attackCooldown: 0,
+      swingTimer: 0,
+      wideTimer: 0,
+      shieldTimer: 0,
+      stunTimer: 0,
+      parryTimer: 0,
+      parryCooldown: 0,
+      guardTimer: 0,
+      blockActive: false,
+      dashTimer: 0,
+      dashCooldown: 0,
+      dashDir: 1,
+      invulnTimer: 0,
+    };
+  }
+
+  private createBall(stuck: boolean, offsetIndex = 0): Ball {
+    const baseSpeed = Math.min(BALL_MAX_SPEED, BALL_BASE_SPEED + (this.stage - 1) * 18);
+    const speed = Math.min(BALL_MAX_SPEED * 1.25, baseSpeed * (this.modifiers?.ballSpeedScale ?? 1));
+    const spread =
+      offsetIndex === 0
+        ? Math.random() * 0.28 - 0.14
+        : (offsetIndex % 2 === 0 ? 1 : -1) * 0.28 * Math.ceil(offsetIndex / 2);
+    const angle = -Math.PI * 0.5 + spread;
+    return {
+      id: this.nextId(),
+      x: this.paddle.x,
+      y: PADDLE_Y - BALL_RADIUS - 1,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      radius: BALL_RADIUS,
+      speed,
+      stuckToPaddle: stuck,
+      paddleOffset: offsetIndex === 0 ? 0 : (offsetIndex % 2 === 0 ? 1 : -1) * 16,
+      charged: false,
+      rallyCount: 0,
+      trail: [],
+    };
+  }
+
+  private setupAttractMode(): void {
+    const layout = createStageLayout(1, this.nextId);
+    this.attractBricks = layout.bricks;
+    this.attractPaddle = this.createPaddle();
+    this.attractBall = {
+      id: this.nextId(),
+      x: ARENA_WIDTH * 0.42,
+      y: 420,
+      vx: 260,
+      vy: -340,
+      radius: BALL_RADIUS,
+      speed: 428,
+      stuckToPaddle: false,
+      paddleOffset: 0,
+      charged: false,
+      rallyCount: 0,
+      trail: [],
+    };
+  }
+
+  public mount(): void {
+    this.bindEvents();
+    this.handleResize();
+    this.syncBodyState();
+    this.pushHudSnapshot(true);
+    this.renderCurrentScene();
+    this.lastFrameMs = performance.now();
+    this.scheduleNextTick();
+  }
+
+  public destroy(): void {
+    this.destroyed = true;
+    if (this.frameHandle !== null) {
+      if (this.isTimeoutHandle) {
+        clearTimeout(this.frameHandle);
+      } else {
+        cancelAnimationFrame(this.frameHandle);
+      }
+      this.frameHandle = null;
+    }
+    this.unbindEvents();
+    this.renderer.dispose();
+  }
+
+  public getCanvas(): HTMLCanvasElement {
+    return this.renderer.getCanvas();
+  }
+
+  public updateMetaState(meta: MetaState): void {
+    this.metaState = meta;
+    this.modifiers = computeRunModifiers(
+      this.activeAugments,
+      meta,
+      this.activeRelics,
+      this.forgeBonusDamage,
+      this.activeCurses
+    );
+    this.pushHudSnapshot(true);
+  }
+
+  public setBestScore(score: number): void {
+    if (score > this.bestScore) {
+      this.bestScore = score;
+      this.pushHudSnapshot(true);
+    }
+  }
+
+  /**
+   * Starts a fresh Action-Adventure Expedition!
+   * When directStage is passed (e.g. ?autostart=1 or ?stage=5), enters combat directly for instant play;
+   * otherwise opens the Slay-the-Spire branching Expedition Map so the player plans their route.
+   */
+  public startNewGame(directStage = 0, fromUserGesture = true): void {
+    if (fromUserGesture) {
+      this.audio.unlock();
+    }
+    this.clearInputs();
+    this.activeAugments = {};
+    this.activeRelics = [];
+    this.activeCurses = [];
+    this.draftChoices = [];
+    this.seenEventIds = [];
+    this.activeEvent = null;
+    this.shopItems = [];
+    this.campfireDone = false;
+    this.forgeBonusDamage = 0;
+    this.counterStrikeBonus = 0;
+    this.undyingUsed = false;
+
+    this.modifiers = computeRunModifiers(
+      this.activeAugments,
+      this.metaState,
+      this.activeRelics,
+      this.forgeBonusDamage,
+      this.activeCurses
+    );
+
+    this.score = 0;
+    this.stage = Math.max(1, directStage || 1);
+    this.lives = this.modifiers.startingLives;
+    this.maxLives = Math.max(MAX_LIVES, this.lives);
+    this.gold = 60;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.parriesCount = 0;
+    this.bricksCleared = 0;
+    this.enemiesDefeated = 0;
+    this.volatileCounter = 0;
+    this.bossesDefeated = 0;
+    this.shardsEarned = 0;
+    this.outcome = 'none';
+    this.trauma = 0;
+    this.hitstopTimer = 0;
+    this.hitFlashScreen = 0;
+    this.stageAdvancePendingTimer = 0;
+    this.gameOverDelayTimer = 0;
+    this.actionCalloutText = '';
+    this.actionCalloutTimer = 0;
+    this.clearPools();
+
+    this.expeditionMap = generateExpeditionMap(1);
+    this.paddle = this.createPaddle();
+
+    if (directStage >= 1) {
+      // Auto-select matching row node for direct URL testing (?autostart=1 / ?stage=5)
+      const targetRow = isBossStage(directStage) ? this.expeditionMap.rows - 1 : 0;
+      const node = this.expeditionMap.nodes.find((n) => n.row === targetRow) ?? this.expeditionMap.nodes[0];
+      if (node) {
+        this.expeditionMap.currentNodeId = node.id;
+        node.visited = true;
+      }
+      this.loadCombatEncounter(directStage, isBossStage(directStage) ? 'boss' : 'combat', directStage);
+      this.phase = 'playing';
+    } else {
+      this.phase = 'map';
+    }
+
+    this.needsStaticRepaint = true;
+    this.syncBodyState();
+    this.pushHudSnapshot(true);
+    this.renderCurrentScene();
+  }
+
+  public selectMapNode(nodeId: string): void {
+    if (this.phase !== 'map' || !this.expeditionMap) return;
+    const reachable = getReachableNodeIds(this.expeditionMap);
+    if (!reachable.includes(nodeId)) return;
+
+    const node = getNodeById(this.expeditionMap, nodeId);
+    if (!node) return;
+
+    this.audio.unlock();
+    this.expeditionMap.currentNodeId = node.id;
+    node.visited = true;
+    this.stage = node.row + 1;
+
+    if (node.type === 'combat' || node.type === 'elite' || node.type === 'boss') {
+      this.loadCombatEncounter(this.stage, node.type, node.encounterSeed, node.title);
+      this.phase = 'playing';
+      this.getCanvas().focus();
+    } else if (node.type === 'event') {
+      if (this.activeRelics.includes('guild_seal')) {
+        this.addGold(35);
+      }
+      this.activeEvent = pickRandomEvent(this.seenEventIds);
+      this.seenEventIds.push(this.activeEvent.id);
+      this.phase = 'event';
+    } else if (node.type === 'shop') {
+      this.shopItems = generateShopInventory(
+        this.activeRelics,
+        this.activeAugments,
+        this.modifiers.shopDiscount
+      );
+      this.phase = 'shop';
+    } else if (node.type === 'campfire') {
+      this.campfireDone = false;
+      this.phase = 'campfire';
+    }
+
+    this.needsStaticRepaint = true;
+    this.syncBodyState();
+    this.pushHudSnapshot(true);
+  }
+
+  public chooseEventOption(choiceId: string): void {
+    if (this.phase !== 'event' || !this.activeEvent || this.activeEvent.resolvedText) return;
+    this.audio.unlock();
+    this.audio.playPowerUp();
+
+    const res = resolveEventChoice(
+      this.activeEvent.id,
+      choiceId,
+      this.activeRelics,
+      this.activeAugments
+    );
+
+    if (res.hpDelta !== 0) {
+      this.lives = clamp(this.lives + res.hpDelta, 1, this.maxLives);
+    }
+    if (res.goldDelta !== 0) {
+      this.gold = Math.max(0, this.gold + res.goldDelta);
+    }
+    if (res.shardsDelta > 0) {
+      this.shardsEarned += res.shardsDelta;
+    }
+    if (res.forgeDamageDelta > 0) {
+      this.forgeBonusDamage += res.forgeDamageDelta;
+    }
+    if (res.grantedRelicId && !this.activeRelics.includes(res.grantedRelicId)) {
+      this.activeRelics = [...this.activeRelics, res.grantedRelicId];
+    }
+    if (res.grantedAugmentId) {
+      this.activeAugments = {
+        ...this.activeAugments,
+        [res.grantedAugmentId]: (this.activeAugments[res.grantedAugmentId] ?? 0) + 1,
+      };
+    }
+    if (res.cleanseCurse) {
+      this.cleanseOneCurse();
+    }
+
+    this.recomputeModifiers();
+    this.activeEvent = {
+      ...this.activeEvent,
+      resolvedText: res.message,
+    };
+    this.pushHudSnapshot(true);
+  }
+
+  public finishEvent(): void {
+    if (this.phase !== 'event') return;
+    this.completeCurrentMapNode();
+    this.activeEvent = null;
+    this.phase = 'map';
+    this.syncBodyState();
+    this.pushHudSnapshot(true);
+  }
+
+  public buyShopItem(itemId: string): void {
+    if (this.phase !== 'shop') return;
+    const item = this.shopItems.find((i) => i.id === itemId);
+    if (!item || item.sold || this.gold < item.price) return;
+    if (item.kind === 'cleanse' && this.activeCurses.length === 0) return;
+
+    this.audio.unlock();
+    this.audio.playPowerUp();
+    this.gold -= item.price;
+    item.sold = true;
+
+    if (item.kind === 'relic' && item.relicId && !this.activeRelics.includes(item.relicId)) {
+      this.activeRelics = [...this.activeRelics, item.relicId];
+    } else if (item.kind === 'augment' && item.augmentId) {
+      this.activeAugments = {
+        ...this.activeAugments,
+        [item.augmentId]: (this.activeAugments[item.augmentId] ?? 0) + 1,
+      };
+    } else if (item.kind === 'heal') {
+      this.lives = Math.min(this.maxLives, this.lives + 2);
+    } else if (item.kind === 'forge') {
+      this.forgeBonusDamage += 1;
+    } else if (item.kind === 'cleanse') {
+      this.cleanseOneCurse();
+    }
+
+    this.recomputeModifiers();
+    this.shopItems = [...this.shopItems];
+    this.pushHudSnapshot(true);
+  }
+
+  public leaveShop(): void {
+    if (this.phase !== 'shop') return;
+    this.completeCurrentMapNode();
+    this.shopItems = [];
+    this.phase = 'map';
+    this.syncBodyState();
+    this.pushHudSnapshot(true);
+  }
+
+  public chooseCampfireAction(action: 'rest' | 'forge' | 'meditate' | 'cleanse'): void {
+    if (this.phase !== 'campfire' || this.campfireDone) return;
+    this.audio.unlock();
+    this.audio.playPowerUp();
+
+    if (action === 'rest') {
+      this.lives = Math.min(this.maxLives, this.lives + 2);
+      this.campfireDone = true;
+      this.pushHudSnapshot(true);
+      return;
+    }
+
+    if (action === 'forge') {
+      this.forgeBonusDamage += 1;
+      this.recomputeModifiers();
+      this.campfireDone = true;
+      this.pushHudSnapshot(true);
+      return;
+    }
+
+    if (action === 'cleanse') {
+      if (this.activeCurses.length === 0) return;
+      this.cleanseOneCurse();
+      this.campfireDone = true;
+      this.pushHudSnapshot(true);
+      return;
+    }
+
+    // Meditate triggers an immediate Augment Draft!
+    this.campfireDone = true;
+    const choices = rollAugmentChoices(this.activeAugments, 3);
+    if (choices.length > 0) {
+      this.draftChoices = choices;
+      this.phase = 'draft';
+      this.syncBodyState();
+    }
+    this.pushHudSnapshot(true);
+  }
+
+  public leaveCampfire(): void {
+    if (this.phase !== 'campfire') return;
+    this.completeCurrentMapNode();
+    this.phase = 'map';
+    this.syncBodyState();
+    this.pushHudSnapshot(true);
+  }
+
+  public selectAugment(augmentId: AugmentId): void {
+    if (this.phase !== 'draft') return;
+    this.audio.unlock();
+    this.audio.playPowerUp();
+
+    this.activeAugments = {
+      ...this.activeAugments,
+      [augmentId]: (this.activeAugments[augmentId] ?? 0) + 1,
+    };
+    this.recomputeModifiers();
+
+    if (augmentId === 'repair_core') {
+      this.lives = Math.min(this.maxLives, this.lives + 1);
+      this.addGold(40);
+    }
+
+    this.draftChoices = [];
+    this.completeCurrentMapNode();
+    this.phase = 'map';
+    this.needsStaticRepaint = true;
+    this.syncBodyState();
+    this.pushHudSnapshot(true);
+  }
+
+  public triggerParry(): void {
+    if (this.phase !== 'playing') return;
+    if (this.paddle.parryCooldown > 0 || this.paddle.stunTimer > 0) return;
+    this.audio.unlock();
+    this.paddle.parryTimer = PARRY_DURATION;
+    this.paddle.guardTimer = Math.max(this.paddle.guardTimer, this.modifiers.guardDurationBonus);
+    this.paddle.blockActive = true;
+    this.paddle.parryCooldown = PARRY_COOLDOWN * this.modifiers.parryCooldownScale;
+    this.paddle.squashX = 1.12;
+    this.paddle.squashY = 1.25;
+    this.audio.playPaddleHit();
+    this.spawnParticles(this.paddle.x, this.paddle.y - 12, '#e09f3e', 10, 210);
+  }
+
+  public triggerDash(preferredDir?: number): void {
+    if (this.phase !== 'playing') return;
+    if (this.paddle.dashCooldown > 0 || this.paddle.stunTimer > 0) return;
+    this.audio.unlock();
+    const moveLeft = this.heldKeys.has('ArrowLeft') || this.heldKeys.has('KeyA');
+    const moveRight = this.heldKeys.has('ArrowRight') || this.heldKeys.has('KeyD');
+    const dir = preferredDir ?? (moveRight ? 1 : moveLeft ? -1 : this.lastMoveDir);
+    this.paddle.dashDir = dir >= 0 ? 1 : -1;
+    this.paddle.dashTimer = DASH_DURATION;
+    this.paddle.dashCooldown = DASH_COOLDOWN * this.modifiers.dashCooldownScale;
+    this.paddle.invulnTimer = DASH_DURATION + 0.08;
+    this.audio.playLaser();
+    this.spawnParticles(this.paddle.x, this.paddle.y, '#5b9bd5', 10, 220);
+  }
+
+  public pauseGame(): void {
+    if (this.phase !== 'playing') return;
+    this.clearInputs();
+    this.phase = 'paused';
+    this.needsStaticRepaint = true;
+    this.syncBodyState();
+    this.pushHudSnapshot(true);
+  }
+
+  public resumeGame(): void {
+    if (this.phase !== 'paused') return;
+    this.clearInputs();
+    this.phase = 'playing';
+    this.needsStaticRepaint = true;
+    this.syncBodyState();
+    this.pushHudSnapshot(true);
+  }
+
+  public returnToTitle(): void {
+    this.clearInputs();
+    this.clearPools();
+    this.phase = 'title';
+    this.outcome = 'none';
+    this.draftChoices = [];
+    this.expeditionMap = null;
+    this.setupAttractMode();
+    this.needsStaticRepaint = true;
+    this.syncBodyState();
+    this.pushHudSnapshot(true);
+  }
+
+  public toggleMute(): boolean {
+    const muted = this.audio.toggleMute();
+    this.onMuteSync(muted);
+    return muted;
+  }
+
+  private recomputeModifiers(): void {
+    this.modifiers = computeRunModifiers(
+      this.activeAugments,
+      this.metaState,
+      this.activeRelics,
+      this.forgeBonusDamage,
+      this.activeCurses
+    );
+    this.paddle.baseWidth = Math.round(PADDLE_BASE_WIDTH * this.modifiers.paddleWidthScale);
+  }
+
+  private cleanseOneCurse(): void {
+    if (this.activeCurses.length === 0) return;
+    const removed = this.activeCurses[0];
+    this.activeCurses = this.activeCurses.slice(1);
+    this.recomputeModifiers();
+    const def = CURSE_MAP[removed];
+    if (def) {
+      this.showCallout(`诅咒净化 · 【${def.name}】已驱散！`);
+    }
+  }
+
+  private completeCurrentMapNode(): void {
+    if (!this.expeditionMap || !this.expeditionMap.currentNodeId) return;
+    if (!this.expeditionMap.completedNodeIds.includes(this.expeditionMap.currentNodeId)) {
+      this.expeditionMap.completedNodeIds = [
+        ...this.expeditionMap.completedNodeIds,
+        this.expeditionMap.currentNodeId,
+      ];
+    }
+  }
+
+  private loadCombatEncounter(
+    stageNum: number,
+    nodeType: MapNode['type'],
+    seed: number,
+    nodeTitle?: string
+  ): void {
+    this.stage = stageNum;
+    const layout = createEncounterLayout(stageNum, this.nextId, nodeType, seed);
+    this.bricks = layout.bricks;
+    this.enemies = layout.enemies;
+    this.boss = layout.boss;
+    this.powerUps = [];
+    this.lasers = [];
+    this.enemyProjectiles = [];
+    this.counterStrikeBonus = 0;
+
+    this.paddle.baseWidth = Math.round(PADDLE_BASE_WIDTH * this.modifiers.paddleWidthScale);
+    this.paddle.width = this.paddle.baseWidth;
+    this.paddle.x = ARENA_WIDTH / 2;
+    this.paddle.vx = 0;
+    this.paddle.stunTimer = 0;
+    this.paddle.parryTimer = 0;
+    this.paddle.guardTimer = 0;
+    this.paddle.blockActive = false;
+    this.paddle.attackCooldown = 0;
+    this.paddle.swingTimer = 0;
+    this.paddle.dashTimer = 0;
+    this.paddle.shieldTimer = Math.max(this.paddle.shieldTimer, this.modifiers.stageShieldSeconds);
+
+    const ballCount = 1 + this.modifiers.extraStageBalls;
+    this.balls = [];
+    for (let i = 0; i < ballCount; i++) {
+      this.balls.push(this.createBall(true, i));
+    }
+
+    if (this.boss) {
+      this.stageBannerText = `终极领主战 · ${this.boss.name}`;
+      this.audio.playBossTelegraph();
+    } else if (nodeType === 'elite') {
+      this.stageBannerText = `精英守卫战 · ${nodeTitle ?? '秘境堡垒'}`;
+      this.audio.playBossTelegraph();
+    } else {
+      this.stageBannerText = nodeTitle ? `${nodeTitle} · 第 ${stageNum} 层` : `第 ${stageNum} 层破阵`;
+    }
+    this.stageBannerTimer = 2.0;
+  }
+
+  private clearPools(): void {
+    for (const p of this.particles) p.active = false;
+  }
+
+  private clearInputs(): void {
+    this.heldKeys.clear();
+    this.justPressedKeys.clear();
+    this.pointerDown = false;
+    this.pointerRightDown = false;
+    this.pointerJustClicked = false;
+  }
+
+  private syncBodyState(): void {
+    if (typeof document !== 'undefined') {
+      document.body.dataset.state = this.phase;
+    }
+  }
+
+  private bindEvents(): void {
+    const canvas = this.renderer.getCanvas();
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.onWindowBlur);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
+
+    canvas.addEventListener('pointermove', this.onPointerMove);
+    canvas.addEventListener('pointerdown', this.onPointerDown);
+    canvas.addEventListener('contextmenu', this.onContextMenu);
+    window.addEventListener('pointerup', this.onPointerUp);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.handleResize());
+      this.resizeObserver.observe(this.mountEl);
+    }
+    window.addEventListener('resize', this.handleResize);
+  }
+
+  private unbindEvents(): void {
+    const canvas = this.renderer.getCanvas();
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.onWindowBlur);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
+
+    canvas.removeEventListener('pointermove', this.onPointerMove);
+    canvas.removeEventListener('pointerdown', this.onPointerDown);
+    canvas.removeEventListener('contextmenu', this.onContextMenu);
+    window.removeEventListener('pointerup', this.onPointerUp);
+
+    this.resizeObserver?.disconnect();
+    window.removeEventListener('resize', this.handleResize);
+  }
+
+  private handleResize = (): void => {
+    const width = this.mountEl.clientWidth || window.innerWidth;
+    const height = this.mountEl.clientHeight || window.innerHeight;
+    this.renderer.resize(Math.max(1, width), Math.max(1, height));
+    this.needsStaticRepaint = true;
+  };
+
+  private onContextMenu = (e: MouseEvent): void => {
+    if (this.phase === 'playing') {
+      e.preventDefault();
+    }
+  };
+
+  private onPointerMove = (e: PointerEvent): void => {
+    if (this.phase !== 'playing') return;
+    this.pointerActive = true;
+    const nextX = this.renderer.screenToWorldX(e.clientX, e.clientY);
+    if (Math.abs(nextX - this.pointerTargetX) > 2) {
+      this.lastMoveDir = nextX >= this.pointerTargetX ? 1 : -1;
+    }
+    this.pointerTargetX = nextX;
+  };
+
+  private onPointerDown = (e: PointerEvent): void => {
+    if (this.phase !== 'playing') return;
+    this.audio.unlock();
+    if (e.button === 2) {
+      e.preventDefault();
+      this.pointerRightDown = true;
+      this.triggerParry();
+      return;
+    }
+    this.pointerActive = true;
+    this.pointerTargetX = this.renderer.screenToWorldX(e.clientX, e.clientY);
+    this.pointerDown = true;
+    this.pointerJustClicked = true;
+  };
+
+  private onPointerUp = (e: PointerEvent): void => {
+    if (e.button === 2) {
+      this.pointerRightDown = false;
+    } else {
+      this.pointerDown = false;
+    }
+  };
+
+  private onWindowBlur = (): void => {
+    this.clearInputs();
+  };
+
+  private onVisibilityChange = (): void => {
+    if (document.hidden) {
+      this.clearInputs();
+    }
+  };
+
+  private onKeyDown = (e: KeyboardEvent): void => {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') {
+      return;
+    }
+
+    this.audio.unlock();
+
+    if (
+      e.code === 'ArrowLeft' ||
+      e.code === 'ArrowRight' ||
+      e.code === 'ArrowUp' ||
+      e.code === 'Space'
+    ) {
+      e.preventDefault();
+    }
+
+    if (!this.heldKeys.has(e.code)) {
+      this.justPressedKeys.add(e.code);
+    }
+    this.heldKeys.add(e.code);
+
+    if (
+      this.phase === 'playing' &&
+      (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyE' || e.code === 'KeyJ' || e.code === 'KeyQ')
+    ) {
+      this.triggerParry();
+      return;
+    }
+    if (this.phase === 'playing' && (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'KeyK')) {
+      this.triggerDash();
+      return;
+    }
+    if (this.phase === 'playing' && (e.code === 'Escape' || e.code === 'KeyP' || e.key === 'p' || e.key === 'P')) {
+      this.pauseGame();
+      return;
+    }
+    if (this.phase === 'paused' && (e.code === 'Escape' || e.code === 'KeyP' || e.key === 'p' || e.key === 'P')) {
+      this.resumeGame();
+      return;
+    }
+    if (e.code === 'KeyM' || e.key === 'm' || e.key === 'M') {
+      this.toggleMute();
+      return;
+    }
+  };
+
+  private onKeyUp = (e: KeyboardEvent): void => {
+    this.heldKeys.delete(e.code);
+  };
+
+  private scheduleNextTick(): void {
+    if (this.destroyed) return;
+    if (this.renderer.isSoftwareGl) {
+      this.isTimeoutHandle = true;
+      this.frameHandle = this.renderer.afterDraw(() => this.loop(performance.now()));
+    } else {
+      this.isTimeoutHandle = false;
+      this.frameHandle = requestAnimationFrame(this.loop);
+    }
+  }
+
+  private loop = (nowMs: number): void => {
+    if (this.destroyed) return;
+    const rawDt = Math.max(0, (nowMs - this.lastFrameMs) / 1000);
+    this.lastFrameMs = nowMs;
+    const dt = Math.min(rawDt, 0.05);
+    this.elapsedTime += dt;
+
+    this.trauma = Math.max(0, this.trauma - dt * 1.9);
+    this.hitFlashScreen = Math.max(0, this.hitFlashScreen - dt * 4.5);
+    this.updateParticles(dt);
+
+    if (this.phase === 'title') {
+      this.stepAttractMode(dt);
+      this.renderer.render({
+        time: this.elapsedTime,
+        trauma: 0,
+        hitFlashScreen: 0,
+        paddle: this.attractPaddle,
+        balls: [this.attractBall],
+        bricks: this.attractBricks,
+        enemies: [],
+        enemyProjectiles: [],
+        powerUps: [],
+        lasers: [],
+        boss: null,
+        particles: this.particles,
+        isAttractMode: true,
+      });
+    } else {
+      if (this.phase === 'playing') {
+        this.stepPlaying(dt);
+        this.needsStaticRepaint = true;
+      }
+
+      if (this.phase === 'playing' || this.needsStaticRepaint) {
+        this.needsStaticRepaint = false;
+        this.renderer.render({
+          time: this.elapsedTime,
+          trauma: this.trauma,
+          hitFlashScreen: this.hitFlashScreen,
+          paddle: this.paddle,
+          balls: this.balls,
+          bricks: this.bricks,
+          enemies: this.enemies,
+          enemyProjectiles: this.enemyProjectiles,
+          powerUps: this.powerUps,
+          lasers: this.lasers,
+          boss: this.boss,
+          particles: this.particles,
+          isAttractMode: false,
+        });
+      }
+
+      if (this.elapsedTime - this.lastHudPushTime >= 0.1) {
+        this.pushHudSnapshot(false);
+      }
+    }
+
+    this.justPressedKeys.clear();
+    this.pointerJustClicked = false;
+    this.scheduleNextTick();
+  };
+
+  private renderCurrentScene(): void {
+    if (this.destroyed) return;
+    if (this.phase === 'title') {
+      this.renderer.render({
+        time: this.elapsedTime,
+        trauma: 0,
+        hitFlashScreen: 0,
+        paddle: this.attractPaddle,
+        balls: [this.attractBall],
+        bricks: this.attractBricks,
+        enemies: [],
+        enemyProjectiles: [],
+        powerUps: [],
+        lasers: [],
+        boss: null,
+        particles: this.particles,
+        isAttractMode: true,
+      });
+    } else {
+      this.needsStaticRepaint = false;
+      this.renderer.render({
+        time: this.elapsedTime,
+        trauma: this.trauma,
+        hitFlashScreen: this.hitFlashScreen,
+        paddle: this.paddle,
+        balls: this.balls,
+        bricks: this.bricks,
+        enemies: this.enemies,
+        enemyProjectiles: this.enemyProjectiles,
+        powerUps: this.powerUps,
+        lasers: this.lasers,
+        boss: this.boss,
+        particles: this.particles,
+        isAttractMode: false,
+      });
+    }
+  }
+
+  private stepAttractMode(dt: number): void {
+    const ball = this.attractBall;
+    const paddle = this.attractPaddle;
+
+    const targetX = clamp(ball.x + Math.sin(this.elapsedTime * 1.4) * 26, 90, ARENA_WIDTH - 90);
+    paddle.x += (targetX - paddle.x) * Math.min(1, dt * 8);
+    clampPaddlePosition(paddle);
+
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+
+    const wall = applyWallCollisions(ball, true);
+    if (wall.hitWall || wall.hitShield) {
+      this.spawnParticles(ball.x, ball.y, '#e09f3e', 4, 140);
+    }
+
+    reflectBallOffPaddle(ball, paddle);
+
+    for (const b of this.attractBricks) {
+      if (b.dying) continue;
+      const hit = checkCircleRectCollision(ball.x, ball.y, ball.radius, b.x, b.y, b.width, b.height);
+      if (hit.collided) {
+        if (hit.normalX !== 0) ball.vx = Math.abs(ball.vx) * hit.normalX;
+        if (hit.normalY !== 0) ball.vy = Math.abs(ball.vy) * hit.normalY;
+        b.hitFlash = 0.08;
+        this.spawnParticles(ball.x, ball.y, b.color, 6, 160);
+        break;
+      }
+    }
+    for (const b of this.attractBricks) {
+      b.hitFlash = Math.max(0, b.hitFlash - dt);
+    }
+  }
+
+  private stepPlaying(dt: number): void {
+    if (this.stageBannerTimer > 0) {
+      this.stageBannerTimer = Math.max(0, this.stageBannerTimer - dt);
+    }
+    if (this.actionCalloutTimer > 0) {
+      this.actionCalloutTimer = Math.max(0, this.actionCalloutTimer - dt);
+    }
+
+    if (this.gameOverDelayTimer > 0) {
+      this.gameOverDelayTimer -= dt;
+      if (this.gameOverDelayTimer <= 0) {
+        this.phase = 'gameover';
+        this.outcome = 'defeat';
+        this.needsStaticRepaint = true;
+        this.onRunEnd({
+          shardsEarned: this.shardsEarned,
+          stage: this.stage,
+          bossesDefeated: this.bossesDefeated,
+        });
+        this.syncBodyState();
+        this.pushHudSnapshot(true);
+      }
+      return;
+    }
+
+    this.paddle.hitFlash = Math.max(0, this.paddle.hitFlash - dt);
+    this.paddle.squashX += (1 - this.paddle.squashX) * Math.min(1, dt * 16);
+    this.paddle.squashY += (1 - this.paddle.squashY) * Math.min(1, dt * 16);
+    for (const b of this.bricks) b.hitFlash = Math.max(0, b.hitFlash - dt);
+    for (const e of this.enemies) e.hitFlash = Math.max(0, e.hitFlash - dt);
+    if (this.boss) this.boss.hitFlash = Math.max(0, this.boss.hitFlash - dt);
+
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      return;
+    }
+
+    this.paddle.laserTimer = Math.max(0, this.paddle.laserTimer - dt);
+    this.paddle.laserCooldown = Math.max(0, this.paddle.laserCooldown - dt);
+    this.paddle.attackCooldown = Math.max(0, this.paddle.attackCooldown - dt);
+    this.paddle.swingTimer = Math.max(0, this.paddle.swingTimer - dt);
+    this.paddle.wideTimer = Math.max(0, this.paddle.wideTimer - dt);
+    this.paddle.shieldTimer = Math.max(0, this.paddle.shieldTimer - dt);
+    this.paddle.stunTimer = Math.max(0, this.paddle.stunTimer - dt);
+    this.paddle.parryTimer = Math.max(0, this.paddle.parryTimer - dt);
+    this.paddle.parryCooldown = Math.max(0, this.paddle.parryCooldown - dt);
+    this.paddle.guardTimer = Math.max(0, this.paddle.guardTimer - dt);
+    this.paddle.dashTimer = Math.max(0, this.paddle.dashTimer - dt);
+    this.paddle.dashCooldown = Math.max(0, this.paddle.dashCooldown - dt);
+    this.paddle.invulnTimer = Math.max(0, this.paddle.invulnTimer - dt);
+
+    const blockHeld =
+      this.heldKeys.has('ShiftLeft') ||
+      this.heldKeys.has('ShiftRight') ||
+      this.heldKeys.has('KeyQ') ||
+      this.pointerRightDown;
+    this.paddle.blockActive =
+      this.paddle.stunTimer <= 0 &&
+      (this.paddle.parryTimer > 0 || this.paddle.guardTimer > 0 || blockHeld);
+
+    const targetWidth = getEffectivePaddleWidth(this.paddle);
+    this.paddle.width += (targetWidth - this.paddle.width) * Math.min(1, dt * 14);
+
+    const moveLeft = this.heldKeys.has('ArrowLeft') || this.heldKeys.has('KeyA');
+    const moveRight = this.heldKeys.has('ArrowRight') || this.heldKeys.has('KeyD');
+    const prevPaddleX = this.paddle.x;
+    const moveScale =
+      this.modifiers.moveSpeedScale * (this.paddle.blockActive && this.paddle.parryTimer <= 0 ? 0.62 : 1);
+
+    if (this.paddle.dashTimer > 0) {
+      this.paddle.x += this.paddle.dashDir * DASH_SPEED * dt;
+      if (Math.random() < 0.7) {
+        this.spawnParticles(this.paddle.x, this.paddle.y, '#5b9bd5', 2, 90);
+      }
+    } else if (moveLeft || moveRight) {
+      this.pointerActive = false;
+      const dir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+      if (dir !== 0) this.lastMoveDir = dir;
+      this.paddle.x += dir * PADDLE_KEY_SPEED * moveScale * dt;
+    } else if (this.pointerActive) {
+      this.paddle.x += (this.pointerTargetX - this.paddle.x) * Math.min(1, dt * 24 * moveScale);
+    }
+    clampPaddlePosition(this.paddle);
+    this.paddle.vx = (this.paddle.x - prevPaddleX) / Math.max(0.0001, dt);
+
+    const firePressed =
+      this.justPressedKeys.has('Space') ||
+      this.pointerJustClicked ||
+      this.heldKeys.has('Space') ||
+      this.pointerDown;
+
+    let launchedNow = false;
+    if (this.justPressedKeys.has('Space') || this.pointerJustClicked) {
+      for (const ball of this.balls) {
+        if (ball.stuckToPaddle) {
+          ball.stuckToPaddle = false;
+          const nudge = clamp(this.paddle.vx * 0.00045 + ball.paddleOffset * 0.014, -0.42, 0.42);
+          const angle = -Math.PI * 0.5 + nudge;
+          ball.vx = Math.cos(angle) * ball.speed;
+          ball.vy = Math.sin(angle) * ball.speed;
+          this.paddle.swingTimer = 0.16;
+          this.audio.playPaddleHit();
+          launchedNow = true;
+        }
+      }
+    }
+
+    if (!launchedNow && firePressed) {
+      if (this.paddle.laserTimer > 0 && this.paddle.laserCooldown <= 0) {
+        this.fireLasers();
+      } else if (this.paddle.laserTimer <= 0 && this.paddle.attackCooldown <= 0) {
+        this.fireLightSwordWave();
+      }
+    }
+
+    for (let i = this.bricks.length - 1; i >= 0; i--) {
+      const b = this.bricks[i];
+      if (b.dying) {
+        b.deathTimer -= dt;
+        if (b.deathTimer <= 0) this.bricks.splice(i, 1);
+        continue;
+      }
+      if (b.vx !== 0) {
+        b.x += b.vx * dt;
+        if (b.x < b.minX) {
+          b.x = b.minX;
+          b.vx = Math.abs(b.vx);
+        } else if (b.x > b.maxX) {
+          b.x = b.maxX;
+          b.vx = -Math.abs(b.vx);
+        }
+      }
+    }
+
+    this.stepBalls(dt);
+    this.stepLasers(dt);
+    this.stepPowerUps(dt);
+    this.stepEnemies(dt);
+
+    if (this.boss && this.boss.active) {
+      this.stepBoss(dt);
+    }
+    this.stepEnemyProjectiles(dt);
+
+    // Stage Clear handling (draft / victory)
+    if (this.stageAdvancePendingTimer > 0) {
+      this.stageAdvancePendingTimer -= dt;
+      if (this.stageAdvancePendingTimer <= 0) {
+        const currentNode = getNodeById(this.expeditionMap, this.expeditionMap?.currentNodeId ?? null);
+        if (this.boss || currentNode?.type === 'boss') {
+          this.completeCurrentMapNode();
+          this.phase = 'victory';
+          this.outcome = 'victory';
+          this.onRunEnd({
+            shardsEarned: this.shardsEarned,
+            stage: this.stage,
+            bossesDefeated: this.bossesDefeated,
+          });
+          this.clearInputs();
+          this.needsStaticRepaint = true;
+          this.syncBodyState();
+          this.pushHudSnapshot(true);
+          return;
+        }
+
+        const choices = rollAugmentChoices(this.activeAugments, 3);
+        if (choices.length > 0) {
+          this.draftChoices = choices;
+          this.phase = 'draft';
+          this.clearInputs();
+          this.needsStaticRepaint = true;
+          this.syncBodyState();
+          this.pushHudSnapshot(true);
+        } else {
+          this.completeCurrentMapNode();
+          this.phase = 'map';
+          this.syncBodyState();
+          this.pushHudSnapshot(true);
+        }
+      }
+      return;
+    }
+
+    const activeMonstersLeft = this.enemies.some((e) => !e.dying);
+    const stageCleared = this.boss
+      ? !this.boss.active
+      : countRemainingClearableBricks(this.bricks) === 0 && !activeMonstersLeft;
+
+    if (stageCleared) {
+      this.audio.playStageClear();
+      const currentNode = getNodeById(this.expeditionMap, this.expeditionMap?.currentNodeId ?? null);
+      const isElite = currentNode?.type === 'elite';
+      this.awardShards(this.boss ? 45 : isElite ? 28 : 16);
+      this.addGold(this.boss ? 90 : isElite ? 65 : 35);
+
+      if (isElite) {
+        const relic = rollAvailableRelic(this.activeRelics, 'rare') ?? rollAvailableRelic(this.activeRelics);
+        if (relic && !this.activeRelics.includes(relic.id)) {
+          this.activeRelics = [...this.activeRelics, relic.id];
+          this.recomputeModifiers();
+          this.showCallout(`获得遗物 · ${relic.name}！`);
+        }
+      }
+
+      this.stageAdvancePendingTimer = 0.85;
+      this.stageBannerText = this.boss ? '领主已被击破！' : '区域肃清！';
+      this.stageBannerTimer = 0.85;
+      this.pushHudSnapshot(true);
+    }
+  }
+
+  private fireLasers(): void {
+    this.paddle.laserCooldown = LASER_COOLDOWN * this.modifiers.laserCooldownScale;
+    this.paddle.swingTimer = 0.14;
+    const wingOffset = this.paddle.width * 0.5 - 7;
+    this.lasers.push(
+      {
+        id: this.nextId(),
+        x: this.paddle.x - wingOffset,
+        y: this.paddle.y - 12,
+        vy: -LASER_SPEED,
+        width: 4,
+        height: 16,
+        damage: this.modifiers.laserDamage,
+      },
+      {
+        id: this.nextId(),
+        x: this.paddle.x + wingOffset,
+        y: this.paddle.y - 12,
+        vy: -LASER_SPEED,
+        width: 4,
+        height: 16,
+        damage: this.modifiers.laserDamage,
+      }
+    );
+    this.audio.playLaser();
+    this.paddle.squashY = 0.88;
+    this.paddle.squashX = 1.06;
+  }
+
+  private fireLightSwordWave(): void {
+    this.paddle.attackCooldown = LIGHT_ATTACK_COOLDOWN * this.modifiers.laserCooldownScale;
+    this.paddle.swingTimer = 0.18;
+    this.lasers.push({
+      id: this.nextId(),
+      x: this.paddle.x + 12,
+      y: this.paddle.y - 14,
+      vy: -LASER_SPEED * 0.82,
+      width: 5,
+      height: 14,
+      damage: 1, // Deliberately low chip damage; rally balls & charged strikes carry real burst!
+    });
+    this.audio.playLaser();
+    this.paddle.squashY = 0.92;
+  }
+
+  private stepBalls(dt: number): void {
+    const shieldActive = this.paddle.shieldTimer > 0;
+    const subSteps = 2;
+    const subDt = dt / subSteps;
+
+    for (let i = this.balls.length - 1; i >= 0; i--) {
+      const ball = this.balls[i];
+
+      if (ball.stuckToPaddle) {
+        ball.x = this.paddle.x + ball.paddleOffset;
+        ball.y = PADDLE_Y - ball.radius - 1;
+        continue;
+      }
+
+      let lost = false;
+
+      for (let s = 0; s < subSteps; s++) {
+        ball.x += ball.vx * subDt;
+        ball.y += ball.vy * subDt;
+
+        const wallRes = applyWallCollisions(ball, shieldActive);
+        if (wallRes.hitWall) {
+          this.audio.playWallHit();
+          this.spawnParticles(ball.x, ball.y, '#b08954', 4, 150);
+        } else if (wallRes.hitShield) {
+          ball.rallyCount = 0;
+          this.audio.playPaddleHit();
+          this.spawnParticles(ball.x, ball.y, '#9d6bc9', 10, 220);
+          this.addTrauma(0.18);
+        } else if (wallRes.lost) {
+          lost = true;
+          break;
+        }
+
+        if (reflectBallOffPaddle(ball, this.paddle, this.modifiers.maxRallyStacks)) {
+          this.combo = 0;
+          this.paddle.squashX = 1.18;
+          this.paddle.squashY = 0.76;
+          this.paddle.hitFlash = 0.06;
+          this.paddle.swingTimer = 0.18;
+          this.audio.playPaddleHit();
+          if (ball.charged) {
+            this.showCallout(`炽焰重击 · ${ball.rallyCount}阶蓄势！`);
+            this.spawnParticles(ball.x, this.paddle.y, '#fde047', 14, 240);
+            this.addTrauma(0.24);
+          } else {
+            if (ball.rallyCount >= 2) {
+              this.showCallout(`连续接球 · ${ball.rallyCount}阶加速！`);
+            }
+            this.spawnParticles(
+              ball.x,
+              this.paddle.y,
+              ball.rallyCount >= 3 ? '#e6512e' : '#e09f3e',
+              8 + ball.rallyCount,
+              190
+            );
+            this.addTrauma(0.12);
+          }
+        }
+
+        // High-rally or charged ball slices through incoming enemy projectiles!
+        if (ball.rallyCount >= 3 || ball.charged) {
+          for (let pi = this.enemyProjectiles.length - 1; pi >= 0; pi--) {
+            const proj = this.enemyProjectiles[pi];
+            if (proj.deflected) continue;
+            if (Math.hypot(ball.x - proj.x, ball.y - proj.y) <= ball.radius + proj.radius + 4) {
+              this.enemyProjectiles.splice(pi, 1);
+              this.spawnParticles(proj.x, proj.y, '#fde047', 10, 200);
+              this.addScore(40);
+            }
+          }
+        }
+
+        const rallyBonus = Math.floor((ball.rallyCount ?? 0) / this.modifiers.rallyDamageInterval);
+        const strikeBonus = this.counterStrikeBonus > 0 ? this.counterStrikeBonus : 0;
+        const calcBallDmg = () =>
+          (ball.charged
+            ? 1 + this.modifiers.chargedBonusDamage + rallyBonus
+            : 1 + rallyBonus + Math.floor(this.forgeBonusDamage / 2)) + strikeBonus;
+
+        // Bricks collision
+        for (const brick of this.bricks) {
+          if (brick.dying) continue;
+          const hit = checkCircleRectCollision(
+            ball.x,
+            ball.y,
+            ball.radius,
+            brick.x,
+            brick.y,
+            brick.width,
+            brick.height
+          );
+          if (hit.collided) {
+            const shouldPierce =
+              (this.modifiers.pierceStandard && brick.kind === 'standard' && brick.hp <= 1) ||
+              (ball.charged && brick.kind === 'standard');
+            if (!shouldPierce) {
+              if (hit.normalX !== 0) ball.vx = Math.abs(ball.vx) * hit.normalX;
+              if (hit.normalY !== 0) ball.vy = Math.abs(ball.vy) * hit.normalY;
+              enforceMinimumVerticalVelocity(ball);
+            }
+            const baseDmg = calcBallDmg();
+            const crit = Math.random() < this.modifiers.critChance ? 2 : 1;
+            this.damageBrick(brick, ball.x, ball.y, baseDmg * crit, ball.charged);
+            ball.charged = false;
+            this.counterStrikeBonus = 0;
+            break;
+          }
+        }
+
+        // Active Monsters collision
+        for (const enemy of this.enemies) {
+          if (enemy.dying) continue;
+          const hit = checkCircleRectCollision(
+            ball.x,
+            ball.y,
+            ball.radius,
+            enemy.x - enemy.width * 0.5,
+            enemy.y - enemy.height * 0.5,
+            enemy.width,
+            enemy.height
+          );
+          if (hit.collided) {
+            if (hit.normalX !== 0) ball.vx = Math.abs(ball.vx) * hit.normalX;
+            if (hit.normalY !== 0) ball.vy = Math.abs(ball.vy) * hit.normalY;
+            enforceMinimumVerticalVelocity(ball);
+            const baseDmg = calcBallDmg();
+            const crit = Math.random() < this.modifiers.critChance ? 2 : 1;
+            this.damageEnemy(enemy, baseDmg * crit, ball.x, ball.y);
+            ball.charged = false;
+            this.counterStrikeBonus = 0;
+            break;
+          }
+        }
+
+        // Boss collision
+        if (this.boss && this.boss.active && !this.boss.dying) {
+          const b = this.boss;
+          const hit = checkCircleRectCollision(
+            ball.x,
+            ball.y,
+            ball.radius,
+            b.x - b.width * 0.5,
+            b.y - b.height * 0.5,
+            b.width,
+            b.height
+          );
+          if (hit.collided) {
+            if (hit.normalX !== 0) ball.vx = Math.abs(ball.vx) * hit.normalX;
+            if (hit.normalY !== 0) ball.vy = Math.abs(ball.vy) * hit.normalY;
+            enforceMinimumVerticalVelocity(ball);
+            const baseDmg = calcBallDmg();
+            const crit = Math.random() < this.modifiers.critChance ? 2 : 1;
+            this.damageBoss(baseDmg * crit, ball.x, ball.y);
+            ball.charged = false;
+            this.counterStrikeBonus = 0;
+          }
+        }
+      }
+
+      if (lost) {
+        this.balls.splice(i, 1);
+      }
+    }
+
+    if (this.balls.length === 0 && this.stageAdvancePendingTimer <= 0 && this.gameOverDelayTimer <= 0) {
+      const curse = rollRandomCurse(this.activeCurses);
+      this.activeCurses = [...this.activeCurses, curse.id];
+      this.recomputeModifiers();
+      this.handlePlayerHit(`漏接光球 · 染上诅咒【${curse.name}】！`);
+      if (this.lives > 0 && this.gameOverDelayTimer <= 0) {
+        this.balls = [this.createBall(true, 0)];
+      }
+    }
+  }
+
+  private damageBrick(brick: Brick, hitX: number, hitY: number, dmg = 1, canBreakSteel = false): void {
+    if (brick.kind === 'steel') {
+      if (canBreakSteel && this.activeRelics.includes('shatter_maul')) {
+        brick.hp = 0;
+        this.destroyBrick(brick);
+        return;
+      }
+      brick.hitFlash = 0.08;
+      this.audio.playWallHit();
+      this.spawnParticles(hitX, hitY, '#94a3b8', 5, 160);
+      return;
+    }
+
+    brick.hp -= dmg;
+    brick.hitFlash = 0.07;
+
+    if (brick.hp > 0) {
+      this.audio.playBrickBreak(this.combo, true);
+      this.spawnParticles(hitX, hitY, dmg > 1 ? '#e09f3e' : brick.color, 6, 175);
+      this.addTrauma(0.08);
+      return;
+    }
+
+    this.destroyBrick(brick);
+  }
+
+  private destroyBrick(brick: Brick, fromChain = false): void {
+    if (brick.dying) return;
+    brick.dying = true;
+    brick.deathTimer = 0.14;
+    this.bricksCleared += 1;
+
+    this.combo += 1;
+    if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+
+    if (this.combo > 0 && this.combo % 6 === 0 && this.activeRelics.includes('thunder_prism')) {
+      this.triggerThunderPrism();
+    }
+
+    const comboMult = 1 + Math.min(this.combo - 1, 12) * this.modifiers.comboStepBonus;
+    const gained = Math.round(brick.points * comboMult * this.modifiers.scoreMultiplier);
+    this.addScore(gained);
+
+    if (brick.kind === 'armored' || brick.kind === 'explosive' || Math.random() < 0.35) {
+      this.awardShards(brick.kind === 'standard' ? 1 : 3);
+      this.addGold(brick.kind === 'standard' ? 2 : 5);
+    }
+
+    const cx = brick.x + brick.width * 0.5;
+    const cy = brick.y + brick.height * 0.5;
+
+    let triggerVolatile = false;
+    if (!fromChain && this.modifiers.volatileInterval > 0) {
+      this.volatileCounter += 1;
+      if (this.volatileCounter >= this.modifiers.volatileInterval) {
+        this.volatileCounter = 0;
+        triggerVolatile = true;
+      }
+    }
+
+    if (brick.kind === 'explosive' || triggerVolatile) {
+      this.audio.playExplosion();
+      this.spawnParticles(cx, cy, '#ea580c', 24, 340);
+      this.addTrauma(0.45);
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
+      this.hitFlashScreen = 0.4;
+
+      const chainTargets = findExplosiveChainTargets(brick, this.bricks, 114);
+      for (const target of chainTargets) {
+        target.hp = 0;
+        this.destroyBrick(target, true);
+      }
+      for (const e of this.enemies) {
+        if (!e.dying && Math.hypot(e.x - cx, e.y - cy) <= 125) {
+          this.damageEnemy(e, 2, e.x, e.y);
+        }
+      }
+    } else {
+      this.audio.playBrickBreak(this.combo, false);
+      this.spawnParticles(cx, cy, brick.color, 12, 230);
+      this.addTrauma(0.14);
+    }
+
+    if (Math.random() < POWERUP_DROP_CHANCE + this.modifiers.powerUpDropBonus) {
+      const kind = rollPowerUpKind(this.lives, this.maxLives);
+      this.powerUps.push({
+        id: this.nextId(),
+        x: cx,
+        y: cy,
+        vy: POWERUP_FALL_SPEED,
+        radius: POWERUP_RADIUS,
+        kind,
+        pulsePhase: Math.random() * Math.PI * 2,
+      });
+    }
+
+    this.pushHudSnapshot(true);
+  }
+
+  private triggerThunderPrism(): void {
+    let strikes = 2;
+    for (const enemy of this.enemies) {
+      if (strikes <= 0) break;
+      if (!enemy.dying) {
+        this.damageEnemy(enemy, 2, enemy.x, enemy.y);
+        strikes--;
+      }
+    }
+    for (const b of this.bricks) {
+      if (strikes <= 0) break;
+      if (!b.dying && b.kind !== 'steel') {
+        this.damageBrick(b, b.x + b.width * 0.5, b.y + b.height * 0.5, 2);
+        strikes--;
+      }
+    }
+    this.showCallout('雷鸣棱镜降雷！');
+  }
+
+  private damageEnemy(enemy: EnemyEntity, dmg: number, hitX: number, hitY: number): void {
+    if (enemy.dying) return;
+    enemy.hp -= dmg;
+    enemy.hitFlash = 0.1;
+    this.spawnParticles(hitX, hitY, '#d9534f', 10, 210);
+
+    if (enemy.hp <= 0) {
+      enemy.dying = true;
+      enemy.deathTimer = 0.28;
+      this.enemiesDefeated += 1;
+      this.addScore(Math.round(450 * this.modifiers.scoreMultiplier));
+      this.addGold(16);
+      this.awardShards(6);
+      this.audio.playExplosion();
+      this.spawnParticles(enemy.x, enemy.y, '#e09f3e', 20, 280);
+      this.addTrauma(0.32);
+
+      if (this.enemiesDefeated % 2 === 0 && this.activeRelics.includes('crimson_chalice')) {
+        this.lives = Math.min(this.maxLives, this.lives + 1);
+        this.showCallout('嗜血圣杯 +1 生命！');
+      }
+    } else {
+      this.audio.playBossHit();
+      this.addTrauma(0.14);
+    }
+    this.pushHudSnapshot(true);
+  }
+
+  private stepEnemies(dt: number): void {
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      if (e.dying) {
+        e.deathTimer -= dt;
+        if (e.deathTimer <= 0) this.enemies.splice(i, 1);
+        continue;
+      }
+
+      const action = updateEnemyMovement(e, this.paddle.x, dt, this.modifiers.enemyAttackCadenceScale);
+      if (action === 'fire') {
+        if (e.kind === 'turret') {
+          const dx = this.paddle.x - e.x;
+          const dy = Math.max(120, this.paddle.y - e.y);
+          const mag = Math.hypot(dx, dy) || 1;
+          const speed = 290;
+          this.enemyProjectiles.push({
+            id: this.nextId(),
+            x: e.x,
+            y: e.y + e.height * 0.5,
+            vx: (dx / mag) * speed,
+            vy: (dy / mag) * speed,
+            radius: 8,
+            deflected: false,
+            damage: 1,
+          });
+          this.audio.playBossTelegraph();
+        } else if (e.kind === 'obelisk') {
+          for (const spread of [-55, 55]) {
+            this.enemyProjectiles.push({
+              id: this.nextId(),
+              x: e.x,
+              y: e.y + e.height * 0.5,
+              vx: spread,
+              vy: 265,
+              radius: 8,
+              deflected: false,
+              damage: 1,
+            });
+          }
+          this.audio.playBossTelegraph();
+        }
+      }
+
+      // Diving Wolf-Knight hits Warrior
+      if (e.diving) {
+        const hit = checkCircleRectCollision(
+          e.x,
+          e.y,
+          e.width * 0.42,
+          this.paddle.x - this.paddle.width * 0.5,
+          this.paddle.y,
+          this.paddle.width,
+          this.paddle.height
+        );
+        if (hit.collided) {
+          if (this.paddle.parryTimer > 0) {
+            this.damageEnemy(e, 2, e.x, e.y);
+            e.vy = -380;
+            this.parriesCount += 1;
+            this.showCallout('盾反冲锋！');
+            this.triggerCounterGuardIfOwned();
+          } else if (this.paddle.invulnTimer > 0) {
+            this.showCallout('极限闪避！');
+          } else if (this.paddle.blockActive || Math.random() < this.modifiers.autoBlockChance) {
+            e.vy = -360;
+            this.paddle.swingTimer = 0.16;
+            this.audio.playPaddleHit();
+            this.spawnParticles(e.x, this.paddle.y, '#93c5fd', 14, 210);
+            this.showCallout(this.paddle.blockActive ? '重盾格挡冲锋！' : '荆棘自动格挡！');
+            this.triggerCounterGuardIfOwned();
+          } else {
+            e.vy = -360;
+            this.handlePlayerHit('遭到幽影狼骑撞击！');
+          }
+        }
+      }
+    }
+  }
+
+  private stepLasers(dt: number): void {
+    for (let i = this.lasers.length - 1; i >= 0; i--) {
+      const l = this.lasers[i];
+      l.y += l.vy * dt;
+
+      if (l.y + l.height < ARENA_TOP_RAIL) {
+        this.lasers.splice(i, 1);
+        continue;
+      }
+
+      let hitSomething = false;
+      for (const brick of this.bricks) {
+        if (brick.dying) continue;
+        if (
+          l.x + l.width * 0.5 >= brick.x &&
+          l.x - l.width * 0.5 <= brick.x + brick.width &&
+          l.y <= brick.y + brick.height &&
+          l.y + l.height >= brick.y
+        ) {
+          this.damageBrick(brick, l.x, l.y, l.damage);
+          hitSomething = true;
+          break;
+        }
+      }
+
+      if (!hitSomething) {
+        for (const enemy of this.enemies) {
+          if (enemy.dying) continue;
+          if (
+            l.x >= enemy.x - enemy.width * 0.5 &&
+            l.x <= enemy.x + enemy.width * 0.5 &&
+            l.y <= enemy.y + enemy.height * 0.5 &&
+            l.y + l.height >= enemy.y - enemy.height * 0.5
+          ) {
+            this.damageEnemy(enemy, l.damage, l.x, l.y);
+            hitSomething = true;
+            break;
+          }
+        }
+      }
+
+      if (!hitSomething && this.boss && this.boss.active && !this.boss.dying) {
+        const b = this.boss;
+        if (
+          l.x >= b.x - b.width * 0.5 &&
+          l.x <= b.x + b.width * 0.5 &&
+          l.y <= b.y + b.height * 0.5 &&
+          l.y + l.height >= b.y - b.height * 0.5
+        ) {
+          this.damageBoss(l.damage, l.x, l.y);
+          hitSomething = true;
+        }
+      }
+
+      if (hitSomething) {
+        this.lasers.splice(i, 1);
+      }
+    }
+  }
+
+  private stepPowerUps(dt: number): void {
+    for (let i = this.powerUps.length - 1; i >= 0; i--) {
+      const p = this.powerUps[i];
+      const mag = applyPowerUpMagnet(
+        p.x,
+        p.y,
+        this.paddle.x,
+        this.paddle.y,
+        this.modifiers.magnetStrength,
+        dt
+      );
+      p.x += mag.vx;
+      p.y += p.vy * dt + mag.vyBoost;
+
+      if (p.y - p.radius > ARENA_HEIGHT) {
+        this.powerUps.splice(i, 1);
+        continue;
+      }
+
+      const hit = checkCircleRectCollision(
+        p.x,
+        p.y,
+        p.radius,
+        this.paddle.x - this.paddle.width * 0.5,
+        this.paddle.y,
+        this.paddle.width,
+        this.paddle.height
+      );
+
+      if (hit.collided) {
+        this.applyPowerUp(p.kind, p.x, p.y);
+        this.powerUps.splice(i, 1);
+      }
+    }
+  }
+
+  private applyPowerUp(kind: PowerUpKind, x: number, y: number): void {
+    this.audio.playPowerUp();
+    const durScale = this.modifiers.powerUpDurationScale;
+    this.spawnParticles(x, y, '#e09f3e', 16, 250);
+    this.addScore(Math.round(150 * this.modifiers.scoreMultiplier));
+
+    switch (kind) {
+      case 'multiball':
+        this.balls = spawnMultiBalls(this.balls, this.nextId);
+        this.showCallout('多重星核裂变！');
+        break;
+      case 'laser':
+        this.paddle.laserTimer = LASER_DURATION * durScale;
+        this.showCallout('连弩剑气展开！');
+        break;
+      case 'wide':
+        this.paddle.wideTimer = WIDE_DURATION * durScale;
+        this.showCallout('巨型鸡腿！体格变宽 (注意易受弹幕攻击)');
+        break;
+      case 'shield':
+        this.paddle.shieldTimer = SHIELD_DURATION * durScale;
+        this.showCallout('玄岩护壁展开！');
+        break;
+      case 'life':
+        this.lives = Math.min(this.maxLives, this.lives + 1);
+        this.showCallout('圣火修复 +1 生命！');
+        break;
+    }
+
+    this.pushHudSnapshot(true);
+  }
+
+  private stepBoss(dt: number): void {
+    const boss = this.boss;
+    if (!boss || !boss.active) return;
+
+    if (boss.dying) {
+      boss.deathTimer -= dt;
+      if (Math.random() < 0.5) {
+        this.spawnParticles(
+          boss.x + (Math.random() - 0.5) * boss.width,
+          boss.y + (Math.random() - 0.5) * boss.height,
+          Math.random() < 0.5 ? '#d9534f' : '#e09f3e',
+          10,
+          280
+        );
+      }
+      if (boss.deathTimer <= 0) {
+        boss.active = false;
+      }
+      return;
+    }
+
+    updateBossMovement(boss, dt);
+
+    if (boss.telegraphTimer > 0) {
+      boss.telegraphTimer -= dt;
+      if (boss.telegraphTimer <= 0) {
+        if (boss.pattern === 'patrol') {
+          for (const tx of boss.telegraphTargetXs) {
+            this.enemyProjectiles.push({
+              id: this.nextId(),
+              x: tx,
+              y: boss.y + boss.height * 0.5 + 4,
+              vx: 0,
+              vy: 280 + boss.tier * 28,
+              radius: 8,
+              deflected: false,
+              damage: 1,
+            });
+          }
+        } else if (boss.pattern === 'barrage') {
+          for (let idx = 0; idx < boss.telegraphTargetXs.length; idx++) {
+            const tx = boss.telegraphTargetXs[idx];
+            const spread = (idx - (boss.telegraphTargetXs.length - 1) * 0.5) * 34;
+            this.enemyProjectiles.push({
+              id: this.nextId(),
+              x: tx,
+              y: boss.y + boss.height * 0.5 + 6,
+              vx: spread,
+              vy: 300 + boss.tier * 32,
+              radius: 9,
+              deflected: false,
+              damage: 1,
+            });
+          }
+        } else if (boss.pattern === 'barrier') {
+          const remaining = countRemainingClearableBricks(this.bricks);
+          if (remaining < 3) {
+            const fresh = createBossShieldBricks(this.stage, boss.tier, this.nextId);
+            this.bricks = [...this.bricks, ...fresh];
+          }
+        }
+        boss.telegraphTargetXs = [];
+        boss.patternTimer = Math.max(1.2, 2.3 - boss.tier * 0.18);
+      }
+      return;
+    }
+
+    boss.patternTimer -= dt;
+    if (boss.patternTimer <= 0) {
+      boss.phaseIndex = (boss.phaseIndex + 1) % 3;
+      if (boss.phaseIndex === 0) {
+        boss.pattern = 'patrol';
+        boss.telegraphTargetXs = [boss.x - 52, boss.x + 52];
+        boss.telegraphTimer = 0.55;
+      } else if (boss.phaseIndex === 1) {
+        boss.pattern = 'barrage';
+        const lanes = Math.min(3 + boss.tier - 1, 5);
+        const xs: number[] = [];
+        for (let l = 0; l < lanes; l++) {
+          const offset = (l - (lanes - 1) * 0.5) * 44;
+          xs.push(boss.x + offset);
+        }
+        boss.telegraphTargetXs = xs;
+        boss.telegraphTimer = 0.65;
+      } else {
+        boss.pattern = 'barrier';
+        boss.telegraphTargetXs = [boss.x];
+        boss.telegraphTimer = 0.45;
+      }
+      this.audio.playBossTelegraph();
+    }
+  }
+
+  private stepEnemyProjectiles(dt: number): void {
+    for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
+      const p = this.enemyProjectiles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+
+      if (p.y > ARENA_HEIGHT + 24 || p.y < ARENA_TOP_RAIL - 10) {
+        this.enemyProjectiles.splice(i, 1);
+        continue;
+      }
+
+      if (p.deflected) {
+        // Golden deflected shot damages enemies, bricks, and Boss!
+        let consumed = false;
+        for (const enemy of this.enemies) {
+          if (enemy.dying) continue;
+          const hit = checkCircleRectCollision(
+            p.x,
+            p.y,
+            p.radius + 4,
+            enemy.x - enemy.width * 0.5,
+            enemy.y - enemy.height * 0.5,
+            enemy.width,
+            enemy.height
+          );
+          if (hit.collided) {
+            this.damageEnemy(enemy, p.damage, p.x, p.y);
+            consumed = true;
+            break;
+          }
+        }
+        if (!consumed && this.boss && this.boss.active && !this.boss.dying) {
+          const b = this.boss;
+          const hit = checkCircleRectCollision(
+            p.x,
+            p.y,
+            p.radius + 4,
+            b.x - b.width * 0.5,
+            b.y - b.height * 0.5,
+            b.width,
+            b.height
+          );
+          if (hit.collided) {
+            this.damageBoss(p.damage, p.x, p.y);
+            consumed = true;
+          }
+        }
+        if (!consumed) {
+          for (const brick of this.bricks) {
+            if (brick.dying) continue;
+            const hit = checkCircleRectCollision(
+              p.x,
+              p.y,
+              p.radius,
+              brick.x,
+              brick.y,
+              brick.width,
+              brick.height
+            );
+            if (hit.collided) {
+              this.damageBrick(brick, p.x, p.y, p.damage, true);
+              consumed = true;
+              break;
+            }
+          }
+        }
+        if (consumed) {
+          this.enemyProjectiles.splice(i, 1);
+        }
+        continue;
+      }
+
+      // Check active Parry Shield Arc first!
+      if (checkParryDeflect(p, this.paddle)) {
+        this.parriesCount += 1;
+        this.addScore(150);
+        this.combo += 1;
+        this.audio.playPowerUp();
+        this.spawnParticles(p.x, p.y, '#fde047', 16, 260);
+        this.addTrauma(0.22);
+        this.hitstopTimer = Math.max(this.hitstopTimer, 0.03);
+        this.showCallout('完美盾反！');
+        if (this.activeRelics.includes('ember_horn')) {
+          this.fireLasers();
+        }
+        this.triggerCounterGuardIfOwned();
+        continue;
+      }
+
+      const hit = checkCircleRectCollision(
+        p.x,
+        p.y,
+        p.radius,
+        this.paddle.x - this.paddle.width * 0.5,
+        this.paddle.y,
+        this.paddle.width,
+        this.paddle.height
+      );
+
+      if (hit.collided) {
+        if (this.paddle.invulnTimer > 0) {
+          this.showCallout('疾风闪避！');
+          this.spawnParticles(p.x, p.y, '#5b9bd5', 8, 170);
+        } else if (this.paddle.shieldTimer > 0) {
+          this.spawnParticles(p.x, p.y, '#9d6bc9', 12, 200);
+          this.audio.playPaddleHit();
+        } else if (this.paddle.blockActive || Math.random() < this.modifiers.autoBlockChance) {
+          this.audio.playPaddleHit();
+          this.paddle.swingTimer = 0.14;
+          this.spawnParticles(p.x, p.y, '#93c5fd', 14, 220);
+          this.addTrauma(0.14);
+          this.showCallout(this.paddle.blockActive ? '举盾格挡成功！' : '荆棘战甲自动格挡！');
+          this.triggerCounterGuardIfOwned();
+        } else {
+          this.handlePlayerHit('被怪物弹幕击中！');
+        }
+        this.enemyProjectiles.splice(i, 1);
+      }
+    }
+  }
+
+  private triggerCounterGuardIfOwned(): void {
+    if (!this.modifiers.counterWaveOnBlock) return;
+    this.counterStrikeBonus += 2;
+    this.lasers.push({
+      id: this.nextId(),
+      x: this.paddle.x,
+      y: this.paddle.y - 16,
+      vy: -LASER_SPEED,
+      width: 10,
+      height: 18,
+      damage: 2,
+    });
+    this.audio.playLaser();
+  }
+
+  private damageBoss(dmg: number, hitX: number, hitY: number): void {
+    const boss = this.boss;
+    if (!boss || !boss.active || boss.dying) return;
+
+    boss.hp = Math.max(0, boss.hp - dmg);
+    boss.hitFlash = 0.08;
+    this.addScore(Math.round(180 * this.modifiers.scoreMultiplier));
+    this.spawnParticles(hitX, hitY, dmg > 1 ? '#fde047' : '#e09f3e', 12, 230);
+
+    if (boss.hp <= 0) {
+      boss.dying = true;
+      boss.deathTimer = 0.65;
+      this.bossesDefeated += 1;
+      const bonus = Math.round(2500 * boss.tier * this.modifiers.scoreMultiplier);
+      this.addScore(bonus);
+      this.awardShards(28 * boss.tier);
+      this.addGold(80);
+      this.audio.playExplosion();
+      this.addTrauma(0.85);
+      this.hitstopTimer = 0.065;
+      this.hitFlashScreen = 0.65;
+      this.enemyProjectiles = [];
+    } else {
+      this.audio.playBossHit();
+      this.addTrauma(0.18);
+      this.hitstopTimer = 0.025;
+    }
+
+    this.pushHudSnapshot(true);
+  }
+
+  private handlePlayerHit(reasonText: string): void {
+    this.lives -= 1;
+    this.combo = 0;
+    this.audio.playLifeLost();
+    this.addTrauma(0.5);
+    this.hitFlashScreen = 0.45;
+    this.paddle.stunTimer = Math.random() < this.modifiers.fragileStunChance ? 1.2 : 0.7;
+    this.paddle.hitFlash = 0.14;
+
+    if (this.paddle.wideTimer > 0) {
+      this.paddle.wideTimer = 0;
+      this.showCallout(`${reasonText} · 吃撑受击被打散！`);
+    } else {
+      this.showCallout(reasonText);
+    }
+
+    if (this.lives <= 0) {
+      if (!this.undyingUsed && this.activeRelics.includes('undying_sigil')) {
+        this.undyingUsed = true;
+        this.lives = 2;
+        this.paddle.shieldTimer = Math.max(this.paddle.shieldTimer, 8);
+        this.showCallout('不屈残契触发 · 死里逃生！');
+        this.pushHudSnapshot(true);
+        return;
+      }
+
+      this.lives = 0;
+      this.paddle.laserTimer = 0;
+      this.paddle.wideTimer = 0;
+      this.enemyProjectiles = [];
+      this.gameOverDelayTimer = 0.55;
+      this.pushHudSnapshot(true);
+      return;
+    }
+
+    this.pushHudSnapshot(true);
+  }
+
+  private addScore(points: number): void {
+    this.score += points;
+    if (this.score > this.bestScore) {
+      this.bestScore = this.score;
+    }
+  }
+
+  private addGold(baseAmount: number): void {
+    this.gold += Math.max(1, Math.round(baseAmount * this.modifiers.goldBonusScale));
+  }
+
+  private awardShards(baseAmount: number): void {
+    const gained = Math.max(1, Math.round(baseAmount * this.modifiers.shardMultiplier));
+    this.shardsEarned += gained;
+  }
+
+  private showCallout(text: string): void {
+    this.actionCalloutText = text;
+    this.actionCalloutTimer = 1.25;
+  }
+
+  private addTrauma(amount: number): void {
+    this.trauma = Math.min(1, this.trauma + amount);
+  }
+
+  private spawnParticles(x: number, y: number, color: string, count: number, maxSpeed: number): void {
+    for (let i = 0; i < count; i++) {
+      const p = this.particles[this.particleCursor];
+      this.particleCursor = (this.particleCursor + 1) % PARTICLE_POOL_SIZE;
+
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 50 + Math.random() * maxSpeed;
+      p.active = true;
+      p.x = x;
+      p.y = y;
+      p.z = 0.28 + Math.random() * 0.35;
+      p.vx = Math.cos(angle) * speed;
+      p.vy = Math.sin(angle) * speed;
+      p.vz = 1.6 + Math.random() * 2.8;
+      p.size = 0.9 + Math.random() * 0.9;
+      p.color = color;
+      p.maxLife = 0.3 + Math.random() * 0.25;
+      p.life = p.maxLife;
+      p.drag = 0.94;
+    }
+  }
+
+  private updateParticles(dt: number): void {
+    for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+      const p = this.particles[i];
+      if (!p.active) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.active = false;
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.vz -= 9.5 * dt;
+      if (p.z < 0.06) {
+        p.z = 0.06;
+        p.vz = Math.abs(p.vz) * 0.45;
+      }
+      p.vx *= p.drag;
+      p.vy *= p.drag;
+    }
+  }
+
+  private pushHudSnapshot(force: boolean): void {
+    if (!force && this.elapsedTime - this.lastHudPushTime < 0.1) return;
+    this.lastHudPushTime = this.elapsedTime;
+
+    const laserQ = this.paddle.laserTimer > 0 ? Math.ceil(this.paddle.laserTimer * 10) / 10 : 0;
+    const wideQ = this.paddle.wideTimer > 0 ? Math.ceil(this.paddle.wideTimer * 10) / 10 : 0;
+    const shieldQ = this.paddle.shieldTimer > 0 ? Math.ceil(this.paddle.shieldTimer * 10) / 10 : 0;
+    const parryCdQ = this.paddle.parryCooldown > 0 ? Math.ceil(this.paddle.parryCooldown * 10) / 10 : 0;
+    const dashCdQ = this.paddle.dashCooldown > 0 ? Math.ceil(this.paddle.dashCooldown * 10) / 10 : 0;
+    const bannerVisible = this.stageBannerTimer > 0 ? 1 : 0;
+    const calloutVisible = this.actionCalloutTimer > 0 ? 1 : 0;
+    const ballStuck = this.balls.some((b) => b.stuckToPaddle);
+    const isBoss = Boolean(this.boss && this.boss.active);
+    const bossHp = Math.round(this.boss?.hp ?? 0);
+    const bossMaxHp = Math.round(this.boss?.maxHp ?? 0);
+    const score = Math.round(this.score);
+    const bestScore = Math.round(this.bestScore);
+    const currentNode = getNodeById(this.expeditionMap, this.expeditionMap?.currentNodeId ?? null);
+
+    const augKey = Object.entries(this.activeAugments)
+      .map(([k, v]) => `${k}:${v}`)
+      .join(',');
+    const maxBallRally = this.balls.reduce((acc, b) => Math.max(acc, b.rallyCount ?? 0), 0);
+    const blockActive = this.paddle.blockActive;
+
+    const key = `${this.phase}|${score}|${bestScore}|${this.stage}|${this.lives}|${this.gold}|${this.combo}|${maxBallRally}|${this.parriesCount}|${this.shardsEarned}|${isBoss}|${bossHp}|${laserQ}|${wideQ}|${shieldQ}|${parryCdQ}|${blockActive}|${dashCdQ}|${ballStuck}|${bannerVisible}|${calloutVisible}|${this.actionCalloutText}|${this.outcome}|${augKey}|${this.activeRelics.join(',')}|${this.activeCurses.join(',')}|${this.draftChoices.length}|${this.activeEvent?.id ?? ''}|${this.activeEvent?.resolvedText ?? ''}|${this.shopItems.map((s) => s.sold).join(',')}|${this.campfireDone}`;
+    if (!force && key === this.lastHudKey) {
+      return;
+    }
+    this.lastHudKey = key;
+
+    this.onHudChange({
+      phase: this.phase,
+      score,
+      bestScore,
+      stage: this.stage,
+      nodeTitle: currentNode?.title ?? `第 ${this.stage} 层`,
+      nodeHazard: currentNode?.hazardTag ?? '',
+      lives: this.lives,
+      maxLives: this.maxLives,
+      gold: this.gold,
+      combo: this.combo,
+      maxCombo: this.maxCombo,
+      maxBallRally,
+      parriesCount: this.parriesCount,
+      shardsEarned: this.shardsEarned,
+      totalShards: this.metaState.shards + this.shardsEarned,
+      isBossStage: isBoss,
+      bossName: this.boss?.name ?? '',
+      bossHp,
+      bossMaxHp,
+      laserTime: laserQ,
+      wideTime: wideQ,
+      shieldTime: shieldQ,
+      parryCooldown: parryCdQ,
+      parryActive: this.paddle.parryTimer > 0,
+      blockActive,
+      dashCooldown: dashCdQ,
+      dashActive: this.paddle.dashTimer > 0,
+      ballStuck,
+      stageBannerText: this.stageBannerText,
+      stageBannerTimer: bannerVisible,
+      actionCalloutText: this.actionCalloutText,
+      actionCalloutTimer: calloutVisible,
+      outcome: this.outcome,
+      bricksCleared: this.bricksCleared,
+      enemiesDefeated: this.enemiesDefeated,
+      bossesDefeated: this.bossesDefeated,
+      activeAugments: { ...this.activeAugments },
+      activeRelics: [...this.activeRelics],
+      activeCurses: [...this.activeCurses],
+      draftChoices: [...this.draftChoices],
+      expeditionMap: this.expeditionMap
+        ? {
+            ...this.expeditionMap,
+            nodes: this.expeditionMap.nodes.map((n) => ({ ...n })),
+            completedNodeIds: [...this.expeditionMap.completedNodeIds],
+          }
+        : null,
+      activeEvent: this.activeEvent ? { ...this.activeEvent } : null,
+      shopItems: this.shopItems.map((s) => ({ ...s })),
+      campfireDone: this.campfireDone,
+      forgeBonusDamage: this.forgeBonusDamage,
+    });
+  }
+}
+
+export { RELIC_MAP };

@@ -1,0 +1,422 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ARENA_HEIGHT,
+  ARENA_TOP_RAIL,
+  ARENA_WALL_MARGIN,
+  ARENA_WIDTH,
+  BALL_BASE_SPEED,
+  PADDLE_BASE_WIDTH,
+  PADDLE_HEIGHT,
+  PADDLE_Y,
+} from './constants';
+import {
+  applyPowerUpMagnet,
+  applyWallCollisions,
+  checkCircleRectCollision,
+  checkParryDeflect,
+  countRemainingClearableBricks,
+  enforceMinimumVerticalVelocity,
+  findExplosiveChainTargets,
+  reflectBallOffPaddle,
+  spawnMultiBalls,
+  updateEnemyMovement,
+} from './physics';
+import { createEncounterLayout, createStageLayout, isBossStage } from './stages';
+import {
+  loadLeaderboard,
+  saveLeaderboardScore,
+  sanitizeArcadeName,
+  StorageLike,
+} from './leaderboard';
+import { computeRunModifiers, rollAugmentChoices } from './roguelike';
+import {
+  bankRunProgress,
+  createDefaultMetaState,
+  loadMetaState,
+  purchaseMetaUpgrade,
+} from './meta';
+import { generateExpeditionMap, getReachableNodeIds } from './map';
+import { resolveEventChoice, generateShopInventory } from './events';
+import { RELIC_CATALOG, rollAvailableRelic } from './relics';
+import { CURSE_CATALOG, rollRandomCurse } from './curses';
+import { Ball, EnemyEntity, EnemyProjectile, Paddle } from './types';
+
+function createMemoryStorage(): StorageLike {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => {
+      map.set(k, v);
+    },
+  };
+}
+
+function makePaddle(x = ARENA_WIDTH / 2): Paddle {
+  return {
+    x,
+    y: PADDLE_Y,
+    width: PADDLE_BASE_WIDTH,
+    baseWidth: PADDLE_BASE_WIDTH,
+    height: PADDLE_HEIGHT,
+    vx: 0,
+    squashX: 1,
+    squashY: 1,
+    hitFlash: 0,
+    laserTimer: 0,
+    laserCooldown: 0,
+    attackCooldown: 0,
+    swingTimer: 0,
+    wideTimer: 0,
+    shieldTimer: 0,
+    stunTimer: 0,
+    parryTimer: 0,
+    parryCooldown: 0,
+    guardTimer: 0,
+    blockActive: false,
+    dashTimer: 0,
+    dashCooldown: 0,
+    dashDir: 1,
+    invulnTimer: 0,
+  };
+}
+
+function makeBall(overrides: Partial<Ball> = {}): Ball {
+  return {
+    id: 1,
+    x: ARENA_WIDTH / 2,
+    y: PADDLE_Y - 10,
+    vx: 0,
+    vy: BALL_BASE_SPEED,
+    radius: 8,
+    speed: BALL_BASE_SPEED,
+    stuckToPaddle: false,
+    paddleOffset: 0,
+    charged: false,
+    rallyCount: 0,
+    trail: [],
+    ...overrides,
+  };
+}
+
+test('paddle reflection bounces upward, varies angle by contact offset, escalates rally speed, and charges on parry/dash', () => {
+  const paddle = makePaddle(480);
+
+  const centerBall = makeBall({ x: 480, y: PADDLE_Y - 2, vy: 400 });
+  const initialSpeed = centerBall.speed;
+  assert.equal(reflectBallOffPaddle(centerBall, paddle), true);
+  assert.ok(centerBall.vy < 0);
+  assert.ok(Math.abs(centerBall.vx) < 5);
+  assert.equal(centerBall.charged, false);
+  assert.equal(centerBall.rallyCount, 1);
+  assert.ok(centerBall.speed > initialSpeed);
+
+  paddle.parryTimer = 0.2;
+  const chargedBall = makeBall({ x: 480 + 54, y: PADDLE_Y - 2, vy: 400, rallyCount: 2 });
+  assert.equal(reflectBallOffPaddle(chargedBall, paddle, 10), true);
+  assert.ok(chargedBall.vy < 0);
+  assert.ok(chargedBall.vx > 200);
+  assert.equal(chargedBall.charged, true);
+  assert.equal(chargedBall.rallyCount, 3);
+});
+
+test('enforceMinimumVerticalVelocity prevents flat horizontal ball lock', () => {
+  const ball = makeBall({ vx: 500, vy: 2, speed: 500 });
+  enforceMinimumVerticalVelocity(ball);
+  assert.ok(Math.abs(ball.vy) >= 500 * 0.28 - 0.1);
+});
+
+test('wall collisions bounce cleanly and shield saves bottom exit', () => {
+  const leftBall = makeBall({ x: ARENA_WALL_MARGIN, y: 300, vx: -300, vy: -200 });
+  const leftHit = applyWallCollisions(leftBall, false);
+  assert.equal(leftHit.hitWall, true);
+  assert.ok(leftBall.vx > 0);
+
+  const topBall = makeBall({ x: 300, y: ARENA_TOP_RAIL, vx: 200, vy: -300 });
+  const topHit = applyWallCollisions(topBall, false);
+  assert.equal(topHit.hitWall, true);
+  assert.ok(topBall.vy > 0);
+
+  const shieldBall = makeBall({ x: 400, y: ARENA_HEIGHT - 10, vx: 150, vy: 320 });
+  const saved = applyWallCollisions(shieldBall, true);
+  assert.equal(saved.hitShield, true);
+  assert.equal(saved.lost, false);
+  assert.ok(shieldBall.vy < 0);
+
+  const lostBall = makeBall({ x: 400, y: ARENA_HEIGHT + 30, vx: 0, vy: 320 });
+  const lostRes = applyWallCollisions(lostBall, false);
+  assert.equal(lostRes.lost, true);
+});
+
+test('multi-ball splits active balls up to cap without exceeding maxBalls', () => {
+  let idCounter = 10;
+  const nextId = () => idCounter++;
+  const initial = [makeBall({ x: 400, y: 300, vx: 0, vy: -480 })];
+  const splitOnce = spawnMultiBalls(initial, nextId, 9);
+  assert.equal(splitOnce.length, 3);
+
+  const splitTwice = spawnMultiBalls(splitOnce, nextId, 9);
+  assert.equal(splitTwice.length, 9);
+
+  const splitThrice = spawnMultiBalls(splitTwice, nextId, 9);
+  assert.equal(splitThrice.length, 9);
+});
+
+test('circle-rect collision detects hit and returns proper bounce normal', () => {
+  const hitBottom = checkCircleRectCollision(120, 130, 8, 100, 100, 60, 24);
+  assert.equal(hitBottom.collided, true);
+  assert.equal(hitBottom.normalY, 1);
+
+  const miss = checkCircleRectCollision(300, 300, 8, 100, 100, 60, 24);
+  assert.equal(miss.collided, false);
+});
+
+test('checkParryDeflect reflects hostile projectiles upward when parry window is active', () => {
+  const paddle = makePaddle(480);
+  const proj: EnemyProjectile = {
+    id: 1,
+    x: 492,
+    y: PADDLE_Y - 10,
+    vx: 10,
+    vy: 280,
+    radius: 7,
+    deflected: false,
+    damage: 1,
+  };
+
+  assert.equal(checkParryDeflect(proj, paddle), false);
+  assert.equal(proj.deflected, false);
+
+  paddle.parryTimer = 0.25;
+  assert.equal(checkParryDeflect(proj, paddle), true);
+  assert.equal(proj.deflected, true);
+  assert.ok(proj.vy < -500);
+  assert.equal(proj.damage, 3);
+});
+
+test('updateEnemyMovement transitions dasher from patrol to telegraph to dive', () => {
+  const dasher: EnemyEntity = {
+    id: 99,
+    kind: 'dasher',
+    name: '幽影冲锋者',
+    x: 300,
+    y: 250,
+    baseY: 250,
+    width: 44,
+    height: 30,
+    vx: 80,
+    vy: 0,
+    hp: 4,
+    maxHp: 4,
+    hitFlash: 0,
+    attackTimer: 0.05,
+    telegraphTimer: 0,
+    targetX: 480,
+    diving: false,
+    shieldPulse: 0,
+    dying: false,
+    deathTimer: 0,
+  };
+
+  // Trigger telegraph
+  assert.equal(updateEnemyMovement(dasher, 420, 0.1), 'none');
+  assert.ok(dasher.telegraphTimer > 0);
+  assert.equal(dasher.targetX, 420);
+
+  // Finish telegraph -> start dive
+  const event = updateEnemyMovement(dasher, 420, 1.0);
+  assert.equal(event, 'dive_start');
+  assert.equal(dasher.diving, true);
+  assert.ok(dasher.vy > 0);
+});
+
+test('stages and encounters spawn bosses, active monsters, and brick layouts', () => {
+  let id = 1;
+  const nextId = () => id++;
+
+  assert.equal(isBossStage(1), false);
+  assert.equal(isBossStage(5), true);
+  assert.equal(isBossStage(10), true);
+
+  const s1 = createEncounterLayout(1, nextId, 'combat', 1);
+  assert.equal(s1.boss, null);
+  assert.ok(countRemainingClearableBricks(s1.bricks) > 15);
+  assert.ok(s1.enemies.length >= 1);
+
+  const elite = createEncounterLayout(3, nextId, 'elite', 42);
+  assert.ok(elite.enemies.length >= 2);
+  assert.equal(elite.boss, null);
+
+  const s5 = createStageLayout(5, nextId);
+  assert.ok(s5.boss !== null);
+  assert.equal(s5.boss?.tier, 1);
+  assert.ok((s5.boss?.maxHp ?? 0) >= 20);
+});
+
+test('explosive brick chain finds nearby breakable bricks and skips steel', () => {
+  let id = 1;
+  const nextId = () => id++;
+  const layout = createStageLayout(4, nextId);
+  const explosive = layout.bricks.find((b) => b.kind === 'explosive');
+  assert.ok(explosive !== undefined);
+  const targets = findExplosiveChainTargets(explosive, layout.bricks, 110);
+  assert.ok(targets.length >= 2);
+  assert.ok(targets.every((b) => b.kind !== 'steel'));
+});
+
+test('expedition map builds 8-row connected Spire graph reaching boss node', () => {
+  const map = generateExpeditionMap(1);
+  assert.equal(map.rows, 8);
+  const initialReachable = getReachableNodeIds(map);
+  assert.equal(initialReachable.length, 3);
+
+  const bossNodes = map.nodes.filter((n) => n.type === 'boss');
+  assert.equal(bossNodes.length, 1);
+  assert.equal(bossNodes[0].row, 7);
+
+  // Walk greedily through first reachable child to ensure every path reaches Boss
+  let currId: string | null = initialReachable[0];
+  let steps = 0;
+  while (currId && steps < 10) {
+    map.currentNodeId = currId;
+    const nextIds = getReachableNodeIds(map);
+    if (nextIds.length === 0) break;
+    currId = nextIds[0];
+    steps++;
+  }
+  assert.equal(currId, bossNodes[0].id);
+});
+
+test('events, relics, and shop inventory avoid owned duplicates and apply outcomes cleanly', () => {
+  const owned = ['ember_horn', 'bronze_mirror'] as const;
+  const rolled = rollAvailableRelic([...owned]);
+  assert.ok(rolled !== null);
+  assert.equal(owned.includes(rolled.id as typeof owned[number]), false);
+
+  // Exhaust all relics returns null cleanly
+  assert.equal(
+    rollAvailableRelic(RELIC_CATALOG.map((r) => r.id)),
+    null
+  );
+
+  const res = resolveEventChoice('crimson_altar', 'sacrifice_hp', [...owned], {});
+  assert.equal(res.hpDelta, -1);
+  assert.equal(res.shardsDelta, 20);
+  assert.ok(res.grantedRelicId !== undefined);
+
+  const shop = generateShopInventory([...owned], {}, 0.75);
+  assert.ok(shop.length >= 4);
+  assert.ok(shop.every((item) => item.price >= 15));
+});
+
+test('leaderboard loads seeded rivals, sanitizes Chinese & alphanumeric handles, and persists sorted top 10', () => {
+  const storage = createMemoryStorage();
+  const seeded = loadLeaderboard(storage);
+  assert.equal(seeded.length, 5);
+  assert.ok(seeded[0].score >= seeded[1].score);
+
+  assert.equal(sanitizeArcadeName('  苍穹!@# '), '苍穹');
+  assert.equal(sanitizeArcadeName('  ace!@# '), 'ACE');
+  assert.equal(sanitizeArcadeName('   '), '');
+
+  const invalid = saveLeaderboardScore({ name: '   ', score: 99999, stage: 9 }, storage);
+  assert.equal(invalid.savedEntry, null);
+
+  const saved = saveLeaderboardScore({ name: '苍穹', score: 25000, stage: 8, date: '2026-11-27' }, storage);
+  assert.ok(saved.savedEntry !== null);
+  assert.equal(saved.entries[0].name, '苍穹');
+  assert.equal(saved.entries[0].score, 25000);
+
+  const reloaded = loadLeaderboard(storage);
+  assert.equal(reloaded[0].name, '苍穹');
+  assert.equal(reloaded[0].score, 25000);
+});
+
+test('roguelike draft rolls 3 unique eligible augments and respects maxStacks', () => {
+  const choices = rollAugmentChoices({ pierce_matrix: 1 }, 3);
+  assert.equal(choices.length, 3);
+  const ids = new Set(choices.map((c) => c.id));
+  assert.equal(ids.size, 3);
+  assert.equal(ids.has('pierce_matrix'), false);
+});
+
+test('computeRunModifiers combines meta upgrades, roguelike augments, relics, and forge bonus accurately', () => {
+  const meta = createDefaultMetaState();
+  meta.upgrades.hull_plating = 2; // +1 life
+  meta.upgrades.magnetic_chassis = 2; // +16% paddle width
+  meta.upgrades.reactor_core = 4; // +60% score, 2x laser dmg
+  meta.upgrades.shard_harvester = 2; // +40% shards
+
+  const mods = computeRunModifiers(
+    { twin_split: 2, pierce_matrix: 1, crit_prism: 1, iron_bastion: 1, thorns_bulwark: 1, momentum_master: 1 },
+    meta,
+    ['shatter_maul', 'guild_seal', 'twin_satellites'],
+    2,
+    ['lead_boots', 'frenzy_enemies']
+  );
+  assert.equal(mods.startingLives, 5);
+  assert.ok(Math.abs(mods.paddleWidthScale - 1.16) < 0.001);
+  assert.equal(mods.extraStageBalls, 3); // 2 + 1 from twin_satellites
+  assert.equal(mods.pierceStandard, true);
+  assert.equal(mods.laserDamage, 2); // light crossbow stays restrained (1 + 1 reactor Lv4)
+  assert.equal(mods.chargedBonusDamage, 6); // 2 base + 2 shatter_maul + 2 forge
+  assert.equal(mods.shopDiscount, 0.75);
+  assert.equal(mods.goldBonusScale, 1.3);
+  assert.equal(mods.critChance, 0.25);
+  assert.ok(Math.abs(mods.shardMultiplier - 1.4) < 0.001);
+  assert.ok(mods.guardDurationBonus > 1.5);
+  assert.equal(mods.autoBlockChance, 0.35);
+  assert.equal(mods.maxRallyStacks, 10);
+  assert.equal(mods.rallyDamageInterval, 1);
+  assert.ok(mods.moveSpeedScale < 1);
+  assert.ok(mods.enemyAttackCadenceScale < 1);
+});
+
+test('curses roll unowned curses first and whisper well cleanses curses', () => {
+  const first = rollRandomCurse(['lead_boots', 'fragile_armor']);
+  assert.notEqual(first.id, 'lead_boots');
+  assert.notEqual(first.id, 'fragile_armor');
+  assert.ok(CURSE_CATALOG.some((c) => c.id === first.id));
+
+  const wellRes = resolveEventChoice('whispering_well', 'drink_well', [], {});
+  assert.equal(wellRes.hpDelta, 2);
+  assert.equal(wellRes.cleanseCurse, true);
+
+  const s1 = createEncounterLayout(1, () => 1, 'combat', 1);
+  assert.ok(s1.bricks.every((b) => b.hp >= 2));
+});
+
+test('meta-progression Armory purchases upgrades, deducts shards, and banks run progress', () => {
+  const storage = createMemoryStorage();
+  const initial = loadMetaState(storage);
+  assert.equal(initial.shards, 120);
+
+  const buy1 = purchaseMetaUpgrade(initial, 'magnetic_chassis', storage);
+  assert.equal(buy1.purchased, true);
+  assert.equal(buy1.nextState.upgrades.magnetic_chassis, 1);
+  assert.equal(buy1.nextState.shards, 70);
+
+  const buyFail = purchaseMetaUpgrade(buy1.nextState, 'magnetic_chassis', storage);
+  assert.equal(buyFail.purchased, false);
+  assert.equal(buyFail.nextState.upgrades.magnetic_chassis, 1);
+
+  const banked = bankRunProgress(
+    buy1.nextState,
+    { shardsEarned: 85, stageReached: 5, bossesDefeated: 1 },
+    storage
+  );
+  assert.equal(banked.shards, 155);
+  assert.equal(banked.bestStage, 5);
+  assert.equal(banked.totalBosses, 1);
+
+  const reloaded = loadMetaState(storage);
+  assert.equal(reloaded.shards, 155);
+  assert.equal(reloaded.upgrades.magnetic_chassis, 1);
+});
+
+test('applyPowerUpMagnet pulls nearby drops horizontally toward paddle', () => {
+  const pullRight = applyPowerUpMagnet(300, 480, 480, 594, 200, 0.05);
+  assert.ok(pullRight.vx > 0);
+  const noPull = applyPowerUpMagnet(300, 480, 480, 594, 0, 0.05);
+  assert.equal(noPull.vx, 0);
+});
