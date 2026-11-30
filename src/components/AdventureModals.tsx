@@ -22,27 +22,27 @@ export const EventModal: React.FC<EventModalProps> = ({
   return (
     <div
       data-testid="event-modal"
-      className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0d14]/90 p-4 overflow-y-auto"
+      className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0d12]/88 p-4 overflow-y-auto"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="event-title"
-        className="w-full max-w-xl rounded-lg border border-violet-400/40 bg-[#111521] p-6 shadow-2xl"
+        className="w-full max-w-lg rounded border border-white/10 bg-[#141720] p-6 shadow-2xl"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
-            <ScrollText className="h-5 w-5 text-violet-300" />
-            <h2 id="event-title" className="font-display text-xl font-bold text-slate-50">
+            <ScrollText className="h-4 w-4 text-[#987eb8]" />
+            <h2 id="event-title" className="font-display text-lg font-bold text-[#e5e0d5]">
               {event.title}
             </h2>
           </div>
-          <div className="font-mono text-xs text-slate-300 tabular-nums">
+          <div className="text-xs text-[#959aa6] tabular-nums">
             生命 {lives} · 金币 {gold}
           </div>
         </div>
 
-        <p className="mt-4 text-sm leading-relaxed text-slate-200">{event.prose}</p>
+        <p className="mt-4 text-sm leading-relaxed text-[#b9bec9]">{event.prose}</p>
 
         {!isResolved ? (
           <div className="mt-5 flex flex-col gap-2.5">
@@ -57,37 +57,37 @@ export const EventModal: React.FC<EventModalProps> = ({
                   disabled={disabled}
                   data-event-choice={choice.id}
                   onClick={() => onChoose(choice.id)}
-                  className={`rounded-md border p-3.5 text-left transition-colors ${
+                  className={`rounded border p-3.5 text-left transition-colors ${
                     disabled
-                      ? 'border-slate-800 bg-[#0b0d14]/60 text-slate-500 cursor-not-allowed'
-                      : 'border-slate-700 bg-[#0b0d14] hover:border-amber-400 text-slate-100'
+                      ? 'border-white/5 bg-[#0e1017] text-[#5d6370] cursor-not-allowed'
+                      : 'border-white/10 bg-[#0e1017] hover:border-[#c99345]/70 text-[#e5e0d5]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-display text-sm font-bold">{choice.label}</span>
+                    <span className="text-sm font-semibold">{choice.label}</span>
                     {disabled && (
-                      <span className="text-[11px] font-mono text-rose-400">
-                        {lacksGold ? `需要 ${choice.minGold} 金币` : `需要至少 ${choice.minLives} 点生命`}
+                      <span className="text-[11px] text-[#c9625d]">
+                        {lacksGold ? `需 ${choice.minGold} 金币` : `需 ${choice.minLives} 生命`}
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-slate-400">{choice.detail}</p>
+                  <p className="mt-1 text-xs text-[#8c919e]">{choice.detail}</p>
                 </button>
               );
             })}
           </div>
         ) : (
           <div className="mt-5 space-y-4">
-            <div className="rounded-md border border-amber-500/35 bg-[#171d2b] p-4 text-sm leading-relaxed text-amber-100">
+            <div className="rounded border border-[#c99345]/30 bg-[#1a1d27] p-4 text-sm text-[#e5e0d5]">
               {event.resolvedText}
             </div>
             <button
               type="button"
               data-event-continue="true"
               onClick={onContinue}
-              className="w-full rounded-md bg-amber-400 px-5 py-3 font-display text-sm font-bold tracking-wider text-slate-950 transition-colors hover:bg-amber-300"
+              className="w-full rounded bg-[#c99345] px-5 py-2.5 text-sm font-bold tracking-wider text-[#111318] transition-colors hover:bg-[#d8a557]"
             >
-              继续远征 →
+              继续远征
             </button>
           </div>
         )}
@@ -118,35 +118,28 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   return (
     <div
       data-testid="shop-modal"
-      className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0d14]/90 p-4 overflow-y-auto"
+      className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0d12]/88 p-4 overflow-y-auto"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="shop-title"
-        className="w-full max-w-3xl rounded-lg border border-emerald-500/40 bg-[#111521] p-6 shadow-2xl"
+        className="w-full max-w-3xl rounded border border-white/10 bg-[#141720] p-6 shadow-2xl"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
-            <ShoppingBag className="h-5 w-5 text-emerald-400" />
-            <div>
-              <h2 id="shop-title" className="font-display text-xl font-bold text-slate-50">
-                旅途秘宝黑市
-              </h2>
-              <p className="text-xs text-slate-400">
-                遗迹商队在此贩售古遗物、秘术模块、净魂圣水与锻造组件
-              </p>
-            </div>
+            <ShoppingBag className="h-4 w-4 text-[#63a384]" />
+            <h2 id="shop-title" className="font-display text-lg font-bold text-[#e5e0d5]">
+              秘宝黑市
+            </h2>
           </div>
 
-          <div className="flex items-center gap-4 font-mono text-sm tabular-nums">
-            <span className="text-rose-300">
+          <div className="flex items-center gap-4 text-xs tabular-nums text-[#a4a8b3]">
+            <span>
               生命 {lives}/{maxLives}
             </span>
-            {activeCursesCount > 0 && (
-              <span className="text-violet-300">诅咒 {activeCursesCount}</span>
-            )}
-            <span className="font-bold text-amber-300">持有金币：{gold}</span>
+            {activeCursesCount > 0 && <span className="text-[#c9625d]">诅咒 {activeCursesCount}</span>}
+            <span className="font-semibold text-[#d19a47]">金币 {gold}</span>
           </div>
         </div>
 
@@ -159,26 +152,11 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             return (
               <div
                 key={item.id}
-                className="flex flex-col justify-between rounded-md border border-slate-800 bg-[#0b0d14] p-4"
+                className="flex flex-col justify-between rounded border border-white/10 bg-[#0e1017] p-4"
               >
                 <div>
-                  <div className="text-xs font-mono font-bold" style={{ color: item.accent }}>
-                    {item.kind === 'relic'
-                      ? '珍稀遗物'
-                      : item.kind === 'augment'
-                        ? '秘术模块'
-                        : item.kind === 'forge'
-                          ? '武器淬炼'
-                          : item.kind === 'cleanse'
-                            ? '诅咒净化'
-                            : '应急补给'}
-                  </div>
-                  <h3 className="mt-1.5 font-display text-base font-bold text-slate-100">
-                    {item.title}
-                  </h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                    {item.description}
-                  </p>
+                  <h3 className="text-sm font-bold text-[#e5e0d5]">{item.title}</h3>
+                  <p className="mt-1.5 text-xs text-[#8c919e]">{item.description}</p>
                 </div>
 
                 <button
@@ -186,21 +164,21 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   disabled={!canBuy}
                   data-shop-item={item.id}
                   onClick={() => onBuy(item.id)}
-                  className={`mt-4 w-full rounded-md px-3 py-2 font-mono text-xs font-bold transition-colors ${
+                  className={`mt-4 w-full rounded px-3 py-2 text-xs font-bold tabular-nums transition-colors ${
                     item.sold
-                      ? 'bg-slate-800/70 text-slate-500 cursor-default'
+                      ? 'bg-[#191d28] text-[#5d6370] cursor-default'
                       : canBuy
-                        ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
-                        : 'border border-slate-800 text-slate-500 cursor-not-allowed'
+                        ? 'bg-[#c99345] text-[#111318] hover:bg-[#d8a557]'
+                        : 'border border-white/10 text-[#5d6370] cursor-not-allowed'
                   }`}
                 >
                   {item.sold
-                    ? '已售罄'
+                    ? '已售'
                     : fullHealBlocked
                       ? '生命已满'
                       : noCurseBlocked
-                        ? '当前无诅咒'
-                        : `购买 · ${item.price} 金币`}
+                        ? '无诅咒'
+                        : `${item.price} 金币`}
                 </button>
               </div>
             );
@@ -212,9 +190,9 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             type="button"
             data-shop-leave="true"
             onClick={onLeave}
-            className="rounded-md bg-slate-800 px-6 py-2.5 font-display text-sm font-semibold text-slate-100 transition-colors hover:bg-slate-700"
+            className="rounded border border-white/15 bg-[#191d28] px-5 py-2 text-sm text-[#e5e0d5] transition-colors hover:border-[#c99345]/60"
           >
-            离开黑市，返回地图 →
+            离开
           </button>
         </div>
       </div>
@@ -244,28 +222,23 @@ export const CampfireModal: React.FC<CampfireModalProps> = ({
   return (
     <div
       data-testid="campfire-modal"
-      className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0d14]/90 p-4 overflow-y-auto"
+      className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0d12]/88 p-4 overflow-y-auto"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="campfire-title"
-        className="w-full max-w-2xl rounded-lg border border-amber-500/40 bg-[#111521] p-6 shadow-2xl"
+        className="w-full max-w-2xl rounded border border-white/10 bg-[#141720] p-6 shadow-2xl"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
           <div className="flex items-center gap-2">
-            <Flame className="h-5 w-5 text-amber-400" />
-            <div>
-              <h2 id="campfire-title" className="font-display text-xl font-bold text-slate-50">
-                星火圣坛营地
-              </h2>
-              <p className="text-xs text-slate-400">
-                在温暖的营火旁整备战车，三选一强化你的下阶段作战能力
-              </p>
-            </div>
+            <Flame className="h-4 w-4 text-[#c99345]" />
+            <h2 id="campfire-title" className="font-display text-lg font-bold text-[#e5e0d5]">
+              星火营地
+            </h2>
           </div>
-          <div className="font-mono text-xs text-slate-300 tabular-nums">
-            生命 {lives}/{maxLives} · 锻造加成 +{forgeBonusDamage}
+          <div className="text-xs text-[#959aa6] tabular-nums">
+            生命 {lives}/{maxLives} · 锻造 +{forgeBonusDamage}
           </div>
         </div>
 
@@ -276,21 +249,19 @@ export const CampfireModal: React.FC<CampfireModalProps> = ({
               disabled={lives >= maxLives}
               data-campfire-action="rest"
               onClick={() => onAction('rest')}
-              className={`flex flex-col justify-between rounded-md border p-4 text-left transition-colors ${
+              className={`flex flex-col justify-between rounded border p-4 text-left transition-colors ${
                 lives >= maxLives
-                  ? 'border-slate-800 bg-[#0b0d14]/60 text-slate-500 cursor-not-allowed'
-                  : 'border-slate-700 bg-[#0b0d14] hover:border-emerald-400'
+                  ? 'border-white/5 bg-[#0e1017] text-[#5d6370] cursor-not-allowed'
+                  : 'border-white/10 bg-[#0e1017] hover:border-[#63a384]'
               }`}
             >
               <div>
-                <Heart className="h-5 w-5 text-emerald-400" />
-                <h3 className="mt-2 font-display text-base font-bold text-slate-100">圣火修补</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                  修补破损战甲，立即恢复 2 点生命值（不超过上限）。
-                </p>
+                <Heart className="h-4 w-4 text-[#63a384]" />
+                <h3 className="mt-2 text-sm font-bold text-[#e5e0d5]">休整</h3>
+                <p className="mt-1 text-xs text-[#8c919e]">生命 +2</p>
               </div>
-              <div className="mt-4 text-xs font-mono font-bold text-emerald-300">
-                {lives >= maxLives ? '生命已满' : '选择休整 →'}
+              <div className="mt-4 text-xs text-[#63a384]">
+                {lives >= maxLives ? '已满' : '选择'}
               </div>
             </button>
 
@@ -298,36 +269,28 @@ export const CampfireModal: React.FC<CampfireModalProps> = ({
               type="button"
               data-campfire-action="forge"
               onClick={() => onAction('forge')}
-              className="flex flex-col justify-between rounded-md border border-slate-700 bg-[#0b0d14] p-4 text-left transition-colors hover:border-amber-400"
+              className="flex flex-col justify-between rounded border border-white/10 bg-[#0e1017] p-4 text-left transition-colors hover:border-[#c99345]"
             >
               <div>
-                <Hammer className="h-5 w-5 text-amber-400" />
-                <h3 className="mt-2 font-display text-base font-bold text-slate-100">炉火淬炼</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                  淬炼星陨球核与大剑，本局炽焰重击与蓄势伤害永久 +1。
-                </p>
+                <Hammer className="h-4 w-4 text-[#c99345]" />
+                <h3 className="mt-2 text-sm font-bold text-[#e5e0d5]">淬炼</h3>
+                <p className="mt-1 text-xs text-[#8c919e]">全伤害 +1</p>
               </div>
-              <div className="mt-4 text-xs font-mono font-bold text-amber-300">
-                立即淬炼 →
-              </div>
+              <div className="mt-4 text-xs text-[#c99345]">选择</div>
             </button>
 
             <button
               type="button"
               data-campfire-action="meditate"
               onClick={() => onAction('meditate')}
-              className="flex flex-col justify-between rounded-md border border-slate-700 bg-[#0b0d14] p-4 text-left transition-colors hover:border-sky-400"
+              className="flex flex-col justify-between rounded border border-white/10 bg-[#0e1017] p-4 text-left transition-colors hover:border-[#719ac7]"
             >
               <div>
-                <Sparkles className="h-5 w-5 text-sky-400" />
-                <h3 className="mt-2 font-display text-base font-bold text-slate-100">星象冥想</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                  凝神参悟古碑铭文，立即进行一次三选一秘术强化。
-                </p>
+                <Sparkles className="h-4 w-4 text-[#719ac7]" />
+                <h3 className="mt-2 text-sm font-bold text-[#e5e0d5]">冥想</h3>
+                <p className="mt-1 text-xs text-[#8c919e]">抽取秘术</p>
               </div>
-              <div className="mt-4 text-xs font-mono font-bold text-sky-300">
-                开始冥想 →
-              </div>
+              <div className="mt-4 text-xs text-[#719ac7]">选择</div>
             </button>
 
             <button
@@ -335,36 +298,34 @@ export const CampfireModal: React.FC<CampfireModalProps> = ({
               disabled={activeCursesCount === 0}
               data-campfire-action="cleanse"
               onClick={() => onAction('cleanse')}
-              className={`flex flex-col justify-between rounded-md border p-4 text-left transition-colors ${
+              className={`flex flex-col justify-between rounded border p-4 text-left transition-colors ${
                 activeCursesCount === 0
-                  ? 'border-slate-800 bg-[#0b0d14]/60 text-slate-500 cursor-not-allowed'
-                  : 'border-slate-700 bg-[#0b0d14] hover:border-violet-400'
+                  ? 'border-white/5 bg-[#0e1017] text-[#5d6370] cursor-not-allowed'
+                  : 'border-white/10 bg-[#0e1017] hover:border-[#987eb8]'
               }`}
             >
               <div>
-                <ShieldAlert className="h-5 w-5 text-violet-400" />
-                <h3 className="mt-2 font-display text-base font-bold text-slate-100">圣火驱魔</h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-                  借助星火净化黑雾，立即驱散身上承受的 1 个遗迹诅咒。
-                </p>
+                <ShieldAlert className="h-4 w-4 text-[#987eb8]" />
+                <h3 className="mt-2 text-sm font-bold text-[#e5e0d5]">净化</h3>
+                <p className="mt-1 text-xs text-[#8c919e]">驱散 1 诅咒</p>
               </div>
-              <div className="mt-4 text-xs font-mono font-bold text-violet-300">
-                {activeCursesCount === 0 ? '当前无诅咒' : `净化诅咒 (${activeCursesCount}) →`}
+              <div className="mt-4 text-xs text-[#987eb8]">
+                {activeCursesCount === 0 ? '无诅咒' : `选择 (${activeCursesCount})`}
               </div>
             </button>
           </div>
         ) : (
           <div className="mt-5 space-y-4">
-            <div className="rounded-md border border-amber-500/35 bg-[#171d2b] p-4 text-sm text-amber-100">
-              营地整备完毕，战车引擎与符文已重新校准，准备迎战前方敌人。
+            <div className="rounded border border-white/10 bg-[#191d28] p-4 text-sm text-[#cfc9bc]">
+              整备完成。
             </div>
             <button
               type="button"
               data-campfire-leave="true"
               onClick={onLeave}
-              className="w-full rounded-md bg-amber-400 px-5 py-3 font-display text-sm font-bold tracking-wider text-slate-950 transition-colors hover:bg-amber-300"
+              className="w-full rounded bg-[#c99345] px-5 py-2.5 text-sm font-bold tracking-wider text-[#111318] transition-colors hover:bg-[#d8a557]"
             >
-              拔营启程，返回地图 →
+              启程
             </button>
           </div>
         )}

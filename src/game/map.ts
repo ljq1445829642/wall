@@ -1,113 +1,104 @@
-import { ExpeditionMap, MapNode, MapNodeType } from './types';
+import { BattlefieldRule, ExpeditionMap, MapNode, MapNodeType } from './types';
 
 interface EncounterFlavor {
   title: string;
   subtitle: string;
   hazardTag: string;
-  tacticalTip: string;
 }
 
-const COMBAT_FLAVORS: EncounterFlavor[] = [
-  {
-    title: '风化哨塔前线',
-    subtitle: '石像鬼魔炮 ×1 · 常规符文石阵',
-    hazardTag: '远程火球警戒',
-    tacticalTip: '注意石像鬼炮台蓄力红线，按 Shift/右键 盾反可直接将火球轰回砖阵。',
-  },
-  {
-    title: '幽影猎犬回廊',
-    subtitle: '幽影冲锋者 ×1 · 移动浮石防线',
-    hazardTag: '俯冲突袭',
-    tacticalTip: '猎犬锁定位置后会向下俯冲，提前按 W/↑ 疾风冲刺避开或伺机迎击光球触发重击！',
-  },
-  {
-    title: '熔岩裂谷防线',
-    subtitle: '高爆炎核砖块 · 石像鬼魔炮 ×1',
-    hazardTag: '连锁引爆',
-    tacticalTip: '优先瞄准橙色高爆炎核，一击引爆即可大面积清场并斩杀附近守卫怪物。',
-  },
-  {
-    title: '青铜双壁关隘',
-    subtitle: '重甲青铜砖块 · 符文祭司碑 ×1',
-    hazardTag: '双重弹幕',
-    tacticalTip: '使用冲刺或盾反强化的「炽焰重击」光球，可快速破除多层重甲与石碑。',
-  },
+const STANDARD_FLAVORS: EncounterFlavor[] = [
+  { title: '风化哨塔', subtitle: '石像鬼 ×1 · 常规阵型', hazardTag: '标准破阵' },
+  { title: '幽影回廊', subtitle: '幽影狼骑 ×1 · 浮石防线', hazardTag: '标准破阵' },
+  { title: '熔岩裂谷', subtitle: '爆裂炎核 · 石像鬼 ×1', hazardTag: '标准破阵' },
+  { title: '青铜双壁', subtitle: '重甲防线 · 巫妖碑 ×1', hazardTag: '标准破阵' },
+];
+
+const SIEGE_FLAVORS: EncounterFlavor[] = [
+  { title: '崩塌闸门', subtitle: '石阵下压 · 触线即死', hazardTag: '绝境压境' },
+  { title: '重石倾泻', subtitle: '密集压境 · 击碎 16 块', hazardTag: '绝境压境' },
+];
+
+const TETRIS_FLAVORS: EncounterFlavor[] = [
+  { title: '天降魔方', subtitle: '七彩方块 · 全消推退', hazardTag: '方块降临' },
+  { title: '星落积木', subtitle: '方块压线 · 全消 4 组', hazardTag: '方块降临' },
 ];
 
 const ELITE_FLAVORS: EncounterFlavor[] = [
-  {
-    title: '黑曜石双子堡垒',
-    subtitle: '精英守卫 · 石像鬼 ×2 + 幽影冲锋者 ×1',
-    hazardTag: '高危交叉火力 · 必掉遗物',
-    tacticalTip: '建议保持机动并使用盾反弹反火球，多球或破甲激光能迅速瓦解双炮阵。',
-  },
-  {
-    title: '天谴祭坛核心',
-    subtitle: '精英守卫 · 符文祭司碑 ×2 + 重甲壁垒',
-    hazardTag: '密集弹幕 · 必掉遗物',
-    tacticalTip: '先借高爆核心打开缺口，再贴近祭司碑连续弹射，击败后必定获得稀有遗物。',
-  },
+  { title: '黑曜双子堡', subtitle: '石像鬼 ×2 · 必掉遗物', hazardTag: '精英守卫' },
+  { title: '天谴祭坛', subtitle: '巫妖碑 ×2 · 必掉遗物', hazardTag: '精英守卫' },
 ];
+
+function rollCombatRule(row: number, rand: () => number): BattlefieldRule {
+  const r = rand();
+  if (row === 0) {
+    // Row 0 mixes all 3 battlefield types cleanly so every run feels immediately dynamic
+    if (r < 0.42) return 'standard';
+    if (r < 0.72) return 'siege';
+    return 'tetris';
+  }
+  if (r < 0.46) return 'standard';
+  if (r < 0.74) return 'siege';
+  return 'tetris';
+}
 
 function createNodeMeta(
   row: number,
   type: MapNodeType,
+  combatRule: BattlefieldRule | undefined,
   seed: number
-): Pick<MapNode, 'title' | 'subtitle' | 'tacticalTip' | 'hazardTag'> {
+): Pick<MapNode, 'title' | 'subtitle' | 'hazardTag'> {
   if (type === 'boss') {
     return {
-      title: '渊墟巨像王座',
-      subtitle: '终极领主 · 渊墟巨像 MK-I',
-      hazardTag: '多阶段弹幕 · 召唤守卫',
-      tacticalTip: '巨像蓄力红线封路时，可用盾反回敬追踪炮弹，并借护盾期全力输出其旋转星核。',
+      title: '渊墟巨像',
+      subtitle: '终极领主 · 决战王座',
+      hazardTag: '领主战',
     };
   }
   if (type === 'elite') {
-    const f = ELITE_FLAVORS[seed % ELITE_FLAVORS.length];
-    return f;
+    if (combatRule === 'siege') {
+      return { title: '精英压境', subtitle: '重石压线 · 必掉遗物', hazardTag: '精英压境' };
+    }
+    if (combatRule === 'tetris') {
+      return { title: '魔方禁卫', subtitle: '高压方块 · 必掉遗物', hazardTag: '精英方块' };
+    }
+    return ELITE_FLAVORS[seed % ELITE_FLAVORS.length];
   }
   if (type === 'event') {
     return {
-      title: '未知遗迹奇遇',
-      subtitle: '随机冒险事件 · 抉择改变战局',
-      hazardTag: '抉择考验',
-      tacticalTip: '可权衡生命、金币与风险以换取强力遗物、永久锻造或秘术模块。',
+      title: '未知奇遇',
+      subtitle: '随机抉择',
+      hazardTag: '遗迹事件',
     };
   }
   if (type === 'campfire') {
     return {
-      title: '星火圣坛营地',
-      subtitle: '战前整备 · 休整或淬火',
-      hazardTag: '安全休整点',
-      tacticalTip: '血量危急时可修补 2 点生命；状态良好时推荐淬火强化伤害或冥想额外抽取模块。',
+      title: '星火营地',
+      subtitle: '回血 / 淬火 / 净化',
+      hazardTag: '休整',
     };
   }
   if (type === 'shop') {
     return {
-      title: '旅途秘宝黑市',
-      subtitle: '以战利品金币交易遗物与强化',
-      hazardTag: '自由补给',
-      tacticalTip: '建议预留 60~110 金币再进店，可直接购买稀有遗物与永久伤害锻造。',
+      title: '秘宝黑市',
+      subtitle: '遗物与秘术交易',
+      hazardTag: '补给',
     };
   }
 
-  const f = COMBAT_FLAVORS[(row + seed) % COMBAT_FLAVORS.length];
-  return f;
+  if (combatRule === 'siege') {
+    return SIEGE_FLAVORS[(row + seed) % SIEGE_FLAVORS.length];
+  }
+  if (combatRule === 'tetris') {
+    return TETRIS_FLAVORS[(row + seed) % TETRIS_FLAVORS.length];
+  }
+  return STANDARD_FLAVORS[(row + seed) % STANDARD_FLAVORS.length];
 }
 
 /**
- * Generates an 8-row Slay-the-Spire-style branching Expedition Map with guaranteed non-repetitive routes.
+ * Generates an 8-row branching Expedition Map where combat encounters randomly
+ * roll among Standard Bastion, Crushing Siege, and Tetromino Cascade as one cohesive game.
  */
 export function generateExpeditionMap(act = 1, rand: () => number = Math.random): ExpeditionMap {
-  // Layout structure:
-  // Row 0: 3 starting combat paths
-  // Row 1: Combat / Event / Combat
-  // Row 2: Elite / Combat / Event
-  // Row 3: Campfire / Shop / Combat
-  // Row 4: Combat / Elite / Event
-  // Row 5: Shop / Event / Elite
-  // Row 6: Campfire / Campfire (pre-boss preparation)
-  // Row 7: Boss Sanctuary
   const rowBlueprints: MapNodeType[][] = [
     ['combat', 'combat', 'combat'],
     ['combat', 'event', 'combat'],
@@ -119,7 +110,6 @@ export function generateExpeditionMap(act = 1, rand: () => number = Math.random)
     ['boss'],
   ];
 
-  // Shuffle columns inside middle rows (1..5) so every run feels genuinely fresh!
   for (let r = 1; r <= 5; r++) {
     const arr = [...rowBlueprints[r]];
     for (let i = arr.length - 1; i > 0; i--) {
@@ -135,14 +125,32 @@ export function generateExpeditionMap(act = 1, rand: () => number = Math.random)
   for (let r = 0; r < rowBlueprints.length; r++) {
     const types = rowBlueprints[r];
     const currentRow: MapNode[] = [];
+
+    // Ensure Row 0 offers variety across the 3 starting paths without repeating identical rules on all 3
+    const row0Rules: BattlefieldRule[] = ['standard', 'siege', 'tetris'];
+    if (r === 0) {
+      for (let i = row0Rules.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [row0Rules[i], row0Rules[j]] = [row0Rules[j], row0Rules[i]];
+      }
+    }
+
     for (let c = 0; c < types.length; c++) {
+      const type = types[c];
       const seed = Math.floor(rand() * 1000) + r * 31 + c * 7;
-      const meta = createNodeMeta(r, types[c], seed);
+      const combatRule: BattlefieldRule | undefined =
+        type === 'combat' || type === 'elite'
+          ? r === 0
+            ? row0Rules[c % row0Rules.length]
+            : rollCombatRule(r, rand)
+          : undefined;
+      const meta = createNodeMeta(r, type, combatRule, seed);
       const node: MapNode = {
         id: `n-${r}-${c}`,
         row: r,
         col: c,
-        type: types[c],
+        type,
+        combatRule,
         ...meta,
         encounterSeed: seed,
         nextIds: [],
@@ -154,7 +162,6 @@ export function generateExpeditionMap(act = 1, rand: () => number = Math.random)
     rowNodes.push(currentRow);
   }
 
-  // Connect rows cleanly without crossing chaos, ensuring every node has at least 1 incoming & 1 outgoing edge
   for (let r = 0; r < rowNodes.length - 1; r++) {
     const curr = rowNodes[r];
     const next = rowNodes[r + 1];
@@ -175,7 +182,6 @@ export function generateExpeditionMap(act = 1, rand: () => number = Math.random)
       curr[0].nextIds.push(next[0].id, next[1].id);
       curr[1].nextIds.push(next[0].id, next[1].id, next[2].id);
       curr[2].nextIds.push(next[1].id, next[2].id);
-      // Trim 1 random side branch from center sometimes for variety
       if (rand() < 0.5) curr[1].nextIds.splice(0, 1);
       else curr[1].nextIds.splice(2, 1);
     }

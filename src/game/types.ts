@@ -18,9 +18,58 @@ export type BossPattern = 'patrol' | 'barrage' | 'barrier';
 
 export type EnemyKind = 'turret' | 'dasher' | 'obelisk';
 
+export type GameMode = 'expedition' | 'siege' | 'tetris';
+
+export type BattlefieldRule = 'standard' | 'siege' | 'tetris';
+
+export type TetrominoShape = 'I' | 'O' | 'T' | 'S' | 'Z' | 'J' | 'L';
+
+export type VfxEventKind =
+  | 'shatter'
+  | 'explosion'
+  | 'parry'
+  | 'slash'
+  | 'dash'
+  | 'line_clear'
+  | 'breach'
+  | 'powerup'
+  | 'boss_hit';
+
+export interface VfxEvent {
+  kind: VfxEventKind;
+  x: number;
+  y: number;
+  color: string;
+  scale?: number;
+  angle?: number;
+}
+
+export type HeroId = 'vanguard' | 'duelist' | 'arcanist';
+
+export interface HeroDef {
+  id: HeroId;
+  name: string;
+  title: string;
+  startingLives: number;
+  widthScale: number;
+  moveSpeedScale: number;
+  chargeSpeedScale: number;
+  dashCooldownScale: number;
+  parryWindowBonus: number;
+  baseStrikeDamageBonus: number;
+  startingShieldSeconds: number;
+  ballSpeedScale: number;
+  traitName: string;
+  traitSummary: string;
+  accent: string;
+  capeHex: number;
+  trimHex: number;
+  coreHex: number;
+}
+
 export type MapNodeType = 'combat' | 'elite' | 'event' | 'campfire' | 'shop' | 'boss';
 
-export type AugmentRarity = 'common' | 'rare' | 'epic';
+export type AugmentRarity = 'white' | 'green' | 'blue' | 'red';
 
 export type AugmentId =
   | 'hyper_velocity'
@@ -36,7 +85,9 @@ export type AugmentId =
   | 'iron_bastion'
   | 'counter_guard'
   | 'thorns_bulwark'
-  | 'momentum_master';
+  | 'momentum_master'
+  | 'swift_charge'
+  | 'crimson_cleave';
 
 export interface RoguelikeAugment {
   id: AugmentId;
@@ -136,6 +187,10 @@ export interface RunModifiers {
   rallyDamageInterval: number;
   enemyAttackCadenceScale: number;
   fragileStunChance: number;
+  chargeSpeedScale: number;
+  swingWindowBonus: number;
+  strikeDamageBonus: number;
+  crimsonCleave: boolean;
 }
 
 export interface MapNode {
@@ -143,9 +198,9 @@ export interface MapNode {
   row: number;
   col: number;
   type: MapNodeType;
+  combatRule?: BattlefieldRule;
   title: string;
   subtitle: string;
-  tacticalTip: string;
   hazardTag: string;
   encounterSeed: number;
   nextIds: string[];
@@ -213,6 +268,9 @@ export interface Paddle {
   dashCooldown: number;
   dashDir: number;
   invulnTimer: number;
+  isCharging: boolean;
+  chargeRatio: number;
+  lockedChargeRatio: number;
 }
 
 export interface Ball {
@@ -227,6 +285,7 @@ export interface Ball {
   paddleOffset: number;
   charged: boolean;
   rallyCount: number;
+  strikeDamageMult?: number;
   trail: Array<{ x: number; y: number }>;
 }
 
@@ -248,6 +307,9 @@ export interface Brick {
   maxX: number;
   dying: boolean;
   deathTimer: number;
+  tetrominoId?: number;
+  tetrominoShape?: TetrominoShape;
+  gridCol?: number;
 }
 
 export interface EnemyEntity {
@@ -269,6 +331,7 @@ export interface EnemyEntity {
   targetX: number;
   diving: boolean;
   shieldPulse: number;
+  isElite?: boolean;
   dying: boolean;
   deathTimer: number;
 }
@@ -386,6 +449,20 @@ export interface HudSnapshot {
   shopItems: ShopItem[];
   campfireDone: boolean;
   forgeBonusDamage: number;
+  gameMode: GameMode;
+  deathLineActive: boolean;
+  lineMarginPx: number;
+  siegeWave: number;
+  tetrisClearedCount: number;
+  encounterGoalCurrent: number;
+  encounterGoalTarget: number;
+  heroId: HeroId;
+  chargeRatio: number;
+  isCharging: boolean;
+  isEliteEncounter: boolean;
+  eliteLabel: string;
+  eliteHp: number;
+  eliteMaxHp: number;
 }
 
 export interface LeaderboardEntry {

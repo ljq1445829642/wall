@@ -18,130 +18,124 @@ export interface EventTemplate {
 export const EVENT_CATALOG: EventTemplate[] = [
   {
     id: 'crimson_altar',
-    title: '猩红祭坛的回响',
-    prose:
-      '幽暗石窟中央矗立着一座尚有余温的古代血晶祭坛，石座上刻着：“献出一滴星魂之血，换取遗物护佑。”',
+    title: '猩红祭坛',
+    prose: '血晶祭坛余温未散，祭文等待你的献礼。',
     choices: [
       {
         id: 'sacrifice_hp',
-        label: '献祭 1 点生命，祈求遗物',
-        detail: '失去 1 点生命（需生命 ≥ 2），立即获得 1 件随机遗物与 20 星髓。',
+        label: '献祭鲜血',
+        detail: '-1 生命 · 获得随机遗物与 20 星髓',
         minLives: 2,
       },
       {
         id: 'pray_gold',
-        label: '搜寻祭坛残骸',
-        detail: '获得 45 金币与 15 星髓，安全撤离。',
+        label: '搜寻祭坛',
+        detail: '+45 金币 · +15 星髓',
       },
       {
         id: 'cleanse',
-        label: '汲取残余灵能修复战车',
-        detail: '恢复 1 点生命值。',
+        label: '汲取余烬',
+        detail: '+1 生命',
       },
     ],
   },
   {
     id: 'ancient_forge',
-    title: '失控的矮人锻炉',
-    prose:
-      '熔岩管道仍在喷吐火星，一台半毁的青铜淬火砧台前放着两枚战车核心。你可以冒险强行淬火，或稳妥回收金属。',
+    title: '矮人锻炉',
+    prose: '青铜砧台仍有炉火翻涌，可以再次淬炼武器。',
     choices: [
       {
         id: 'temper_weapon',
-        label: '强行淬炼炮管与球核',
-        detail: '花费 40 金币，本局所有伤害永久 +1（若金币不足则无法选择）。',
+        label: '炉火淬炼',
+        detail: '-40 金币 · 全伤害永久 +1',
         minGold: 40,
       },
       {
         id: 'risky_strike',
-        label: '徒手强打炉芯（风险搏命）',
-        detail: '50% 概率获得本局永久伤害 +1 与 60 金币；50% 概率被熔渣灼伤失去 1 点生命。',
+        label: '强打炉芯',
+        detail: '55% 几率伤害 +1 并获 60 金币 · 否则 -1 生命',
         minLives: 2,
       },
       {
         id: 'salvage',
-        label: '拾取冷却碎铁',
-        detail: '获得 35 金币。',
+        label: '回收碎铁',
+        detail: '+35 金币',
       },
     ],
   },
   {
     id: 'lost_caravan',
-    title: '风沙掩埋的商队',
-    prose:
-      '几辆翻倒的青铜补给车斜靠在断壁旁，箱笼被岩石封死，但隐约传来奥术共鸣的嗡鸣。',
+    title: '沙埋商队',
+    prose: '翻倒的青铜补给车旁，封存着一只秘宝铁箱。',
     choices: [
       {
         id: 'pry_relic',
-        label: '耗费体力撬开秘宝铁箱',
-        detail: '失去 1 点生命，必定获得 1 件随机遗物与 40 金币。',
+        label: '强撬铁箱',
+        detail: '-1 生命 · 获得随机遗物与 40 金币',
         minLives: 2,
       },
       {
         id: 'take_supplies',
-        label: '清点便携干粮与备件',
-        detail: '恢复 1 点生命并获得 25 金币。',
+        label: '搜集干粮',
+        detail: '+1 生命 · +25 金币',
       },
     ],
   },
   {
     id: 'obsidian_scale',
-    title: '古神平衡天平',
-    prose:
-      '虚空石台上悬停着双臂黑曜石天平，左盘盛满黄金尘沙，右盘空无一物，等待行者投放筹码。',
+    title: '黑曜天平',
+    prose: '虚空天平一侧盛满金沙，静候等价的筹码。',
     choices: [
       {
         id: 'offer_gold',
-        label: '投入 60 金币换取奥术秘典',
-        detail: '消耗 60 金币，立即获得 1 个随机高阶强化模块与 25 星髓。',
+        label: '献上金币',
+        detail: '-60 金币 · 获得 1 项秘术与 25 星髓',
         minGold: 60,
       },
       {
         id: 'tip_scale',
-        label: '取走左盘黄金',
-        detail: '获得 70 金币，但天平震怒使战车下一战失去开局护盾保障（略微扣减得分倍率无关大雅，实际扣 1 点生命）。',
+        label: '夺取金沙',
+        detail: '+70 金币 · -1 生命',
         minLives: 2,
       },
       {
         id: 'pass_by',
-        label: '静默致意并离开',
-        detail: '无事发生，获得 15 星髓。',
+        label: '静默离开',
+        detail: '+15 星髓',
       },
     ],
   },
   {
     id: 'shattered_library',
-    title: '星象残卷碑林',
-    prose:
-      '数十块铭刻古战场兵法的玄石碑排列在废墟中，指尖触碰石刻即可领悟古代守城战技。',
+    title: '星象碑林',
+    prose: '古战场石刻仍闪烁着微光，记录着失传的战技。',
     choices: [
       {
         id: 'study_parry',
-        label: '研习《盾反真诀》',
-        detail: '立即获得 1 个强化模块，并额外获得 20 金币。',
+        label: '研习古碑',
+        detail: '获得 1 项秘术 · +20 金币',
       },
       {
         id: 'gather_shards',
-        label: '剥离石碑星陨晶核',
-        detail: '获得 35 局外星髓与 30 局内金币。',
+        label: '剥离晶核',
+        detail: '+35 星髓 · +30 金币',
       },
     ],
   },
   {
     id: 'whispering_well',
-    title: '月井的倒影',
-    prose:
-      '幽深井水倒映出你战车历经战火的裂痕，水面浮现一枚沉睡已久的银辉徽记。',
+    title: '月井圣泉',
+    prose: '清冽井水泛起银辉，能洗净躯体上的黑雾诅咒。',
     choices: [
       {
         id: 'drink_well',
-        label: '饮用月井圣水',
-        detail: '恢复 2 点生命值（不超过上限）。',
+        label: '饮用井水',
+        detail: '+2 生命 · 净化 1 个诅咒',
       },
       {
         id: 'fish_relic',
-        label: '投币祈愿捞取遗物（45 金币）',
-        detail: '花费 45 金币获得 1 件遗物。',
+        label: '投币祈愿',
+        detail: '-45 金币 · 获得 1 件遗物',
         minGold: 45,
       },
     ],
@@ -367,7 +361,9 @@ export function generateShopInventory(
       kind: 'augment',
       title: `秘术 · ${aug.name}`,
       description: aug.summary,
-      price: price(aug.rarity === 'epic' ? 95 : aug.rarity === 'rare' ? 75 : 55),
+      price: price(
+        aug.rarity === 'red' ? 105 : aug.rarity === 'blue' ? 85 : aug.rarity === 'green' ? 68 : 50
+      ),
       sold: false,
       augmentId: aug.id,
       accent: aug.accent,

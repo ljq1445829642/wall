@@ -6,19 +6,31 @@ import {
   ARENA_WALL_MARGIN,
   ARENA_WIDTH,
   BALL_BASE_SPEED,
+  DEATH_LINE_Y,
   PADDLE_BASE_WIDTH,
   PADDLE_HEIGHT,
   PADDLE_Y,
 } from './constants';
 import {
+  checkDescentBreach,
+  createEliteSiegeInitialBricks,
+  createSiegeInitialBricks,
+  createTetrominoBricks,
+  isTetrominoCleared,
+  pushBricksUp,
+  TETROMINO_SHAPES,
+} from './modes';
+import {
   applyPowerUpMagnet,
   applyWallCollisions,
+  attemptActivePaddleCatch,
   checkCircleRectCollision,
   checkParryDeflect,
   countRemainingClearableBricks,
   enforceMinimumVerticalVelocity,
   findExplosiveChainTargets,
   reflectBallOffPaddle,
+  rollPowerUpKind,
   spawnMultiBalls,
   updateEnemyMovement,
 } from './physics';
@@ -29,7 +41,8 @@ import {
   sanitizeArcadeName,
   StorageLike,
 } from './leaderboard';
-import { computeRunModifiers, rollAugmentChoices } from './roguelike';
+import { HERO_CATALOG } from './heroes';
+import { AUGMENT_CATALOG, computeRunModifiers, rollAugmentChoices } from './roguelike';
 import {
   bankRunProgress,
   createDefaultMetaState,
@@ -78,6 +91,9 @@ function makePaddle(x = ARENA_WIDTH / 2): Paddle {
     dashCooldown: 0,
     dashDir: 1,
     invulnTimer: 0,
+    isCharging: false,
+    chargeRatio: 0,
+    lockedChargeRatio: 0,
   };
 }
 
@@ -274,6 +290,17 @@ test('expedition map builds 8-row connected Spire graph reaching boss node', () 
   assert.equal(bossNodes.length, 1);
   assert.equal(bossNodes[0].row, 7);
 
+  const row0Rules = new Set(
+    map.nodes.filter((n) => n.row === 0).map((n) => n.combatRule)
+  );
+  assert.equal(row0Rules.size, 3);
+  assert.ok(row0Rules.has('standard') && row0Rules.has('siege') && row0Rules.has('tetris'));
+  assert.ok(
+    map.nodes
+      .filter((n) => n.type === 'combat' || n.type === 'elite')
+      .every((n) => n.combatRule === 'standard' || n.combatRule === 'siege' || n.combatRule === 'tetris')
+  );
+
   // Walk greedily through first reachable child to ensure every path reaches Boss
   let currId: string | null = initialReachable[0];
   let steps = 0;
@@ -352,14 +379,15 @@ test('computeRunModifiers combines meta upgrades, roguelike augments, relics, an
     meta,
     ['shatter_maul', 'guild_seal', 'twin_satellites'],
     2,
-    ['lead_boots', 'frenzy_enemies']
+    ['lead_boots', 'frenzy_enemies'],
+    'vanguard'
   );
-  assert.equal(mods.startingLives, 5);
-  assert.ok(Math.abs(mods.paddleWidthScale - 1.16) < 0.001);
+  assert.equal(mods.startingLives, 6); // 5 Vanguard base + 1 hull_plating Lv2
+  assert.ok(Math.abs(mods.paddleWidthScale - 1.16 * 1.14) < 0.005);
   assert.equal(mods.extraStageBalls, 3); // 2 + 1 from twin_satellites
   assert.equal(mods.pierceStandard, true);
   assert.equal(mods.laserDamage, 2); // light crossbow stays restrained (1 + 1 reactor Lv4)
-  assert.equal(mods.chargedBonusDamage, 6); // 2 base + 2 shatter_maul + 2 forge
+  assert.equal(mods.chargedBonusDamage, 7); // 2 base + 1 vanguard + 2 shatter_maul + 2 forge
   assert.equal(mods.shopDiscount, 0.75);
   assert.equal(mods.goldBonusScale, 1.3);
   assert.equal(mods.critChance, 0.25);
@@ -419,4 +447,124 @@ test('applyPowerUpMagnet pulls nearby drops horizontally toward paddle', () => {
   assert.ok(pullRight.vx > 0);
   const noPull = applyPowerUpMagnet(300, 480, 480, 594, 0, 0.05);
   assert.equal(noPull.vx, 0);
+});
+
+test('tetromino builder generates all 7 shapes within grid bounds and detects full clear', () => {
+  let id = 1;
+  const nextId = () => id++;
+  for (const shape of TETROMINO_SHAPES) {
+    const pieces = createTetrominoBricks(shape, 8, 100, 1, 500 + id, nextId, 1);
+    assert.equal(pieces.length, 4);
+    assert.ok(pieces.every((b) => b.x >= ARENA_WALL_MARGIN && b.x + b.width <= ARENA_WIDTH - ARENA_WALL_MARGIN));
+  }
+
+  const tPiece = createTetrominoBricks('T', 3, 120, 1, 777, nextId, 0);
+  assert.equal(isTetrominoCleared(tPiece, 777), false);
+  for (const b of tPiece) b.dying = true;
+  assert.equal(isTetrominoCleared(tPiece, 777), true);
+});
+
+test('checkDescentBreach detects death line touch and warrior crush accurately', () => {
+  let id = 1;
+  const nextId = () => id++;
+  const paddle = makePaddle(480);
+  const bricks = createSiegeInitialBricks(1, nextId);
+  assert.ok(bricks.length >= 20);
+
+  const safeRes = checkDescentBreach(bricks, paddle, DEATH_LINE_Y);
+  assert.equal(safeRes.breached, false);
+  assert.ok(safeRes.minMarginPx > 200);
+
+  // Push bricks up respects minimum top rail ceiling
+  pushBricksUp(bricks, 500);
+  assert.ok(bricks.every((b) => b.y >= ARENA_TOP_RAIL + 22));
+
+  // Cross crimson death line (触线)
+  bricks[0].y = DEATH_LINE_Y - bricks[0].height + 2;
+  bricks[0].x = 40; // away from paddle
+  const lineRes = checkDescentBreach(bricks, paddle, DEATH_LINE_Y);
+  assert.equal(lineRes.breached, true);
+  assert.equal(lineRes.reason, 'death_line');
+
+  // Crush warrior directly (压到)
+  bricks[0].y = paddle.y - 4;
+  bricks[0].x = paddle.x - 10;
+  const crushRes = checkDescentBreach(bricks, paddle, DEATH_LINE_Y);
+  assert.equal(crushRes.breached, true);
+  assert.equal(crushRes.reason, 'crushed');
+});
+
+test('active click-to-catch requires swing/guard/parry and scales speed & power on strike and charge', () => {
+  const paddle = makePaddle(480);
+
+  // Passive hovering without click/guard does NOT catch ball
+  const missedBall = makeBall({ x: 480, y: PADDLE_Y - 1, vy: 420 });
+  const unswung = attemptActivePaddleCatch(missedBall, paddle, 10, true);
+  assert.equal(unswung.caught, false);
+  assert.equal(unswung.mode, 'unswung');
+  assert.ok(missedBall.vy > 0);
+
+  // Active tap strike catches ball with 2x power and speed boost
+  paddle.swingTimer = 0.2;
+  paddle.lockedChargeRatio = 0;
+  const strikeBall = makeBall({ x: 480, y: PADDLE_Y - 1, vy: 420 });
+  const startSpeed = strikeBall.speed;
+  const strikeRes = attemptActivePaddleCatch(strikeBall, paddle, 10, true);
+  assert.equal(strikeRes.caught, true);
+  assert.equal(strikeRes.mode, 'strike');
+  assert.equal(strikeRes.damageMultiplier, 2);
+  assert.ok(strikeBall.vy < 0);
+  assert.ok(strikeBall.speed > startSpeed);
+
+  // Charged swing catches ball with 4x power, charged=true, and stronger speed surge
+  paddle.swingTimer = 0.25;
+  paddle.lockedChargeRatio = 1.0;
+  const chargeBall = makeBall({ x: 480, y: PADDLE_Y - 1, vy: 420 });
+  const chargeRes = attemptActivePaddleCatch(chargeBall, paddle, 10, true);
+  assert.equal(chargeRes.caught, true);
+  assert.equal(chargeRes.mode, 'charged');
+  assert.equal(chargeRes.damageMultiplier, 4);
+  assert.equal(chargeBall.charged, true);
+  assert.ok(chargeBall.speed > strikeBall.speed);
+});
+
+test('4-tier augment classification covers white/green/blue/red and elite drafts guarantee blue/red', () => {
+  const tiers = new Set(AUGMENT_CATALOG.map((a) => a.rarity));
+  assert.ok(tiers.has('white') && tiers.has('green') && tiers.has('blue') && tiers.has('red'));
+
+  for (let i = 0; i < 15; i++) {
+    const eliteDraft = rollAugmentChoices({}, 3, Math.random, true);
+    assert.equal(eliteDraft.length, 3);
+    assert.ok(eliteDraft.some((a) => a.rarity === 'blue' || a.rarity === 'red'));
+  }
+});
+
+test('selectable heroes apply distinct stats and elite encounters spawn elite champions', () => {
+  assert.equal(HERO_CATALOG.length, 3);
+  const meta = createDefaultMetaState();
+  const duelistMods = computeRunModifiers({}, meta, [], 0, [], 'duelist');
+  const arcanistMods = computeRunModifiers({}, meta, [], 0, [], 'arcanist');
+  assert.ok(duelistMods.moveSpeedScale > 1.15);
+  assert.ok(duelistMods.chargeSpeedScale > 1.4);
+  assert.ok(arcanistMods.stageShieldSeconds >= 10);
+  assert.ok(arcanistMods.ballSpeedScale < 1);
+
+  let id = 1;
+  const nextId = () => id++;
+  const eliteCombat = createEncounterLayout(3, nextId, 'elite', 99);
+  assert.ok(eliteCombat.enemies.some((e) => e.isElite));
+  assert.ok(eliteCombat.bricks.some((b) => b.kind === 'steel'));
+  const eliteSiege = createEliteSiegeInitialBricks(2, nextId);
+  assert.ok(eliteSiege.some((b) => b.kind === 'explosive'));
+});
+
+test('multiball power-up drop rate stays restrained below 12%', () => {
+  let multiCount = 0;
+  const samples = 2000;
+  for (let i = 0; i < samples; i++) {
+    const kind = rollPowerUpKind(4, 5, () => i / samples);
+    if (kind === 'multiball') multiCount++;
+  }
+  const rate = multiCount / samples;
+  assert.ok(rate >= 0.04 && rate <= 0.12, `Expected ~7% multiball drop rate, got ${(rate * 100).toFixed(1)}%`);
 });

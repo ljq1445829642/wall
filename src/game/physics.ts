@@ -1,9 +1,12 @@
 import {
+  ACTIVE_STRIKE_SPEED_BOOST,
   ARENA_HEIGHT,
   ARENA_TOP_RAIL,
   ARENA_WALL_MARGIN,
   ARENA_WIDTH,
   BALL_MAX_SPEED,
+  CHARGE_MAX_SPEED_BOOST,
+  CHARGE_RELEASE_THRESHOLD,
   MAX_ACTIVE_BALLS,
   PADDLE_BASE_WIDTH,
   PADDLE_STUN_WIDTH,
@@ -42,37 +45,75 @@ export function enforceMinimumVerticalVelocity(ball: Ball): void {
   }
 }
 
+export interface PaddleCatchResult {
+  caught: boolean;
+  mode: 'none' | 'unswung' | 'guard' | 'strike' | 'charged';
+  chargeRatio: number;
+  damageMultiplier: number;
+}
+
 /**
- * Reflects ball off warrior paddle with contact-offset angle + momentum escalation:
- * Continuous catches increment ball.rallyCount, accelerating speed and raising damage!
- * If Parry or Dash is active on impact, ball enters Charged Strike mode.
+ * Active Catch & Charge Strike physics:
+ * Players must click/Space (swingTimer > 0) or Parry/Dash to strike the ball back with 2x–4x power and surged speed.
+ * Holding Guard/Block catches defensively with reduced speed; hovering passively lets the ball slip past!
  */
-export function reflectBallOffPaddle(
+export function attemptActivePaddleCatch(
   ball: Ball,
   paddle: Paddle,
-  maxRallyStacks = RALLY_MAX_STACKS_BASE
-): boolean {
+  maxRallyStacks = RALLY_MAX_STACKS_BASE,
+  requireActiveSwing = true
+): PaddleCatchResult {
   const halfW = paddle.width * 0.5;
-  const paddleTop = paddle.y;
-  const paddleBottom = paddle.y + paddle.height;
+  const paddleTop = paddle.y - 4;
+  const paddleBottom = paddle.y + paddle.height + 4;
 
   const withinX = ball.x + ball.radius >= paddle.x - halfW && ball.x - ball.radius <= paddle.x + halfW;
   const withinY = ball.y + ball.radius >= paddleTop && ball.y - ball.radius <= paddleBottom;
 
   if (!withinX || !withinY || ball.vy <= 0) {
-    return false;
+    return { caught: false, mode: 'none', chargeRatio: 0, damageMultiplier: 1 };
+  }
+
+  const isSwing = paddle.swingTimer > 0;
+  const isParryOrDash = paddle.parryTimer > 0 || paddle.dashTimer > 0;
+  const isGuard = paddle.blockActive || paddle.shieldTimer > 0;
+
+  if (requireActiveSwing && !isSwing && !isParryOrDash && !isGuard) {
+    return { caught: false, mode: 'unswung', chargeRatio: 0, damageMultiplier: 1 };
   }
 
   const rel = clamp((ball.x - paddle.x) / Math.max(1, halfW), -1, 1);
   const maxAngle = Math.PI * 0.37;
   const angle = rel * maxAngle;
 
-  const isActionStrike = paddle.parryTimer > 0 || paddle.dashTimer > 0;
-  ball.charged = isActionStrike;
-  ball.rallyCount = Math.min(maxRallyStacks, (ball.rallyCount ?? 0) + 1);
+  const lockedCharge = isSwing ? clamp(paddle.lockedChargeRatio ?? 0, 0, 1) : 0;
+  const isChargedShot = isSwing && lockedCharge >= CHARGE_RELEASE_THRESHOLD;
+  const isActionStrike = isSwing || isParryOrDash || (!requireActiveSwing && !isGuard);
 
-  const speedGain = ball.speed * RALLY_SPEED_STEP + (isActionStrike ? 42 : 4);
-  ball.speed = Math.min(BALL_MAX_SPEED, ball.speed + speedGain);
+  let mode: PaddleCatchResult['mode'] = 'guard';
+  let damageMultiplier = 1;
+
+  if (isChargedShot) {
+    mode = 'charged';
+    ball.charged = true;
+    ball.rallyCount = Math.min(maxRallyStacks, (ball.rallyCount ?? 0) + 2);
+    const boost = ACTIVE_STRIKE_SPEED_BOOST + (CHARGE_MAX_SPEED_BOOST - ACTIVE_STRIKE_SPEED_BOOST) * lockedCharge;
+    ball.speed = Math.min(BALL_MAX_SPEED * 1.15, Math.max(ball.speed * 1.08, ball.speed * boost * 0.92));
+    damageMultiplier = 2 + Math.round(lockedCharge * 2);
+  } else if (isActionStrike) {
+    mode = 'strike';
+    ball.charged = isParryOrDash;
+    ball.rallyCount = Math.min(maxRallyStacks, (ball.rallyCount ?? 0) + 1);
+    const speedGain = ball.speed * RALLY_SPEED_STEP + (isParryOrDash ? 54 : 38);
+    ball.speed = Math.min(BALL_MAX_SPEED, Math.max(ball.speed * ACTIVE_STRIKE_SPEED_BOOST * 0.88, ball.speed + speedGain));
+    damageMultiplier = 2;
+  } else {
+    // Passive guard block deflects softly without offensive multiplier
+    mode = 'guard';
+    ball.charged = false;
+    ball.speed = Math.max(380, ball.speed * 0.92);
+    damageMultiplier = 1;
+  }
 
   const vx = Math.sin(angle) * ball.speed + paddle.vx * 0.14;
   const vy = -Math.cos(angle) * ball.speed;
@@ -82,8 +123,20 @@ export function reflectBallOffPaddle(
   ball.vy = (vy / mag) * ball.speed;
   enforceMinimumVerticalVelocity(ball);
 
-  ball.y = paddleTop - ball.radius - 0.5;
-  return true;
+  ball.strikeDamageMult = damageMultiplier;
+  ball.y = paddle.y - ball.radius - 0.5;
+  return { caught: true, mode, chargeRatio: lockedCharge, damageMultiplier };
+}
+
+/**
+ * Legacy helper kept for attract-mode & deterministic angle tests.
+ */
+export function reflectBallOffPaddle(
+  ball: Ball,
+  paddle: Paddle,
+  maxRallyStacks = RALLY_MAX_STACKS_BASE
+): boolean {
+  return attemptActivePaddleCatch(ball, paddle, maxRallyStacks, false).caught;
 }
 
 export interface RectHit {
@@ -223,10 +276,16 @@ export function findExplosiveChainTargets(origin: Brick, bricks: Brick[], radius
 
 export function rollPowerUpKind(lives: number, maxLives: number, rand: () => number = Math.random): PowerUpKind {
   const r = rand();
-  if (lives < maxLives && r < 0.09) return 'life';
-  if (r < 0.36) return 'multiball';
-  if (r < 0.62) return 'laser';
-  if (r < 0.83) return 'wide';
+  if (lives < maxLives) {
+    if (r < 0.08) return 'life';
+    if (r < 0.15) return 'multiball'; // ~7% low drop rate
+    if (r < 0.44) return 'laser';
+    if (r < 0.73) return 'wide';
+    return 'shield';
+  }
+  if (r < 0.07) return 'multiball'; // ~7% low drop rate
+  if (r < 0.39) return 'laser';
+  if (r < 0.71) return 'wide';
   return 'shield';
 }
 

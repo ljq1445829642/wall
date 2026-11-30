@@ -1,5 +1,14 @@
+import { BrickKind, PowerUpKind } from './types';
+
+// Pentatonic D-minor scale intervals (semitones) so rapid brick combos sound musical and crystalline
+const COMBO_PENTATONIC_STEPS = [0, 2, 3, 5, 7, 10, 12, 14, 15, 17, 19, 22, 24];
+
 export class ArcadeAudio {
   private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private dryBus: GainNode | null = null;
+  private reverbBus: GainNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
   private unlocked = false;
 
@@ -9,224 +18,701 @@ export class ArcadeAudio {
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.78, this.ctx.currentTime, 0.015);
+    }
   }
 
   public toggleMute(): boolean {
-    this.muted = !this.muted;
+    this.setMuted(!this.muted);
     return this.muted;
   }
 
-  private ensureContext(): AudioContext | null {
+  private ensureGraph(): {
+    ctx: AudioContext;
+    dry: GainNode;
+    wet: GainNode;
+    noise: AudioBuffer;
+  } | null {
     if (this.muted || !this.unlocked || typeof window === 'undefined') return null;
+
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
+
+      const ctx = new AudioCtx();
+      this.ctx = ctx;
+
+      // Master compressor prevents harsh clipping during multi-chain explosions & rallies
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-16, ctx.currentTime);
+      compressor.knee.setValueAtTime(18, ctx.currentTime);
+      compressor.ratio.setValueAtTime(6, ctx.currentTime);
+      compressor.attack.setValueAtTime(0.003, ctx.currentTime);
+      compressor.release.setValueAtTime(0.16, ctx.currentTime);
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(this.muted ? 0 : 0.78, ctx.currentTime);
+      master.connect(compressor);
+      compressor.connect(ctx.destination);
+      this.masterGain = master;
+
+      const dry = ctx.createGain();
+      dry.gain.setValueAtTime(0.95, ctx.currentTime);
+      dry.connect(master);
+      this.dryBus = dry;
+
+      // Stone sanctuary impulse response reverb (warm darkened cathedral decay)
+      const wet = ctx.createGain();
+      wet.gain.setValueAtTime(0.32, ctx.currentTime);
+      const preFilter = ctx.createBiquadFilter();
+      preFilter.type = 'lowpass';
+      preFilter.frequency.setValueAtTime(2600, ctx.currentTime);
+
+      const convolver = ctx.createConvolver();
+      convolver.buffer = this.createSanctuaryImpulse(ctx, 1.15, 3.1);
+
+      wet.connect(preFilter);
+      preFilter.connect(convolver);
+      convolver.connect(master);
+      this.reverbBus = wet;
+
+      this.noiseBuffer = this.createNoiseBuffer(ctx, 1.5);
     }
+
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
-    return this.ctx;
+
+    if (!this.dryBus || !this.reverbBus || !this.noiseBuffer) return null;
+    return {
+      ctx: this.ctx,
+      dry: this.dryBus,
+      wet: this.reverbBus,
+      noise: this.noiseBuffer,
+    };
+  }
+
+  private createNoiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
+    const length = Math.floor(ctx.sampleRate * seconds);
+    const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buffer.getChannelData(ch);
+      let b0 = 0;
+      let b1 = 0;
+      let b2 = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        // Subtle pink-ish warmth blended with crisp white
+        b0 = 0.997 * b0 + white * 0.029;
+        b1 = 0.985 * b1 + white * 0.032;
+        b2 = 0.95 * b2 + white * 0.048;
+        data[i] = Math.max(-1, Math.min(1, white * 0.55 + (b0 + b1 + b2) * 0.45));
+      }
+    }
+    return buffer;
+  }
+
+  private createSanctuaryImpulse(
+    ctx: AudioContext,
+    duration: number,
+    decayPower: number
+  ): AudioBuffer {
+    const length = Math.floor(ctx.sampleRate * duration);
+    const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = impulse.getChannelData(ch);
+      let prev = 0;
+      for (let i = 0; i < length; i++) {
+        const t = i / length;
+        const env = Math.pow(1 - t, decayPower);
+        const raw = (Math.random() * 2 - 1) * env;
+        // One-pole air absorption so tail stays warm, never fizzy
+        prev = prev * 0.45 + raw * 0.55;
+        data[i] = prev;
+      }
+    }
+    return impulse;
+  }
+
+  private routeNode(node: AudioNode, dry: GainNode, wet: GainNode, wetAmount = 0.25): void {
+    node.connect(dry);
+    if (wetAmount > 0 && wet.context) {
+      const send = wet.context.createGain();
+      send.gain.setValueAtTime(wetAmount, wet.context.currentTime);
+      node.connect(send);
+      send.connect(wet);
+    }
+  }
+
+  private playNoiseBurst(
+    graph: { ctx: AudioContext; dry: GainNode; wet: GainNode; noise: AudioBuffer },
+    startTime: number,
+    duration: number,
+    filterType: BiquadFilterType,
+    startFreq: number,
+    endFreq: number,
+    q: number,
+    peakGain: number,
+    wetAmount = 0.22
+  ): void {
+    const { ctx, dry, wet, noise } = graph;
+    const src = ctx.createBufferSource();
+    src.buffer = noise;
+    src.playbackRate.setValueAtTime(0.88 + Math.random() * 0.24, startTime);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.Q.setValueAtTime(q, startTime);
+    filter.frequency.setValueAtTime(Math.max(40, startFreq), startTime);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), startTime + duration);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + Math.min(0.006, duration * 0.25));
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    this.routeNode(gain, dry, wet, wetAmount);
+
+    const offset = Math.random() * Math.max(0.1, noise.duration - duration - 0.05);
+    src.start(startTime, offset, duration + 0.01);
   }
 
   public unlock(): void {
     this.unlocked = true;
-    this.ensureContext();
+    this.ensureGraph();
   }
 
-  public playPaddleHit(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+  /**
+   * Solid shield/greatsword ball deflection: low body thump + crisp steel partial ring + transient snap.
+   * Harmonic pitch climbs naturally with rally catches!
+   */
+  public playPaddleHit(rallyCount = 0, isCharged = false): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
     const now = ctx.currentTime;
+    const jitter = 0.96 + Math.random() * 0.08;
+    const rallyLift = 1 + Math.min(rallyCount, 8) * 0.065;
+
+    // 1. Sub-body thump
+    const bodyOsc = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    bodyOsc.type = 'sine';
+    bodyOsc.frequency.setValueAtTime(165 * jitter, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(56, now + 0.085);
+    bodyGain.gain.setValueAtTime(0.24, now);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    bodyOsc.connect(bodyGain);
+    this.routeNode(bodyGain, dry, wet, 0.16);
+    bodyOsc.start(now);
+    bodyOsc.stop(now + 0.095);
+
+    // 2. Metallic shield resonance partials
+    const partials = isCharged ? [520, 790, 1240] : [430, 695];
+    partials.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx === 0 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq * rallyLift * jitter, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * rallyLift * 0.92, now + 0.11);
+      gain.gain.setValueAtTime(idx === 0 ? 0.11 : 0.065, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + (isCharged ? 0.17 : 0.11));
+      osc.connect(gain);
+      this.routeNode(gain, dry, wet, 0.34);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    });
+
+    // 3. Tight metallic contact click
+    this.playNoiseBurst(graph, now, 0.028, 'bandpass', 2600, 1400, 2.2, 0.14, 0.2);
+  }
+
+  /**
+   * Muted carved-basalt wall rebound thud.
+   */
+  public playWallHit(): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
+    const now = ctx.currentTime;
+    const jitter = 0.92 + Math.random() * 0.16;
+
     const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
     const gain = ctx.createGain();
     osc.type = 'triangle';
-    const jitter = 0.94 + Math.random() * 0.12;
-    osc.frequency.setValueAtTime(240 * jitter, now);
-    osc.frequency.exponentialRampToValueAtTime(420 * jitter, now + 0.06);
+    osc.frequency.setValueAtTime(145 * jitter, now);
+    osc.frequency.exponentialRampToValueAtTime(58 * jitter, now + 0.055);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(480, now);
     gain.gain.setValueAtTime(0.14, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    this.routeNode(gain, dry, wet, 0.15);
     osc.start(now);
-    osc.stop(now + 0.085);
+    osc.stop(now + 0.065);
+
+    this.playNoiseBurst(graph, now, 0.025, 'bandpass', 720, 340, 1.5, 0.075, 0.14);
   }
 
-  public playWallHit(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+  /**
+   * Multi-layered stone shatter / forged iron strike + pentatonic harmonic chime.
+   */
+  public playBrickBreak(
+    combo: number,
+    armoredHitOnly = false,
+    kind: BrickKind = 'standard'
+  ): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    const jitter = 0.94 + Math.random() * 0.12;
-    osc.frequency.setValueAtTime(175 * jitter, now);
-    osc.frequency.exponentialRampToValueAtTime(120 * jitter, now + 0.045);
-    gain.gain.setValueAtTime(0.08, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.055);
-  }
+    const jitter = 0.95 + Math.random() * 0.1;
 
-  public playBrickBreak(combo: number, armoredHitOnly = false): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    if (armoredHitOnly) {
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(320, now);
-      osc.frequency.exponentialRampToValueAtTime(190, now + 0.05);
-      gain.gain.setValueAtTime(0.07, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.06);
+    if (armoredHitOnly || kind === 'steel') {
+      // Forged iron / bronze clink (inharmonic partials + crisp hammer transient)
+      const clinkFreqs = kind === 'steel' ? [820, 1340, 2140] : [640, 1020, 1690];
+      clinkFreqs.forEach((f, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(f * jitter, now);
+        gain.gain.setValueAtTime(idx === 0 ? 0.095 : 0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + (0.09 - idx * 0.015));
+        osc.connect(gain);
+        this.routeNode(gain, dry, wet, 0.35);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      });
+      this.playNoiseBurst(graph, now, 0.026, 'highpass', 2200, 1200, 1.4, 0.12, 0.25);
       return;
     }
 
-    const semitoneStep = Math.min(combo, 14);
-    const freq = 340 * Math.pow(1.059463, semitoneStep);
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq, now);
-    osc.frequency.exponentialRampToValueAtTime(freq * 1.45, now + 0.08);
-    gain.gain.setValueAtTime(0.12, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+    // 1. Stone fracture crunch & low pebble pop
+    this.playNoiseBurst(graph, now, 0.095, 'bandpass', 1950 * jitter, 460, 1.3, 0.18, 0.28);
+
+    const thudOsc = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thudOsc.type = 'sine';
+    thudOsc.frequency.setValueAtTime(125 * jitter, now);
+    thudOsc.frequency.exponentialRampToValueAtTime(46, now + 0.07);
+    thudGain.gain.setValueAtTime(0.16, now);
+    thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+    thudOsc.connect(thudGain);
+    this.routeNode(thudGain, dry, wet, 0.18);
+    thudOsc.start(now);
+    thudOsc.stop(now + 0.08);
+
+    // 2. Pentatonic crystal harmonic resonance ascending cleanly with combo
+    const stepIdx = Math.min(combo, COMBO_PENTATONIC_STEPS.length - 1);
+    const semitones = COMBO_PENTATONIC_STEPS[Math.max(0, stepIdx)];
+    const noteFreq = 293.66 * Math.pow(2, semitones / 12); // D4 root
+
+    const chime = ctx.createOscillator();
+    const chimeOver = ctx.createOscillator();
+    const chimeGain = ctx.createGain();
+    chime.type = 'triangle';
+    chimeOver.type = 'sine';
+    chime.frequency.setValueAtTime(noteFreq, now);
+    chimeOver.frequency.setValueAtTime(noteFreq * 2, now);
+    chimeGain.gain.setValueAtTime(0.085, now);
+    chimeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+
+    chime.connect(chimeGain);
+    chimeOver.connect(chimeGain);
+    this.routeNode(chimeGain, dry, wet, 0.36);
+    chime.start(now);
+    chimeOver.start(now);
+    chime.stop(now + 0.16);
+    chimeOver.stop(now + 0.16);
+  }
+
+  /**
+   * Airy greatsword slash & wind dash whoosh (replaces harsh sawtooth beep).
+   */
+  public playSwordWave(): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
+    const now = ctx.currentTime;
+    const jitter = 0.94 + Math.random() * 0.12;
+
+    // Blade air-cut whoosh
+    this.playNoiseBurst(graph, now, 0.11, 'bandpass', 780 * jitter, 2400 * jitter, 2.4, 0.13, 0.24);
+
+    // Whisper-light steel blade sing
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1120 * jitter, now);
+    osc.frequency.exponentialRampToValueAtTime(620 * jitter, now + 0.09);
+    gain.gain.setValueAtTime(0.038, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    this.routeNode(gain, dry, wet, 0.25);
     osc.start(now);
     osc.stop(now + 0.1);
   }
 
+  /**
+   * Twin crossbow mechanical snap + filtered bolt whistle (when Laser / 连弩 buff active).
+   */
   public playLaser(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sawtooth';
     const jitter = 0.95 + Math.random() * 0.1;
-    osc.frequency.setValueAtTime(980 * jitter, now);
-    osc.frequency.exponentialRampToValueAtTime(240 * jitter, now + 0.08);
-    gain.gain.setValueAtTime(0.075, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.09);
+
+    // Bowstring twang
+    const twang = ctx.createOscillator();
+    const twangGain = ctx.createGain();
+    twang.type = 'triangle';
+    twang.frequency.setValueAtTime(260 * jitter, now);
+    twang.frequency.exponentialRampToValueAtTime(105, now + 0.055);
+    twangGain.gain.setValueAtTime(0.11, now);
+    twangGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+    twang.connect(twangGain);
+    this.routeNode(twangGain, dry, wet, 0.2);
+    twang.start(now);
+    twang.stop(now + 0.065);
+
+    // Crisp filtered bolt whistle
+    const bolt = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const boltGain = ctx.createGain();
+    bolt.type = 'sawtooth';
+    bolt.frequency.setValueAtTime(840 * jitter, now);
+    bolt.frequency.exponentialRampToValueAtTime(320 * jitter, now + 0.075);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1900, now);
+    boltGain.gain.setValueAtTime(0.055, now);
+    boltGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+    bolt.connect(filter);
+    filter.connect(boltGain);
+    this.routeNode(boltGain, dry, wet, 0.25);
+    bolt.start(now);
+    bolt.stop(now + 0.085);
+
+    this.playNoiseBurst(graph, now, 0.024, 'highpass', 1700, 950, 1.5, 0.09, 0.18);
   }
 
-  public playExplosion(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+  /**
+   * Heroic bronze-steel parry gong + spark transient.
+   */
+  public playParry(): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
     const now = ctx.currentTime;
 
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(160, now);
-    osc.frequency.exponentialRampToValueAtTime(42, now + 0.22);
-    gain.gain.setValueAtTime(0.22, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.25);
-  }
-
-  public playPowerUp(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99];
-    notes.forEach((freq, idx) => {
+    const partials = [
+      { f: 587.33, g: 0.14, d: 0.28 },
+      { f: 885.0, g: 0.1, d: 0.24 },
+      { f: 1412.0, g: 0.065, d: 0.18 },
+      { f: 2140.0, g: 0.035, d: 0.12 },
+    ];
+    for (const p of partials) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'sine';
-      const t = now + idx * 0.045;
-      osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.11, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+      osc.type = p.f < 900 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(p.f, now);
+      gain.gain.setValueAtTime(p.g, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + p.d);
       osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.12);
-    });
+      this.routeNode(gain, dry, wet, 0.45);
+      osc.start(now);
+      osc.stop(now + p.d + 0.02);
+    }
+
+    // Impact punch + spark burst
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(150, now);
+    sub.frequency.exponentialRampToValueAtTime(48, now + 0.11);
+    subGain.gain.setValueAtTime(0.22, now);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+    sub.connect(subGain);
+    this.routeNode(subGain, dry, wet, 0.2);
+    sub.start(now);
+    sub.stop(now + 0.13);
+
+    this.playNoiseBurst(graph, now, 0.04, 'highpass', 2600, 1600, 1.8, 0.16, 0.3);
   }
 
-  public playBossTelegraph(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+  /**
+   * Dense iron-bound oak tower shield block thud.
+   */
+  public playBlock(): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(220, now);
-    osc.frequency.linearRampToValueAtTime(460, now + 0.22);
-    gain.gain.setValueAtTime(0.06, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.25);
+
+    const thud = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thud.type = 'triangle';
+    thud.frequency.setValueAtTime(185, now);
+    thud.frequency.exponentialRampToValueAtTime(62, now + 0.11);
+    thudGain.gain.setValueAtTime(0.24, now);
+    thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+    thud.connect(thudGain);
+    this.routeNode(thudGain, dry, wet, 0.28);
+    thud.start(now);
+    thud.stop(now + 0.13);
+
+    const rim = ctx.createOscillator();
+    const rimGain = ctx.createGain();
+    rim.type = 'sine';
+    rim.frequency.setValueAtTime(495, now);
+    rim.frequency.exponentialRampToValueAtTime(440, now + 0.09);
+    rimGain.gain.setValueAtTime(0.075, now);
+    rimGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+    rim.connect(rimGain);
+    this.routeNode(rimGain, dry, wet, 0.35);
+    rim.start(now);
+    rim.stop(now + 0.11);
+
+    this.playNoiseBurst(graph, now, 0.055, 'bandpass', 520, 220, 1.4, 0.18, 0.24);
   }
 
-  public playBossHit(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+  /**
+   * Seismic magma & stone rubble detonation.
+   */
+  public playExplosion(): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(190, now);
-    osc.frequency.exponentialRampToValueAtTime(95, now + 0.1);
-    gain.gain.setValueAtTime(0.13, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.12);
+
+    // 1. Sub-bass chest punch
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(112, now);
+    sub.frequency.exponentialRampToValueAtTime(28, now + 0.34);
+    subGain.gain.setValueAtTime(0.32, now);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+    sub.connect(subGain);
+    this.routeNode(subGain, dry, wet, 0.22);
+    sub.start(now);
+    sub.stop(now + 0.38);
+
+    // 2. Low-passed thunderous blast roar
+    this.playNoiseBurst(graph, now, 0.38, 'lowpass', 1100, 130, 0.85, 0.32, 0.45);
+
+    // 3. Delayed stone rubble crackle
+    this.playNoiseBurst(graph, now + 0.05, 0.18, 'bandpass', 2200, 620, 1.5, 0.12, 0.35);
   }
 
-  public playStageClear(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+  /**
+   * Rich harp/bell relic pickup arpeggio.
+   */
+  public playPowerUp(kind?: PowerUpKind): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
     const now = ctx.currentTime;
-    const notes = [440, 554.37, 659.25, 880];
+
+    const notes =
+      kind === 'wide'
+        ? [293.66, 369.99, 440.0, 587.33] // Hearty warm D major for Chicken Drumstick
+        : kind === 'life'
+          ? [392.0, 493.88, 587.33, 783.99] // Radiant G major
+          : [440.0, 554.37, 659.25, 880.0];
+
     notes.forEach((freq, idx) => {
+      const t = now + idx * 0.048;
       const osc = ctx.createOscillator();
+      const shimmer = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
-      const t = now + idx * 0.065;
+      shimmer.type = 'sine';
       osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.13, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      shimmer.frequency.setValueAtTime(freq * 2, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.11, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      shimmer.connect(gain);
+      this.routeNode(gain, dry, wet, 0.48);
       osc.start(t);
-      osc.stop(t + 0.19);
+      shimmer.start(t);
+      osc.stop(t + 0.24);
+      shimmer.stop(t + 0.24);
     });
   }
 
-  public playLifeLost(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+  /**
+   * Ominous abyssal brass war-horn swell before monster/boss strikes.
+   */
+  public playBossTelegraph(): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.setValueAtTime(2.6, now);
+    filter.frequency.setValueAtTime(190, now);
+    filter.frequency.linearRampToValueAtTime(840, now + 0.16);
+    filter.frequency.exponentialRampToValueAtTime(280, now + 0.34);
+
     const gain = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(280, now);
-    osc.frequency.exponentialRampToValueAtTime(75, now + 0.34);
-    gain.gain.setValueAtTime(0.16, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.37);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.095, now + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+
+    for (const detune of [-5, 5]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(110, now);
+      osc.detune.setValueAtTime(detune, now);
+      osc.connect(filter);
+      osc.start(now);
+      osc.stop(now + 0.38);
+    }
+
+    filter.connect(gain);
+    this.routeNode(gain, dry, wet, 0.5);
+  }
+
+  /**
+   * Heavy armored colossus dent + stone grit.
+   */
+  public playBossHit(): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
+    const now = ctx.currentTime;
+    const jitter = 0.94 + Math.random() * 0.12;
+
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(135 * jitter, now);
+    sub.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+    subGain.gain.setValueAtTime(0.24, now);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+    sub.connect(subGain);
+    this.routeNode(subGain, dry, wet, 0.25);
+    sub.start(now);
+    sub.stop(now + 0.16);
+
+    const clang = ctx.createOscillator();
+    const clangGain = ctx.createGain();
+    clang.type = 'triangle';
+    clang.frequency.setValueAtTime(340 * jitter, now);
+    clang.frequency.exponentialRampToValueAtTime(215, now + 0.13);
+    clangGain.gain.setValueAtTime(0.11, now);
+    clangGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    clang.connect(clangGain);
+    this.routeNode(clangGain, dry, wet, 0.42);
+    clang.start(now);
+    clang.stop(now + 0.15);
+
+    this.playNoiseBurst(graph, now, 0.055, 'bandpass', 1200, 420, 1.4, 0.14, 0.25);
+  }
+
+  /**
+   * Triumphant gilded brass & bell victory fanfare.
+   */
+  public playStageClear(): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
+    const now = ctx.currentTime;
+    const notes = [293.66, 369.99, 440.0, 587.33, 739.99];
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.075;
+      const osc = ctx.createOscillator();
+      const harm = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      harm.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      harm.frequency.setValueAtTime(freq * 1.5, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.12, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+      osc.connect(gain);
+      harm.connect(gain);
+      this.routeNode(gain, dry, wet, 0.55);
+      osc.start(t);
+      harm.start(t);
+      osc.stop(t + 0.44);
+      harm.stop(t + 0.44);
+    });
+  }
+
+  /**
+   * Heavy dread blow when the warrior loses HP.
+   */
+  public playLifeLost(): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
+    const now = ctx.currentTime;
+
+    const bell = ctx.createOscillator();
+    const tritone = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    bell.type = 'sawtooth';
+    tritone.type = 'triangle';
+    bell.frequency.setValueAtTime(164.8, now);
+    bell.frequency.exponentialRampToValueAtTime(62, now + 0.36);
+    tritone.frequency.setValueAtTime(233.0, now);
+    tritone.frequency.exponentialRampToValueAtTime(88, now + 0.36);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(950, now);
+    filter.frequency.exponentialRampToValueAtTime(180, now + 0.36);
+
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+
+    bell.connect(filter);
+    tritone.connect(filter);
+    filter.connect(gain);
+    this.routeNode(gain, dry, wet, 0.42);
+    bell.start(now);
+    tritone.start(now);
+    bell.stop(now + 0.42);
+    tritone.stop(now + 0.42);
+
+    this.playNoiseBurst(graph, now, 0.16, 'bandpass', 620, 160, 1.2, 0.2, 0.3);
+  }
+
+  /**
+   * Dark resonant curse toll when dropping all balls.
+   */
+  public playCurse(): void {
+    this.playLifeLost();
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
+    const now = ctx.currentTime + 0.08;
+    const toll = ctx.createOscillator();
+    const tollGain = ctx.createGain();
+    toll.type = 'sine';
+    toll.frequency.setValueAtTime(146.83, now);
+    toll.frequency.exponentialRampToValueAtTime(138.59, now + 0.45);
+    tollGain.gain.setValueAtTime(0.14, now);
+    tollGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+    toll.connect(tollGain);
+    this.routeNode(tollGain, dry, wet, 0.65);
+    toll.start(now);
+    toll.stop(now + 0.5);
   }
 }

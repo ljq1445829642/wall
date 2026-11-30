@@ -1,125 +1,181 @@
 import { GUARD_BASE_BONUS, INITIAL_LIVES, RALLY_MAX_STACKS_BASE } from './constants';
+import { HERO_MAP } from './heroes';
 import {
   AugmentId,
+  AugmentRarity,
   CurseId,
+  HeroId,
   MetaState,
   RelicId,
   RoguelikeAugment,
   RunModifiers,
 } from './types';
 
+export const RARITY_META: Record<
+  AugmentRarity,
+  { label: string; color: string; border: string; bg: string }
+> = {
+  white: {
+    label: '白色 · 普通',
+    color: '#d4d8e0',
+    border: 'rgba(212, 216, 224, 0.28)',
+    bg: '#13161f',
+  },
+  green: {
+    label: '绿色 · 精良',
+    color: '#5fb88a',
+    border: 'rgba(95, 184, 138, 0.38)',
+    bg: '#111917',
+  },
+  blue: {
+    label: '蓝色 · 稀有',
+    color: '#5ea4e0',
+    border: 'rgba(94, 164, 224, 0.45)',
+    bg: '#111722',
+  },
+  red: {
+    label: '红色 · 传说',
+    color: '#de5b5b',
+    border: 'rgba(222, 91, 91, 0.55)',
+    bg: '#1c1215',
+  },
+};
+
 export const AUGMENT_CATALOG: RoguelikeAugment[] = [
-  {
-    id: 'iron_bastion',
-    name: '铁壁格挡架势',
-    rarity: 'common',
-    summary: '盾反结束后额外维持 1.3 秒举盾格挡姿态，抵消弹幕伤害，且盾反冷却缩减 15%。',
-    accent: '#b08954',
-    maxStacks: 2,
-  },
-  {
-    id: 'counter_guard',
-    name: '反击重盾震波',
-    rarity: 'rare',
-    summary: '成功格挡或盾反敌方弹幕时，释放一道反击剑气并使下一次击球伤害 +2。',
-    accent: '#e09f3e',
-    maxStacks: 1,
-  },
-  {
-    id: 'thorns_bulwark',
-    name: '荆棘守望战甲',
-    rarity: 'epic',
-    summary: '未主动举盾时仍有 35% 概率自动格挡敌方伤害（每层叠加至多 65%）。',
-    accent: '#4ea885',
-    maxStacks: 2,
-  },
-  {
-    id: 'momentum_master',
-    name: '乘风蓄势连击',
-    rarity: 'rare',
-    summary: '连续接球蓄势上限 +4 层，且每次接球即可使球体额外增伤（更快、更强、更猛）。',
-    accent: '#d9534f',
-    maxStacks: 2,
-  },
-  {
-    id: 'twin_split',
-    name: '双子星矩阵',
-    rarity: 'rare',
-    summary: '每场战斗开局额外多发 1 枚破魔光球，大幅提升清阵效率。',
-    accent: '#5b9bd5',
-    maxStacks: 3,
-  },
-  {
-    id: 'pierce_matrix',
-    name: '虚空贯通核心',
-    rarity: 'epic',
-    summary: '光球可直接贯穿剩余 1 点血量的石砖而无需反弹，横扫密集阵型。',
-    accent: '#d9534f',
-    maxStacks: 1,
-  },
-  {
-    id: 'volatile_shards',
-    name: '爆裂熔岩符文',
-    rarity: 'rare',
-    summary: '每击碎 4 次目标自动触发一次范围炎爆，波及周围石砖与怪物。',
-    accent: '#e09f3e',
-    maxStacks: 2,
-  },
+  // 白色 · 普通 (White - Common foundations)
   {
     id: 'magnetic_rails',
-    name: '狂食铁胃扩翼',
-    rarity: 'common',
-    summary: '战士基础体格 +18%，并强力磁吸周边掉落的鸡腿与战场道具。',
-    accent: '#4ea885',
-    maxStacks: 3,
-  },
-  {
-    id: 'plasma_capacitor',
-    name: '连弩战技精通',
-    rarity: 'common',
-    summary: '道具（含鸡腿）持续时间 +35%，点击剑气与连弩射速加快 28%。',
-    accent: '#d9534f',
-    maxStacks: 3,
-  },
-  {
-    id: 'crit_prism',
-    name: '破甲暴击铭文',
-    rarity: 'rare',
-    summary: '对重甲砖块、守卫怪物与 Boss 造成双倍暴击伤害的概率 +25%。',
-    accent: '#e09f3e',
-    maxStacks: 3,
-  },
-  {
-    id: 'aegis_recharge',
-    name: '玄岩底盾阵列',
-    rarity: 'common',
-    summary: '每场战斗开局激活 10 秒底部拦截光盾，防止漏球触发诅咒。',
-    accent: '#9d6bc9',
-    maxStacks: 3,
-  },
-  {
-    id: 'hyper_velocity',
-    name: '超频动能推进',
-    rarity: 'common',
-    summary: '光球基础飞行速度 +12%，全局得分倍率提升 25%。',
-    accent: '#63b3ed',
-    maxStacks: 3,
-  },
-  {
-    id: 'ricochet_overdrive',
-    name: '连击共鸣增幅',
-    rarity: 'common',
-    summary: '每次连续弹射的连击得分增幅提高 40%。',
-    accent: '#c084fc',
+    name: '狂食铁胃',
+    rarity: 'white',
+    summary: '体格 +16% · 磁吸掉落物',
+    accent: '#d4d8e0',
     maxStacks: 3,
   },
   {
     id: 'repair_core',
-    name: '圣火战甲修补',
-    rarity: 'common',
-    summary: '立即恢复 1 点战士生命值，并额外获得 40 金币。',
-    accent: '#4ea885',
+    name: '圣火修补',
+    rarity: 'white',
+    summary: '恢复 1 点生命 · 金币 +40',
+    accent: '#d4d8e0',
     maxStacks: 5,
+  },
+  {
+    id: 'hyper_velocity',
+    name: '超频动能',
+    rarity: 'white',
+    summary: '球速 +10% · 得分倍率 +25%',
+    accent: '#d4d8e0',
+    maxStacks: 3,
+  },
+  {
+    id: 'ricochet_overdrive',
+    name: '连击共鸣',
+    rarity: 'white',
+    summary: '连击得分增幅提高 40%',
+    accent: '#d4d8e0',
+    maxStacks: 3,
+  },
+  {
+    id: 'aegis_recharge',
+    name: '玄岩底盾',
+    rarity: 'white',
+    summary: '每战开局激活 10 秒底部护盾',
+    accent: '#d4d8e0',
+    maxStacks: 3,
+  },
+
+  // 绿色 · 精良 (Green - Uncommon tactical upgrades)
+  {
+    id: 'swift_charge',
+    name: '凝神蓄力',
+    rarity: 'green',
+    summary: '蓄力速度 +35% · 挥击判定延长',
+    accent: '#5fb88a',
+    maxStacks: 2,
+  },
+  {
+    id: 'iron_bastion',
+    name: '铁壁架势',
+    rarity: 'green',
+    summary: '格挡延长 +1.3秒 · 盾反冷却 -15%',
+    accent: '#5fb88a',
+    maxStacks: 2,
+  },
+  {
+    id: 'plasma_capacitor',
+    name: '连弩精通',
+    rarity: 'green',
+    summary: '道具时长 +35% · 攻速加快 28%',
+    accent: '#5fb88a',
+    maxStacks: 3,
+  },
+  {
+    id: 'momentum_master',
+    name: '乘风蓄势',
+    rarity: 'green',
+    summary: '蓄势上限 +4 层 · 接球加速增伤',
+    accent: '#5fb88a',
+    maxStacks: 2,
+  },
+
+  // 蓝色 · 稀有 (Blue - Rare build definers)
+  {
+    id: 'crit_prism',
+    name: '破甲暴击',
+    rarity: 'blue',
+    summary: '暴击率 +25%（双倍伤害）',
+    accent: '#5ea4e0',
+    maxStacks: 3,
+  },
+  {
+    id: 'volatile_shards',
+    name: '爆裂符文',
+    rarity: 'blue',
+    summary: '每击碎 4 次目标触发范围炎爆',
+    accent: '#5ea4e0',
+    maxStacks: 2,
+  },
+  {
+    id: 'counter_guard',
+    name: '反击重盾',
+    rarity: 'blue',
+    summary: '格挡或盾反释放剑气 · 下击伤害 +2',
+    accent: '#5ea4e0',
+    maxStacks: 1,
+  },
+  {
+    id: 'twin_split',
+    name: '双子星核',
+    rarity: 'blue',
+    summary: '每战开局额外多发 1 枚光球',
+    accent: '#5ea4e0',
+    maxStacks: 2,
+  },
+
+  // 红色 · 传说 (Red - Legendary apex powers)
+  {
+    id: 'crimson_cleave',
+    name: '红莲极意',
+    rarity: 'red',
+    summary: '蓄力重击必碎钢铁并引爆烈焰冲击波',
+    accent: '#de5b5b',
+    maxStacks: 1,
+  },
+  {
+    id: 'pierce_matrix',
+    name: '贯通核心',
+    rarity: 'red',
+    summary: '光球直接贯穿残血砖块不反弹',
+    accent: '#de5b5b',
+    maxStacks: 1,
+  },
+  {
+    id: 'thorns_bulwark',
+    name: '荆棘战甲',
+    rarity: 'red',
+    summary: '受击时 35% 概率自动格挡并反击',
+    accent: '#de5b5b',
+    maxStacks: 2,
   },
 ];
 
@@ -127,10 +183,25 @@ export const AUGMENT_MAP: Record<AugmentId, RoguelikeAugment> = Object.fromEntri
   AUGMENT_CATALOG.map((aug) => [aug.id, aug])
 ) as Record<AugmentId, RoguelikeAugment>;
 
+const RARITY_WEIGHT_NORMAL: Record<AugmentRarity, number> = {
+  white: 4.2,
+  green: 3.0,
+  blue: 1.7,
+  red: 0.7,
+};
+
+const RARITY_WEIGHT_ELITE: Record<AugmentRarity, number> = {
+  white: 1.6,
+  green: 2.6,
+  blue: 3.2,
+  red: 1.8,
+};
+
 export function rollAugmentChoices(
   activeAugments: Partial<Record<AugmentId, number>>,
   count = 3,
-  rand: () => number = Math.random
+  rand: () => number = Math.random,
+  boostHighRarity = false
 ): RoguelikeAugment[] {
   const eligible = AUGMENT_CATALOG.filter((aug) => {
     const current = activeAugments[aug.id] ?? 0;
@@ -139,11 +210,22 @@ export function rollAugmentChoices(
 
   const pool = [...eligible];
   const picked: RoguelikeAugment[] = [];
+  const weightTable = boostHighRarity ? RARITY_WEIGHT_ELITE : RARITY_WEIGHT_NORMAL;
+
+  if (boostHighRarity && pool.length > 0) {
+    const highTier = pool.filter((a) => a.rarity === 'blue' || a.rarity === 'red');
+    if (highTier.length > 0) {
+      const guaranteed = highTier[Math.floor(rand() * highTier.length)];
+      picked.push(guaranteed);
+      const rmIdx = pool.findIndex((a) => a.id === guaranteed.id);
+      if (rmIdx >= 0) pool.splice(rmIdx, 1);
+    }
+  }
 
   while (picked.length < count && pool.length > 0) {
     let totalWeight = 0;
     const weights = pool.map((aug) => {
-      const w = aug.rarity === 'common' ? 3 : aug.rarity === 'rare' ? 2 : 1.1;
+      const w = weightTable[aug.rarity];
       totalWeight += w;
       return w;
     });
@@ -170,8 +252,11 @@ export function computeRunModifiers(
   meta: MetaState,
   activeRelics: RelicId[] = [],
   forgeBonusDamage = 0,
-  activeCurses: CurseId[] = []
+  activeCurses: CurseId[] = [],
+  heroId: HeroId = 'vanguard'
 ): RunModifiers {
+  const hero = HERO_MAP[heroId] ?? HERO_MAP.vanguard;
+
   const hullLv = meta.upgrades.hull_plating ?? 0;
   const chassisLv = meta.upgrades.magnetic_chassis ?? 0;
   const fluxLv = meta.upgrades.flux_capacitor ?? 0;
@@ -192,6 +277,8 @@ export function computeRunModifiers(
   const counterStacks = activeAugments.counter_guard ?? 0;
   const thornsStacks = activeAugments.thorns_bulwark ?? 0;
   const momentumStacks = activeAugments.momentum_master ?? 0;
+  const swiftChargeStacks = activeAugments.swift_charge ?? 0;
+  const crimsonCleaveStacks = activeAugments.crimson_cleave ?? 0;
 
   const hasRelic = (id: RelicId) => activeRelics.includes(id);
   const countCurse = (id: CurseId) => activeCurses.filter((c) => c === id).length;
@@ -202,24 +289,28 @@ export function computeRunModifiers(
   const greedyTax = countCurse('greedy_tax');
   const heavyAtmosphere = countCurse('heavy_atmosphere');
 
+  const metaLivesBonus = (hullLv >= 2 ? 1 : 0) + (hullLv >= 4 ? 1 : 0);
+
   return {
-    startingLives: INITIAL_LIVES + (hullLv >= 2 ? 1 : 0) + (hullLv >= 4 ? 1 : 0),
-    paddleWidthScale: 1 + chassisLv * 0.08 + magnetStacks * 0.18,
-    moveSpeedScale: Math.max(0.55, Math.pow(0.85, leadBoots)),
-    ballSpeedScale: 1 + hyperStacks * 0.12,
+    startingLives: (hero.startingLives || INITIAL_LIVES) + metaLivesBonus,
+    paddleWidthScale: (1 + chassisLv * 0.08 + magnetStacks * 0.16) * hero.widthScale,
+    moveSpeedScale: Math.max(0.55, Math.pow(0.85, leadBoots) * hero.moveSpeedScale),
+    ballSpeedScale: (1 + hyperStacks * 0.1) * hero.ballSpeedScale,
     scoreMultiplier: 1 + reactorLv * 0.15 + hyperStacks * 0.25,
     extraStageBalls: twinStacks + (hasRelic('twin_satellites') ? 1 : 0),
     pierceStandard: pierceStacks > 0,
     powerUpDropBonus: fluxLv * 0.04,
     powerUpDurationScale: 1 + fluxLv * 0.12 + plasmaStacks * 0.35 + (hasRelic('star_compass') ? 0.25 : 0),
     laserCooldownScale: Math.pow(0.72, plasmaStacks),
-    // Normal / laser attack stays intentionally light (1 base; reactor Lv4 & arcane_cell add +1)
     laserDamage: 1 + (reactorLv >= 4 ? 1 : 0) + (hasRelic('arcane_cell') ? 1 : 0),
     volatileInterval: volatileStacks === 0 ? 0 : volatileStacks === 1 ? 4 : 2,
     magnetStrength: magnetStacks * 190 + (hasRelic('star_compass') ? 210 : 0),
     critChance: Math.min(0.75, critStacks * 0.25),
     stageShieldSeconds:
-      (aegisLv > 0 ? 4 + aegisLv * 3 : 0) + aegisStacks * 10 + (hasRelic('bronze_mirror') ? 12 : 0),
+      hero.startingShieldSeconds +
+      (aegisLv > 0 ? 4 + aegisLv * 3 : 0) +
+      aegisStacks * 10 +
+      (hasRelic('bronze_mirror') ? 12 : 0),
     comboStepBonus: 0.15 + comboStacks * 0.06,
     shardMultiplier: 1 + shardLv * 0.2,
     parryCooldownScale:
@@ -228,16 +319,22 @@ export function computeRunModifiers(
       Math.pow(0.85, bastionStacks) *
       Math.pow(1.2, heavyAtmosphere),
     dashCooldownScale:
-      (hasRelic('arcane_cell') ? 0.75 : 1) * Math.pow(1.2, heavyAtmosphere),
-    chargedBonusDamage: 2 + (hasRelic('shatter_maul') ? 2 : 0) + forgeBonusDamage,
+      hero.dashCooldownScale *
+      (hasRelic('arcane_cell') ? 0.75 : 1) *
+      Math.pow(1.2, heavyAtmosphere),
+    chargedBonusDamage: 2 + hero.baseStrikeDamageBonus + (hasRelic('shatter_maul') ? 2 : 0) + forgeBonusDamage,
     shopDiscount: hasRelic('guild_seal') ? 0.75 : 1,
     goldBonusScale: (hasRelic('twin_satellites') ? 1.3 : 1) * Math.pow(0.75, greedyTax),
-    guardDurationBonus: GUARD_BASE_BONUS + bastionStacks * 1.3,
+    guardDurationBonus: GUARD_BASE_BONUS + hero.parryWindowBonus + bastionStacks * 1.3,
     counterWaveOnBlock: counterStacks > 0,
     autoBlockChance: Math.min(0.65, thornsStacks === 0 ? 0 : thornsStacks === 1 ? 0.35 : 0.65),
     maxRallyStacks: RALLY_MAX_STACKS_BASE + momentumStacks * 4,
     rallyDamageInterval: momentumStacks > 0 ? 1 : 2,
     enemyAttackCadenceScale: Math.max(0.55, Math.pow(0.8, frenzyEnemies)),
     fragileStunChance: Math.min(0.85, fragileArmor * 0.4),
+    chargeSpeedScale: hero.chargeSpeedScale * (1 + swiftChargeStacks * 0.35),
+    swingWindowBonus: swiftChargeStacks * 0.06,
+    strikeDamageBonus: hero.baseStrikeDamageBonus,
+    crimsonCleave: crimsonCleaveStacks > 0,
   };
 }

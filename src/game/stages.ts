@@ -27,81 +27,98 @@ function makeEnemy(
   x: number,
   y: number,
   tierScale: number,
-  nextId: () => number
+  nextId: () => number,
+  isElite = false,
+  customName?: string
 ): EnemyEntity {
+  const scale = isElite ? 1.26 : 1;
   if (kind === 'turret') {
-    const hp = 5 + tierScale * 2;
+    const hp = isElite ? 12 + tierScale * 3 : 5 + tierScale * 2;
     return {
       id: nextId(),
       kind: 'turret',
-      name: '石像鬼魔炮',
+      name: customName ?? (isElite ? '黑曜魔炮统领' : '石像鬼魔炮'),
       x,
       y,
       baseY: y,
-      width: 68,
-      height: 52,
-      vx: (Math.random() < 0.5 ? 1 : -1) * (58 + tierScale * 10),
+      width: Math.round(68 * scale),
+      height: Math.round(52 * scale),
+      vx: (Math.random() < 0.5 ? 1 : -1) * ((isElite ? 74 : 58) + tierScale * 10),
       vy: 0,
       hp,
       maxHp: hp,
       hitFlash: 0,
-      attackTimer: 1.5 + Math.random() * 1.1,
+      attackTimer: 1.3 + Math.random() * 0.9,
       telegraphTimer: 0,
       targetX: x,
       diving: false,
       shieldPulse: 0,
+      isElite,
       dying: false,
       deathTimer: 0,
     };
   }
   if (kind === 'dasher') {
-    const hp = 4 + tierScale * 2;
+    const hp = isElite ? 10 + tierScale * 3 : 4 + tierScale * 2;
     return {
       id: nextId(),
       kind: 'dasher',
-      name: '幽影狼骑',
+      name: customName ?? (isElite ? '血月狼王' : '幽影狼骑'),
       x,
       y,
       baseY: y,
-      width: 66,
-      height: 48,
-      vx: (Math.random() < 0.5 ? 1 : -1) * (120 + tierScale * 14),
+      width: Math.round(66 * scale),
+      height: Math.round(48 * scale),
+      vx: (Math.random() < 0.5 ? 1 : -1) * ((isElite ? 148 : 120) + tierScale * 14),
       vy: 0,
       hp,
       maxHp: hp,
       hitFlash: 0,
-      attackTimer: 2.2 + Math.random() * 1.2,
+      attackTimer: 1.9 + Math.random() * 1.0,
       telegraphTimer: 0,
       targetX: x,
       diving: false,
       shieldPulse: 0,
+      isElite,
       dying: false,
       deathTimer: 0,
     };
   }
-  const hp = 6 + tierScale * 2;
+  const hp = isElite ? 14 + tierScale * 3 : 6 + tierScale * 2;
   return {
     id: nextId(),
     kind: 'obelisk',
-    name: '符文巫妖碑',
+    name: customName ?? (isElite ? '天谴巫妖督军' : '符文巫妖碑'),
     x,
     y,
     baseY: y,
-    width: 62,
-    height: 56,
-    vx: 42,
+    width: Math.round(62 * scale),
+    height: Math.round(56 * scale),
+    vx: isElite ? 58 : 42,
     vy: 0,
     hp,
     maxHp: hp,
     hitFlash: 0,
-    attackTimer: 2.4 + Math.random() * 0.9,
+    attackTimer: 2.0 + Math.random() * 0.8,
     telegraphTimer: 0,
     targetX: x,
     diving: false,
     shieldPulse: 0,
+    isElite,
     dying: false,
     deathTimer: 0,
   };
+}
+
+export function createEliteChampion(
+  kind: EnemyKind,
+  x: number,
+  y: number,
+  tierScale: number,
+  nextId: () => number,
+  customName?: string
+): EnemyEntity {
+  return makeEnemy(kind, x, y, tierScale, nextId, true, customName);
 }
 
 export function createEncounterLayout(
@@ -173,9 +190,32 @@ export function createEncounterLayout(
       let points = theme.points + (stage - 1) * 12;
       let vx = 0;
 
-      if ((nodeType === 'elite' || stage >= 2) && r === 0 && (c === 1 || c === 4 || c === 5 || c === 8)) {
+      if (nodeType === 'elite') {
+        // Bespoke fortified bastion: twin steel pillars + central explosive breach hearts
+        const isTwinGate = c === 2 || c === 7;
+        const isSteelWall = (r === rows - 1 && (c === 1 || c === 3 || c === 6 || c === 8)) || (r === 1 && (c === 0 || c === 9));
+        if (isSteelWall) {
+          kind = 'steel';
+          hp = 999;
+          color = PALETTE.stone;
+          glowColor = 'rgba(123, 128, 140, 0.3)';
+          points = 0;
+        } else if (r === 2 && (c === 2 || c === 4 || c === 5 || c === 7)) {
+          kind = 'explosive';
+          hp = 2;
+          color = '#c75a2b';
+          glowColor = 'rgba(224, 159, 62, 0.75)';
+          points = 320;
+        } else if (r === 0 || isTwinGate) {
+          kind = 'armored';
+          hp = 6 + Math.floor(stage / 2);
+          color = '#9d8259';
+          glowColor = 'rgba(176, 137, 84, 0.5)';
+          points = 280;
+        }
+      } else if (stage >= 2 && r === 0 && (c === 1 || c === 4 || c === 5 || c === 8)) {
         kind = 'armored';
-        hp = nodeType === 'elite' ? 6 : Math.min(4 + Math.floor(stage / 3), 7);
+        hp = Math.min(4 + Math.floor(stage / 3), 7);
         color = '#9d8259';
         glowColor = 'rgba(176, 137, 84, 0.45)';
         points = 260;
@@ -192,7 +232,7 @@ export function createEncounterLayout(
         color = '#4ea885';
         glowColor = 'rgba(78, 168, 133, 0.65)';
         points = 210;
-      } else if ((nodeType === 'elite' || stage >= 4) && r === rows - 2 && (c === 0 || c === cols - 1)) {
+      } else if (stage >= 4 && r === rows - 2 && (c === 0 || c === cols - 1)) {
         kind = 'steel';
         hp = 999;
         color = PALETTE.stone;
@@ -229,9 +269,13 @@ export function createEncounterLayout(
   const tierScale = Math.floor((stage - 1) / 3);
   const enemies: EnemyEntity[] = [];
   if (nodeType === 'elite') {
-    enemies.push(makeEnemy('turret', 240, 102, tierScale + 1, nextId));
-    enemies.push(makeEnemy('obelisk', ARENA_WIDTH / 2, 104, tierScale + 1, nextId));
-    enemies.push(makeEnemy('dasher', ARENA_WIDTH - 240, 102, tierScale + 1, nextId));
+    if (seed % 2 === 0) {
+      enemies.push(makeEnemy('turret', 260, 102, tierScale + 1, nextId, true, '黑曜左卫·魔炮'));
+      enemies.push(makeEnemy('obelisk', ARENA_WIDTH - 260, 102, tierScale + 1, nextId, true, '黑曜右卫·巫碑'));
+    } else {
+      enemies.push(makeEnemy('dasher', 250, 102, tierScale + 1, nextId, true, '血月狼王'));
+      enemies.push(makeEnemy('obelisk', ARENA_WIDTH / 2, 102, tierScale + 1, nextId, true, '天谴督军'));
+    }
   } else {
     const flavor = (stage + seed) % 3;
     if (flavor === 0) {

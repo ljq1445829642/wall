@@ -5,6 +5,7 @@ import {
   ArmoryModal,
   AugmentDraftModal,
   GameOverModal,
+  HeroSelectModal,
   LeaderboardModal,
   PauseModal,
 } from './components/GameModals';
@@ -20,6 +21,8 @@ import {
 import { bankRunProgress, loadMetaState, purchaseMetaUpgrade } from './game/meta';
 import {
   AugmentId,
+  GameMode,
+  HeroId,
   HudSnapshot,
   LeaderboardEntry,
   MetaState,
@@ -32,6 +35,8 @@ export default function App() {
 
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>(() => loadLeaderboard());
   const [metaState, setMetaState] = useState<MetaState>(() => loadMetaState());
+  const [selectedHero, setSelectedHero] = useState<HeroId>('vanguard');
+  const [showHeroSelect, setShowHeroSelect] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showArmory, setShowArmory] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -83,6 +88,20 @@ export default function App() {
     shopItems: [],
     campfireDone: false,
     forgeBonusDamage: 0,
+    gameMode: 'expedition',
+    deathLineActive: false,
+    lineMarginPx: -1,
+    siegeWave: 1,
+    tetrisClearedCount: 0,
+    encounterGoalCurrent: 0,
+    encounterGoalTarget: 0,
+    heroId: 'vanguard',
+    chargeRatio: 0,
+    isCharging: false,
+    isEliteEncounter: false,
+    eliteLabel: '',
+    eliteHp: 0,
+    eliteMaxHp: 0,
   });
 
   useEffect(() => {
@@ -116,12 +135,22 @@ export default function App() {
     engine.mount();
 
     const params = new URLSearchParams(window.location.search);
+    const modeParam = params.get('mode');
+    const heroParam = params.get('hero');
+    const urlHero: HeroId =
+      heroParam === 'duelist' || heroParam === 'arcanist' ? heroParam : 'vanguard';
+    const urlMode: GameMode =
+      modeParam === 'siege' || modeParam === 'tetris' ? modeParam : 'expedition';
+    if (heroParam) {
+      setSelectedHero(urlHero);
+    }
+
     if (params.get('autostart') === '1') {
       const stageParam = Number(params.get('stage') || '1');
       const startStage = Number.isFinite(stageParam) && stageParam >= 1 ? Math.floor(stageParam) : 1;
-      engine.startNewGame(startStage, false);
+      engine.startNewGame(urlMode === 'expedition' ? startStage : 0, false, urlMode, urlHero);
     } else if (params.get('map') === '1') {
-      engine.startNewGame(0, false);
+      engine.startNewGame(0, false, 'expedition', urlHero);
     }
 
     return () => {
@@ -130,11 +159,27 @@ export default function App() {
     };
   }, []);
 
-  const handleStartExpedition = useCallback(() => {
+  const handleOpenHeroSelect = useCallback(() => {
     setShowLeaderboard(false);
     setShowArmory(false);
-    engineRef.current?.startNewGame(0);
+    setShowHeroSelect(true);
   }, []);
+
+  const handleConfirmHeroStart = useCallback((heroId: HeroId) => {
+    setSelectedHero(heroId);
+    setShowHeroSelect(false);
+    engineRef.current?.startNewGame(0, true, 'expedition', heroId);
+  }, []);
+
+  const handleRestartGame = useCallback(() => {
+    setShowLeaderboard(false);
+    setShowArmory(false);
+    setShowHeroSelect(false);
+    const isUrlOverride =
+      new URLSearchParams(window.location.search).get('mode') === 'siege' ||
+      new URLSearchParams(window.location.search).get('mode') === 'tetris';
+    engineRef.current?.startNewGame(0, true, isUrlOverride ? hud.gameMode : 'expedition', selectedHero);
+  }, [hud.gameMode, selectedHero]);
 
   const handleSelectMapNode = useCallback((nodeId: string) => {
     engineRef.current?.selectMapNode(nodeId);
@@ -220,18 +265,18 @@ export default function App() {
     [hud.score, hud.stage]
   );
 
-  // Bind Enter / Space on Title screen to open Expedition Map when no modal is open
+  // Bind Enter / Space on Title screen to open Hero Select when no modal is open
   useEffect(() => {
-    if (hud.phase !== 'title' || showLeaderboard || showArmory) return;
+    if (hud.phase !== 'title' || showLeaderboard || showArmory || showHeroSelect) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Enter' || e.code === 'Space') {
         e.preventDefault();
-        handleStartExpedition();
+        handleOpenHeroSelect();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [hud.phase, showLeaderboard, showArmory, handleStartExpedition]);
+  }, [hud.phase, showLeaderboard, showArmory, showHeroSelect, handleOpenHeroSelect]);
 
   const showCombatHud = hud.phase === 'playing' || hud.phase === 'paused';
 
@@ -245,10 +290,22 @@ export default function App() {
           bestScore={hud.bestScore}
           shards={metaState.shards}
           muted={muted}
-          onStart={handleStartExpedition}
+          onStart={handleOpenHeroSelect}
           onOpenArmory={() => setShowArmory(true)}
           onOpenLeaderboard={() => setShowLeaderboard(true)}
           onToggleMute={handleToggleMute}
+        />
+      )}
+
+      {showHeroSelect && hud.phase === 'title' && (
+        <HeroSelectModal
+          selectedHero={selectedHero}
+          onSelectHero={(heroId) => {
+            setSelectedHero(heroId);
+            engineRef.current?.setSelectedHero(heroId);
+          }}
+          onConfirm={handleConfirmHeroStart}
+          onClose={() => setShowHeroSelect(false)}
         />
       )}
 
@@ -335,7 +392,7 @@ export default function App() {
         <PauseModal
           hud={hud}
           onResume={handleResume}
-          onRestart={handleStartExpedition}
+          onRestart={handleRestartGame}
           onQuitToTitle={handleQuitToTitle}
         />
       )}
@@ -346,7 +403,7 @@ export default function App() {
           leaderboard={leaderboard}
           onSaveScore={handleSaveScore}
           onOpenArmory={() => setShowArmory(true)}
-          onPlayAgain={handleStartExpedition}
+          onPlayAgain={handleRestartGame}
           onQuitToTitle={handleQuitToTitle}
         />
       )}
