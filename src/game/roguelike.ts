@@ -16,25 +16,25 @@ export const RARITY_META: Record<
   { label: string; color: string; border: string; bg: string }
 > = {
   white: {
-    label: '白色 · 普通',
+    label: '普通',
     color: '#d4d8e0',
     border: 'rgba(212, 216, 224, 0.28)',
     bg: '#13161f',
   },
   green: {
-    label: '绿色 · 精良',
+    label: '精良',
     color: '#5fb88a',
     border: 'rgba(95, 184, 138, 0.38)',
     bg: '#111917',
   },
   blue: {
-    label: '蓝色 · 稀有',
+    label: '稀有',
     color: '#5ea4e0',
     border: 'rgba(94, 164, 224, 0.45)',
     bg: '#111722',
   },
   red: {
-    label: '红色 · 传说',
+    label: '传说',
     color: '#de5b5b',
     border: 'rgba(222, 91, 91, 0.55)',
     bg: '#1c1215',
@@ -42,18 +42,18 @@ export const RARITY_META: Record<
 };
 
 export const AUGMENT_CATALOG: RoguelikeAugment[] = [
-  // 白色 · 普通 (White - Common foundations)
+  // 普通 (White - Common foundations)
   {
     id: 'magnetic_rails',
-    name: '狂食铁胃',
+    name: '磁石护臂',
     rarity: 'white',
-    summary: '体格 +16% · 磁吸掉落物',
+    summary: '护盾加宽 16% · 吸附战利品',
     accent: '#d4d8e0',
     maxStacks: 3,
   },
   {
     id: 'repair_core',
-    name: '圣火修补',
+    name: '余烬愈伤',
     rarity: 'white',
     summary: '恢复 1 点生命 · 金币 +40',
     accent: '#d4d8e0',
@@ -61,9 +61,9 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
   },
   {
     id: 'hyper_velocity',
-    name: '超频动能',
+    name: '破风疾行',
     rarity: 'white',
-    summary: '球速 +10% · 得分倍率 +25%',
+    summary: '球速 +10% · 战绩 +25%',
     accent: '#d4d8e0',
     maxStacks: 3,
   },
@@ -71,7 +71,7 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'ricochet_overdrive',
     name: '连击共鸣',
     rarity: 'white',
-    summary: '连击得分增幅提高 40%',
+    summary: '连击得分增幅 +40%',
     accent: '#d4d8e0',
     maxStacks: 3,
   },
@@ -79,17 +79,17 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'aegis_recharge',
     name: '玄岩底盾',
     rarity: 'white',
-    summary: '每战开局激活 10 秒底部护盾',
+    summary: '开局附带 10 秒底盾',
     accent: '#d4d8e0',
     maxStacks: 3,
   },
 
-  // 绿色 · 精良 (Green - Uncommon tactical upgrades)
+  // 精良 (Green - Uncommon tactical upgrades)
   {
     id: 'swift_charge',
     name: '凝神蓄力',
     rarity: 'green',
-    summary: '蓄力速度 +35% · 挥击判定延长',
+    summary: '蓄力 +35% · 挥剑判定延长',
     accent: '#5fb88a',
     maxStacks: 2,
   },
@@ -97,7 +97,7 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'iron_bastion',
     name: '铁壁架势',
     rarity: 'green',
-    summary: '格挡延长 +1.3秒 · 盾反冷却 -15%',
+    summary: '格挡 +1.3 秒 · 盾反冷却 -15%',
     accent: '#5fb88a',
     maxStacks: 2,
   },
@@ -105,7 +105,7 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'plasma_capacitor',
     name: '连弩精通',
     rarity: 'green',
-    summary: '道具时长 +35% · 攻速加快 28%',
+    summary: '道具时长 +35% · 射速 +28%',
     accent: '#5fb88a',
     maxStacks: 3,
   },
@@ -113,12 +113,12 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'momentum_master',
     name: '乘风蓄势',
     rarity: 'green',
-    summary: '蓄势上限 +4 层 · 接球加速增伤',
+    summary: '蓄势上限 +4 层 · 越战越勇',
     accent: '#5fb88a',
     maxStacks: 2,
   },
 
-  // 蓝色 · 稀有 (Blue - Rare build definers)
+  // 稀有 (Blue - Rare build definers)
   {
     id: 'crit_prism',
     name: '破甲暴击',
@@ -131,7 +131,7 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'volatile_shards',
     name: '爆裂符文',
     rarity: 'blue',
-    summary: '每击碎 4 次目标触发范围炎爆',
+    summary: '每碎 4 块目标触发范围炎爆',
     accent: '#5ea4e0',
     maxStacks: 2,
   },
@@ -139,33 +139,33 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'counter_guard',
     name: '反击重盾',
     rarity: 'blue',
-    summary: '格挡或盾反释放剑气 · 下击伤害 +2',
+    summary: '格挡或盾反释出剑气 · 下击 +2 伤',
     accent: '#5ea4e0',
     maxStacks: 1,
   },
   {
     id: 'twin_split',
-    name: '双子星核',
+    name: '分星双影',
     rarity: 'blue',
-    summary: '每战开局额外多发 1 枚光球',
+    summary: '开局额外多发 1 颗星核',
     accent: '#5ea4e0',
     maxStacks: 2,
   },
 
-  // 红色 · 传说 (Red - Legendary apex powers)
+  // 传说 (Red - Legendary apex powers)
   {
     id: 'crimson_cleave',
-    name: '红莲极意',
+    name: '红莲剑意',
     rarity: 'red',
-    summary: '蓄力重击必碎钢铁并引爆烈焰冲击波',
+    summary: '满蓄必碎钢铁并引爆烈焰震波',
     accent: '#de5b5b',
     maxStacks: 1,
   },
   {
     id: 'pierce_matrix',
-    name: '贯通核心',
+    name: '穿星之锋',
     rarity: 'red',
-    summary: '光球直接贯穿残血砖块不反弹',
+    summary: '星核击碎残血砖块后直接贯穿',
     accent: '#de5b5b',
     maxStacks: 1,
   },
@@ -173,7 +173,7 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'thorns_bulwark',
     name: '荆棘战甲',
     rarity: 'red',
-    summary: '受击时 35% 概率自动格挡并反击',
+    summary: '受击时 35% 几率自动挡反',
     accent: '#de5b5b',
     maxStacks: 2,
   },
@@ -338,3 +338,24 @@ export function computeRunModifiers(
     crimsonCleave: crimsonCleaveStacks > 0,
   };
 }
+
+export function computeRunRankAndBonus(
+  score: number,
+  stage: number,
+  outcome: 'none' | 'victory' | 'defeat'
+): { rank: 'S' | 'A' | 'B' | 'C'; scoreBonusShards: number } {
+  const safeScore = Math.max(0, Math.floor(score));
+  const scoreBonusShards = Math.floor(safeScore / 450);
+
+  let rank: 'S' | 'A' | 'B' | 'C' = 'C';
+  if (outcome === 'victory' && (safeScore >= 9000 || stage >= 8)) {
+    rank = 'S';
+  } else if (outcome === 'victory' || safeScore >= 6500 || stage >= 6) {
+    rank = 'A';
+  } else if (safeScore >= 2600 || stage >= 3) {
+    rank = 'B';
+  }
+
+  return { rank, scoreBonusShards };
+}
+

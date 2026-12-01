@@ -1,10 +1,15 @@
 import React, { useState } from 'react';
-import { Trophy, RotateCcw, Play, Home, X, Hammer, Zap, Crown, Swords } from 'lucide-react';
+import heroArcanistPortrait from '../assets/images/hero_arcanist_crest_1796097758151.jpg';
+import heroDuelistPortrait from '../assets/images/hero_duelist_crest_1796097757571.jpg';
+import heroVanguardPortrait from '../assets/images/hero_vanguard_crest_1796097756972.jpg';
+import mapTableWood from '../assets/images/map_table_wood_1796103256974.jpg';
+import titleKeyArt from '../assets/images/title_key_art_1796103256287.jpg';
 import { HERO_CATALOG } from '../game/heroes';
 import { getUpgradeCost, META_UPGRADE_CATALOG } from '../game/meta';
 import { RARITY_META } from '../game/roguelike';
 import {
   AugmentId,
+  AugmentRarity,
   HeroId,
   HudSnapshot,
   LeaderboardEntry,
@@ -12,6 +17,45 @@ import {
   MetaUpgradeId,
   RoguelikeAugment,
 } from '../game/types';
+
+const HERO_PORTRAITS: Record<'vanguard' | 'duelist' | 'arcanist', string> = {
+  vanguard: heroVanguardPortrait,
+  duelist: heroDuelistPortrait,
+  arcanist: heroArcanistPortrait,
+};
+
+const AugmentRuneGlyph: React.FC<{ rarity: AugmentRarity; color: string }> = ({ rarity, color }) => {
+  if (rarity === 'red') {
+    return (
+      <svg viewBox="0 0 48 48" className="h-11 w-11" aria-hidden="true">
+        <polygon points="24,4 30,17 44,24 30,31 24,44 18,31 4,24 18,17" fill={color} stroke="#07080c" strokeWidth="2.4" strokeLinejoin="round" />
+        <circle cx="24" cy="24" r="6" fill="#fff0d1" stroke="#07080c" strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  if (rarity === 'blue') {
+    return (
+      <svg viewBox="0 0 48 48" className="h-11 w-11" aria-hidden="true">
+        <polygon points="24,5 39,16 34,39 14,39 9,16" fill="#172438" stroke={color} strokeWidth="2.2" />
+        <polygon points="24,12 31,24 24,36 17,24" fill={color} stroke="#07080c" strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  if (rarity === 'green') {
+    return (
+      <svg viewBox="0 0 48 48" className="h-11 w-11" aria-hidden="true">
+        <circle cx="24" cy="24" r="16" fill="#13251e" stroke={color} strokeWidth="2" strokeDasharray="5 3" />
+        <path d="M24 10 C31 18, 31 29, 24 38 C17 29, 17 18, 24 10 Z" fill={color} stroke="#07080c" strokeWidth="2" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 48 48" className="h-11 w-11" aria-hidden="true">
+      <rect x="13" y="13" width="22" height="22" transform="rotate(45 24 24)" fill="#1d202b" stroke={color} strokeWidth="2" />
+      <circle cx="24" cy="24" r="4.5" fill={color} stroke="#07080c" strokeWidth="1.6" />
+    </svg>
+  );
+};
 
 interface PauseModalProps {
   hud: HudSnapshot;
@@ -27,46 +71,50 @@ export const PauseModal: React.FC<PauseModalProps> = ({
   onQuitToTitle,
 }) => {
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0d12]/88 p-4">
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#06070b]/84 p-4 select-none">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="pause-title"
-        className="w-full max-w-sm rounded border border-white/10 bg-[#141720] p-6 shadow-2xl"
+        className="flex w-full max-w-sm flex-col items-center text-center"
       >
-        <h2 id="pause-title" className="font-display text-xl font-bold tracking-wider text-[#e5e0d5]">
-          游戏暂停
+        <svg viewBox="0 0 240 24" className="w-48 h-auto mb-2" aria-hidden="true">
+          <path d="M8 12 H96 M144 12 H232" stroke="#cf9642" strokeWidth="1.5" opacity="0.7" />
+          <polygon points="120,3 129,12 120,21 111,12" fill="#e8b45c" stroke="#07080c" strokeWidth="1.6" />
+        </svg>
+
+        <h2 id="pause-title" className="font-brush text-4xl tracking-[0.26em] text-[#f5eddc] drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)]">
+          战局暂歇
         </h2>
-        <p className="mt-1 text-xs text-[#8c919e] tabular-nums">
-          第 {hud.stage} 层 · 得分 {hud.score.toLocaleString()} · 生命 {hud.lives}
+        <p className="mt-2 text-xs tracking-wider text-[#bfb5a2] tabular-nums">
+          {hud.isTutorial ? '教学演练' : `${hud.regionName} · 第 ${hud.stage} 层`} · 生命 {hud.lives}
         </p>
 
-        <div className="mt-6 flex flex-col gap-2.5">
-          <button
-            type="button"
-            onClick={onResume}
-            className="flex w-full items-center justify-center gap-2 rounded bg-[#c99345] px-5 py-2.5 text-sm font-bold tracking-wider text-[#111318] transition-colors hover:bg-[#d8a557]"
-          >
-            <Play className="h-4 w-4" />
-            <span>继续</span>
-          </button>
+        <div className="mt-8 flex w-full max-w-[260px] flex-col gap-3">
+          <div className="border-2 border-[#06070b] bg-[#06070b] p-[2px] shadow-[4px_5px_0_rgba(4,5,9,0.95)]">
+            <button
+              type="button"
+              onClick={onResume}
+              className="ink-crest-cta w-full py-3 font-brush text-xl tracking-[0.24em]"
+            >
+              继续征战
+            </button>
+          </div>
 
           <button
             type="button"
             onClick={onRestart}
-            className="flex w-full items-center justify-center gap-2 rounded border border-white/15 bg-[#0e1017] px-5 py-2.5 text-sm text-[#d8d2c5] transition-colors hover:border-[#c99345]/60"
+            className="game-plaque w-full py-2.5 font-display text-sm font-bold tracking-[0.2em] text-[#efe8d9] transition-transform hover:-translate-y-0.5 hover:text-white"
           >
-            <RotateCcw className="h-4 w-4" />
-            <span>重新开始</span>
+            重开一局
           </button>
 
           <button
             type="button"
             onClick={onQuitToTitle}
-            className="flex w-full items-center justify-center gap-2 rounded border border-white/10 px-5 py-2 text-sm text-[#8c919e] transition-colors hover:text-[#e5e0d5]"
+            className="game-plaque w-full py-2.5 font-display text-sm tracking-[0.2em] text-[#a7acb8] transition-transform hover:-translate-y-0.5 hover:text-[#efe8d9]"
           >
-            <Home className="h-4 w-4" />
-            <span>返回标题</span>
+            返回标题
           </button>
         </div>
       </div>
@@ -90,22 +138,30 @@ export const AugmentDraftModal: React.FC<AugmentDraftModalProps> = ({
   return (
     <div
       data-testid="augment-draft-modal"
-      className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0d12]/88 p-4 overflow-y-auto"
+      className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#06070b]/88 p-5 overflow-y-auto select-none"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="draft-title"
-        className="w-full max-w-3xl rounded border border-white/10 bg-[#141720] p-6 shadow-2xl"
+        className="flex w-full max-w-4xl flex-col items-center"
       >
-        <div className="flex items-baseline justify-between gap-2 border-b border-white/10 pb-3">
-          <h2 id="draft-title" className="font-display text-xl font-bold tracking-wider text-[#e5e0d5]">
-            选择秘术
+        {/* Floating Altar Header Banner (no outer modal frame) */}
+        <div className="flex flex-col items-center text-center">
+          <span className="text-[11px] font-bold tracking-[0.34em] text-[#cf9642] tabular-nums">
+            第 {stage} 层 · 星辰赐福
+          </span>
+          <h2 id="draft-title" className="mt-1 font-brush text-4xl tracking-[0.22em] text-[#f5eddc] drop-shadow-[0_3px_8px_rgba(0,0,0,0.95)]">
+            择一秘术铭刻
           </h2>
-          <span className="text-xs text-[#8c919e] tabular-nums">第 {stage} 层</span>
+          <svg viewBox="0 0 280 14" className="mt-2 w-60 h-auto" aria-hidden="true">
+            <path d="M8 7 H124 M156 7 H272" stroke="#cf9642" strokeWidth="1.4" opacity="0.65" />
+            <polygon points="140,1 146,7 140,13 134,7" fill="#e8b45c" stroke="#07080c" strokeWidth="1.2" />
+          </svg>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-3.5 md:grid-cols-3">
+        {/* 3 Tall Fanned Tarot Rune Tablets */}
+        <div className="mt-7 grid w-full grid-cols-1 gap-5 md:grid-cols-3">
           {choices.map((aug) => {
             const currentStacks = activeAugments[aug.id] ?? 0;
             const rarity = RARITY_META[aug.rarity];
@@ -117,42 +173,52 @@ export const AugmentDraftModal: React.FC<AugmentDraftModalProps> = ({
                 data-rarity={aug.rarity}
                 onClick={() => onSelect(aug.id)}
                 style={{
-                  borderColor: rarity.border,
                   backgroundColor: rarity.bg,
+                  boxShadow: `inset 0 0 0 2px ${rarity.border}, 0 12px 24px rgba(0,0,0,0.85)`,
                 }}
-                className="group flex flex-col justify-between rounded border p-4 text-left transition-transform duration-150 hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c99345]"
+                className="game-tablet group relative flex min-h-[290px] flex-col justify-between border-2 border-[#06070b] p-6 text-center"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span
-                      className="rounded px-1.5 py-0.5 font-semibold"
-                      style={{
-                        color: rarity.color,
-                        backgroundColor: 'rgba(255,255,255,0.05)',
-                      }}
-                    >
-                      {rarity.label}
-                    </span>
-                    <span className="text-[#6f7584] tabular-nums">
-                      {currentStacks}/{aug.maxStacks}
-                    </span>
+                <div className="flex items-center justify-between text-[11px] font-bold">
+                  <span
+                    className="border border-black/60 px-2 py-0.5 tracking-wider"
+                    style={{ color: rarity.color, backgroundColor: 'rgba(8,10,15,0.72)' }}
+                  >
+                    {rarity.label}
+                  </span>
+                  <div className="flex items-center gap-1" aria-label={`层数 ${currentStacks}/${aug.maxStacks}`}>
+                    {Array.from({ length: aug.maxStacks }).map((_, idx) => (
+                      <span
+                        key={idx}
+                        className="h-2 w-2 rotate-45 border border-[#07080c]"
+                        style={{
+                          backgroundColor: idx < currentStacks ? rarity.color : '#1b1f2c',
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="my-4 flex flex-col items-center">
+                  <div
+                    className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#07080c] bg-[#0d1018]"
+                    style={{ boxShadow: `inset 0 0 0 1.5px ${rarity.color}88` }}
+                  >
+                    <AugmentRuneGlyph rarity={aug.rarity} color={rarity.color} />
                   </div>
 
-                  <div className="mt-2.5 flex items-center gap-2">
-                    <Zap className="h-4 w-4 shrink-0" style={{ color: rarity.color }} />
-                    <h3 className="text-base font-bold text-[#e5e0d5] group-hover:text-white">
-                      {aug.name}
-                    </h3>
-                  </div>
-
-                  <p className="mt-2 text-xs text-[#9ea3af]">{aug.summary}</p>
+                  <h3 className="mt-4 font-display text-xl font-bold tracking-wider text-[#f4ecdc] group-hover:text-white">
+                    {aug.name}
+                  </h3>
+                  <p className="mt-2.5 text-xs leading-relaxed text-[#c6c1b4]">
+                    {aug.summary}
+                  </p>
                 </div>
 
                 <div
-                  className="mt-5 border-t border-white/5 pt-2.5 text-xs font-medium"
-                  style={{ color: rarity.color }}
+                  className="border-t pt-3 font-display text-xs font-bold tracking-[0.22em]"
+                  style={{ borderColor: `${rarity.border}44`, color: rarity.color }}
                 >
-                  装配
+                  铭刻此术
                 </div>
               </button>
             );
@@ -170,98 +236,223 @@ interface HeroSelectModalProps {
   onClose: () => void;
 }
 
+const StatPips: React.FC<{ label: string; value: number; max: number; color: string }> = ({
+  label,
+  value,
+  max,
+  color,
+}) => (
+  <div className="flex items-center justify-between gap-4">
+    <span className="text-xs tracking-[0.18em] text-[#b9b09d]">{label}</span>
+    <div className="flex items-center gap-1.5">
+      {Array.from({ length: max }).map((_, idx) => (
+        <span
+          key={idx}
+          className="h-2.5 w-5 border border-[#07080c] transition-colors"
+          style={{
+            backgroundColor: idx < value ? color : '#181b26',
+            boxShadow: idx < value ? `0 0 6px ${color}55` : undefined,
+          }}
+        />
+      ))}
+    </div>
+  </div>
+);
+
 export const HeroSelectModal: React.FC<HeroSelectModalProps> = ({
   selectedHero,
   onSelectHero,
   onConfirm,
   onClose,
 }) => {
+  const [failedPortraits, setFailedPortraits] = useState<Record<string, boolean>>({});
+  const activeHero = HERO_CATALOG.find((h) => h.id === selectedHero) ?? HERO_CATALOG[0];
+  const activePortrait = HERO_PORTRAITS[activeHero.id];
+  const activeImgFailed = failedPortraits[activeHero.id];
+
+  const agilityPips = activeHero.moveSpeedScale >= 1.15 ? 5 : activeHero.moveSpeedScale >= 1.0 ? 4 : 3;
+  const chargePips = activeHero.chargeSpeedScale >= 1.4 ? 5 : activeHero.chargeSpeedScale >= 1.1 ? 4 : 3;
+
   return (
     <div
       data-testid="hero-select-modal"
-      className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0d12]/88 p-4 overflow-y-auto"
+      className="fixed inset-0 z-30 overflow-y-auto bg-[#07080d] select-none"
     >
+      {/* Full-Viewport Atmospheric Sanctuary Stage Backdrop */}
+      <img
+        src={titleKeyArt}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-24"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background: `radial-gradient(circle at 38% 50%, ${activeHero.accent}24 0%, rgba(8,10,16,0.88) 54%, rgba(5,6,10,0.98) 100%)`,
+        }}
+      />
+
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="hero-select-title"
-        className="w-full max-w-3xl rounded border border-white/10 bg-[#141720] p-6 shadow-2xl"
+        className="relative z-10 mx-auto flex min-h-full w-full max-w-6xl flex-col justify-between px-6 py-6 sm:px-10 sm:py-8"
       >
-        <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-3">
-          <div className="flex items-center gap-2">
-            <Swords className="h-4 w-4 text-[#c99345]" />
-            <h2 id="hero-select-title" className="font-display text-lg font-bold tracking-wider text-[#e5e0d5]">
-              选择出征勇者
+        {/* Top Floating Header — Return Stone Plaque + Monumental Title */}
+        <div className="flex items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="game-plaque px-4 py-2 text-xs font-bold tracking-[0.18em] text-[#d6cfc0] transition-transform hover:-translate-y-0.5 hover:text-white"
+          >
+            ← 返回标题
+          </button>
+
+          <div className="text-center">
+            <h2 id="hero-select-title" className="font-brush text-3xl sm:text-4xl tracking-[0.26em] text-[#f4ecdc]">
+              择将出征
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="返回主界面"
-            className="flex h-8 w-8 items-center justify-center rounded border border-white/10 text-[#959aa6] transition-colors hover:border-[#c99345]/60 hover:text-[#e5e0d5]"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="w-24 hidden sm:block" aria-hidden="true" />
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-3">
-          {HERO_CATALOG.map((hero) => {
-            const isSelected = hero.id === selectedHero;
-            return (
-              <button
-                key={hero.id}
-                type="button"
-                data-hero-id={hero.id}
-                aria-pressed={isSelected}
-                onClick={() => onSelectHero(hero.id)}
+        {/* Center Hero Stage: Left Spotlight Showcase + Right Roster Selector */}
+        <div className="my-auto grid grid-cols-1 items-center gap-8 py-6 lg:grid-cols-12">
+          {/* Left 7 Cols: Active Hero Illustrated Spotlight */}
+          <div className="lg:col-span-7 flex flex-col sm:flex-row items-center gap-6">
+            {/* Large Framed Portrait Shrine */}
+            <div
+              className="game-tablet relative h-[340px] w-[250px] shrink-0 overflow-hidden border-2 border-[#06070b] bg-[#0e1018]"
+              style={{ boxShadow: `inset 0 0 0 2px ${activeHero.accent}, 8px 10px 0 rgba(4,5,9,0.94)` }}
+            >
+              {activePortrait && !activeImgFailed ? (
+                <img
+                  src={activePortrait}
+                  alt={activeHero.name}
+                  referrerPolicy="no-referrer"
+                  onError={() =>
+                    setFailedPortraits((prev) => ({ ...prev, [activeHero.id]: true }))
+                  }
+                  className={`h-full w-full object-cover object-top ${
+                    activeHero.id === 'duelist' ? 'scale-[1.16]' : 'scale-[1.06]'
+                  }`}
+                />
+              ) : (
+                <div
+                  className="flex h-full w-full items-center justify-center"
+                  style={{ background: `radial-gradient(circle, ${activeHero.accent}33, #0b0d14 75%)` }}
+                />
+              )}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
                 style={{
-                  borderColor: isSelected ? hero.accent : 'rgba(255,255,255,0.1)',
+                  background: 'linear-gradient(180deg, transparent 58%, rgba(8,10,16,0.96) 100%)',
                 }}
-                className={`flex flex-col justify-between rounded border p-4 text-left transition-colors ${
-                  isSelected ? 'bg-[#191d29]' : 'bg-[#0e1017] hover:bg-[#151822]'
-                }`}
+              />
+              <div className="absolute right-4 bottom-3.5 left-4">
+                <div className="text-[11px] font-bold tracking-[0.22em]" style={{ color: activeHero.accent }}>
+                  {activeHero.title}
+                </div>
+                <div className="font-brush text-3xl tracking-wider text-[#f5eddc]">
+                  {activeHero.name}
+                </div>
+              </div>
+            </div>
+
+            {/* Hero Lore, Signature Trait & Physical Notch Gauges */}
+            <div className="flex flex-1 min-w-[260px] flex-col gap-5 text-left">
+              <div>
+                <span className="text-[11px] font-bold tracking-[0.24em]" style={{ color: activeHero.accent }}>
+                  专属兵装秘技
+                </span>
+                <h3 className="mt-1 font-display text-2xl font-bold tracking-wider text-[#f3ecdc]">
+                  {activeHero.traitName}
+                </h3>
+                <p className="mt-2.5 text-[13px] leading-relaxed text-[#c9c3b6]">
+                  {activeHero.traitSummary}
+                </p>
+              </div>
+
+              <div className="game-plaque space-y-2.5 p-4">
+                <StatPips label="体魄生命" value={activeHero.startingLives} max={6} color="#d9605a" />
+                <StatPips label="身法移速" value={agilityPips} max={5} color="#76c29d" />
+                <StatPips label="蓄力破招" value={chargePips} max={5} color="#e8b45c" />
+              </div>
+            </div>
+          </div>
+
+          {/* Right 5 Cols: Portrait Medallion Switcher + Embark Blade CTA */}
+          <div className="lg:col-span-5 flex flex-col gap-3.5">
+            <span className="text-[11px] font-bold tracking-[0.28em] text-[#b4ab97]">
+              点选出征英豪
+            </span>
+
+            {HERO_CATALOG.map((hero) => {
+              const isSelected = hero.id === selectedHero;
+              const portraitSrc = HERO_PORTRAITS[hero.id];
+              const imgFailed = failedPortraits[hero.id];
+              return (
+                <button
+                  key={hero.id}
+                  type="button"
+                  data-hero-id={hero.id}
+                  aria-pressed={isSelected}
+                  onClick={() => onSelectHero(hero.id)}
+                  style={{
+                    boxShadow: isSelected
+                      ? `inset 0 0 0 2px ${hero.accent}, 5px 6px 0 #040509`
+                      : 'inset 0 0 0 1px rgba(235,226,206,0.16), 3px 4px 0 #05060a',
+                  }}
+                  className={`flex items-center gap-4 border-2 border-[#06070b] p-2.5 text-left transition-transform duration-150 ${
+                    isSelected
+                      ? 'bg-[#1a1f2d] -translate-x-1.5'
+                      : 'bg-[#0e1018]/90 hover:bg-[#151926] hover:-translate-x-1'
+                  }`}
+                >
+                  <div className="relative h-16 w-16 shrink-0 overflow-hidden border border-[#07080c] bg-[#0a0c12]">
+                    {portraitSrc && !imgFailed ? (
+                      <img
+                        src={portraitSrc}
+                        alt={hero.name}
+                        referrerPolicy="no-referrer"
+                        className={`h-full w-full object-cover object-top ${
+                          hero.id === 'duelist' ? 'scale-[1.18]' : 'scale-[1.08]'
+                        }`}
+                      />
+                    ) : null}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-brush text-2xl text-[#f3ecdc]">{hero.name}</span>
+                      <span className="text-[11px] font-bold" style={{ color: hero.accent }}>
+                        {hero.title}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 text-xs text-[#a5a9b5] truncate">{hero.traitName}</div>
+                  </div>
+                </button>
+              );
+            })}
+
+            <div className="mt-3 border-2 border-[#06070b] bg-[#06070b] p-[2px] shadow-[5px_6px_0_#040509]">
+              <button
+                type="button"
+                data-confirm-hero="true"
+                onClick={() => onConfirm(selectedHero)}
+                className="ink-crest-cta w-full py-3.5 font-brush text-2xl tracking-[0.28em]"
               >
-                <div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="text-base font-bold text-[#e5e0d5]">{hero.name}</h3>
-                    <span className="text-[11px] font-medium" style={{ color: hero.accent }}>
-                      {hero.title}
-                    </span>
-                  </div>
-
-                  <div className="mt-2 text-xs font-semibold" style={{ color: hero.accent }}>
-                    {hero.traitName}
-                  </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#9ea3af]">{hero.traitSummary}</p>
-                </div>
-
-                <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-2.5 text-[11px] text-[#8c919e] tabular-nums">
-                  <span>生命 {hero.startingLives}</span>
-                  <span>移速 {Math.round(hero.moveSpeedScale * 100)}%</span>
-                  <span>蓄力 {Math.round(hero.chargeSpeedScale * 100)}%</span>
-                </div>
+                踏入星图
               </button>
-            );
-          })}
+            </div>
+          </div>
         </div>
 
-        <div className="mt-5 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded border border-white/10 px-4 py-2 text-sm text-[#8c919e] transition-colors hover:text-[#e5e0d5]"
-          >
-            返回
-          </button>
-          <button
-            type="button"
-            data-confirm-hero="true"
-            onClick={() => onConfirm(selectedHero)}
-            className="rounded bg-[#c99345] px-6 py-2 text-sm font-bold tracking-wider text-[#111318] transition-colors hover:bg-[#d8a557]"
-          >
-            踏入星图
-          </button>
+        <div className="text-center text-[11px] tracking-[0.22em] text-[#8f8a7f]">
+          三位英豪各有绝技与攻防节奏
         </div>
       </div>
     </div>
@@ -275,42 +466,65 @@ interface ArmoryModalProps {
 }
 
 export const ArmoryModal: React.FC<ArmoryModalProps> = ({ meta, onUpgrade, onClose }) => {
+  const [bgError, setBgError] = useState(false);
+
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0b0d12]/88 p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-40 overflow-y-auto bg-[#0a090c] select-none">
+      {!bgError && (
+        <img
+          src={mapTableWood}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          onError={() => setBgError(true)}
+          className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-80"
+        />
+      )}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse at 50% 28%, rgba(212, 134, 48, 0.16) 0%, rgba(8, 9, 14, 0.86) 62%, rgba(5, 6, 9, 0.96) 100%)',
+        }}
+      />
+
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="armory-title"
-        className="w-full max-w-2xl rounded border border-white/10 bg-[#141720] p-6 shadow-2xl"
+        className="relative z-10 mx-auto flex min-h-full w-full max-w-4xl flex-col justify-between px-6 py-7"
       >
-        <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-3">
-          <div className="flex items-center gap-2">
-            <Hammer className="h-4 w-4 text-[#c99345]" />
-            <h2 id="armory-title" className="font-display text-lg font-bold tracking-wider text-[#e5e0d5]">
-              锻造工坊
-            </h2>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="game-plaque px-4 py-2 text-xs font-bold tracking-[0.18em] text-[#d6cfc0] hover:text-white"
+          >
+            ← 返回
+          </button>
 
-          <div className="flex items-center gap-4">
-            <div className="text-right text-xs text-[#959aa6] tabular-nums">
-              星髓{' '}
-              <span data-testid="armory-shards" className="text-base font-bold text-[#d19a47] ml-1">
-                {meta.shards.toLocaleString()}
-              </span>
-            </div>
+          <h2 id="armory-title" className="font-brush text-3xl sm:text-4xl tracking-[0.26em] text-[#f4ecdc]">
+            锻造工坊
+          </h2>
 
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="关闭工坊"
-              className="flex h-8 w-8 items-center justify-center rounded border border-white/10 text-[#959aa6] transition-colors hover:border-[#c99345]/60 hover:text-[#e5e0d5]"
-            >
-              <X className="h-4 w-4" />
-            </button>
+          <div className="game-plaque flex items-center gap-2 px-4 py-2 text-xs tabular-nums">
+            <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
+              <polygon
+                points="10,1 14,7 19,10 14,13 10,19 6,13 1,10 6,7"
+                fill="#ebb85c"
+                stroke="#07080c"
+                strokeWidth="1.6"
+              />
+            </svg>
+            <span className="text-[#b5ac9a]">可用星髓</span>
+            <span data-testid="armory-shards" className="text-base font-bold text-[#f0c46b]">
+              {meta.shards.toLocaleString()}
+            </span>
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="my-auto grid grid-cols-1 gap-4 py-8 sm:grid-cols-2">
           {META_UPGRADE_CATALOG.map((def) => {
             const level = meta.upgrades[def.id] ?? 0;
             const maxed = level >= def.maxLevel;
@@ -318,25 +532,26 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({ meta, onUpgrade, onClo
             const canAfford = !maxed && meta.shards >= cost;
 
             return (
-              <div
-                key={def.id}
-                className="flex flex-col justify-between rounded border border-white/10 bg-[#0e1017] p-4"
-              >
+              <div key={def.id} className="game-plaque flex flex-col justify-between p-5">
                 <div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="text-sm font-bold text-[#e5e0d5]">{def.name}</h3>
-                    <span className="text-xs text-[#959aa6] tabular-nums">
+                    <h3 className="font-display text-lg font-bold tracking-wider text-[#f3ecdc]">
+                      {def.name}
+                    </h3>
+                    <span className="text-xs font-bold text-[#cf9642] tabular-nums">
                       Lv {level}/{def.maxLevel}
                     </span>
                   </div>
 
-                  <p className="mt-1 text-xs text-[#8c919e]">{def.bonusPerLevelLabel}</p>
+                  <p className="mt-1.5 text-xs text-[#aca89d]">{def.bonusPerLevelLabel}</p>
 
-                  <div className="mt-2.5 flex gap-1.5" aria-hidden="true">
+                  <div className="mt-3.5 flex gap-1.5" aria-hidden="true">
                     {Array.from({ length: def.maxLevel }).map((_, i) => (
                       <div
                         key={i}
-                        className={`h-1 flex-1 rounded-xs ${i < level ? 'bg-[#c99345]' : 'bg-white/10'}`}
+                        className={`h-2 flex-1 border border-[#07080c] ${
+                          i < level ? 'bg-[#e0a64b] shadow-[0_0_6px_rgba(224,166,75,0.4)]' : 'bg-[#181b26]'
+                        }`}
                       />
                     ))}
                   </div>
@@ -347,28 +562,28 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({ meta, onUpgrade, onClo
                   disabled={!canAfford}
                   data-upgrade-id={def.id}
                   onClick={() => onUpgrade(def.id)}
-                  className={`mt-4 w-full rounded px-3 py-2 text-xs font-bold tabular-nums transition-colors ${
+                  className={`mt-5 w-full py-2.5 text-xs font-bold tracking-[0.18em] tabular-nums ${
                     maxed
-                      ? 'bg-[#191d28] text-[#5d6370] cursor-default'
+                      ? 'border border-white/10 bg-[#151822] text-[#6d7280] cursor-default'
                       : canAfford
-                        ? 'bg-[#c99345] text-[#111318] hover:bg-[#d8a557]'
-                        : 'border border-white/10 text-[#5d6370] cursor-not-allowed'
+                        ? 'ink-btn-primary'
+                        : 'border border-white/10 bg-[#10131c] text-[#6d7280] cursor-not-allowed'
                   }`}
                 >
-                  {maxed ? '已满级' : `升级 · ${cost} 星髓`}
+                  {maxed ? '已满级' : `淬炼 · ${cost} 星髓`}
                 </button>
               </div>
             );
           })}
         </div>
 
-        <div className="mt-5 flex justify-end">
+        <div className="flex justify-center">
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-white/15 bg-[#191d28] px-5 py-2 text-sm text-[#e5e0d5] transition-colors hover:border-[#c99345]/60"
+            className="game-plaque px-8 py-2.5 font-display text-sm tracking-[0.2em] text-[#efe8d9] hover:text-white"
           >
-            关闭
+            离开工坊
           </button>
         </div>
       </div>
@@ -385,6 +600,13 @@ interface GameOverModalProps {
   onQuitToTitle: () => void;
 }
 
+const RANK_STYLE: Record<HudSnapshot['runRank'], { color: string; label: string }> = {
+  S: { color: '#f0c465', label: '传奇' },
+  A: { color: '#9f82dc', label: '精锐' },
+  B: { color: '#6ea8dc', label: '坚毅' },
+  C: { color: '#b8b3a8', label: '初阵' },
+};
+
 export const GameOverModal: React.FC<GameOverModalProps> = ({
   hud,
   leaderboard,
@@ -397,6 +619,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [savedEntryId, setSavedEntryId] = useState<string | null>(null);
   const isVictory = hud.outcome === 'victory' || hud.phase === 'victory';
+  const rankMeta = RANK_STYLE[hud.runRank] ?? RANK_STYLE.C;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -414,60 +637,73 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0d12]/88 p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-30 overflow-y-auto bg-[#07080d]/94 p-5 select-none">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background: isVictory
+            ? 'radial-gradient(ellipse at 50% 24%, rgba(224, 173, 93, 0.22) 0%, rgba(7, 8, 13, 0.96) 66%)'
+            : 'radial-gradient(ellipse at 50% 24%, rgba(186, 72, 66, 0.2) 0%, rgba(7, 8, 13, 0.96) 66%)',
+        }}
+      />
+
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="gameover-title"
-        className="w-full max-w-lg rounded border border-white/10 bg-[#141720] p-6 shadow-2xl"
+        className="relative z-10 mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center py-4"
       >
-        <div className="flex items-baseline justify-between gap-4">
-          <div className="flex items-center gap-2">
-            {isVictory && <Crown className="h-5 w-5 text-[#c99345]" />}
-            <h2
-              id="gameover-title"
-              className={`font-display text-2xl font-bold tracking-wider ${
-                isVictory ? 'text-[#d8a557]' : 'text-[#d97772]'
-              }`}
-            >
-              {isVictory ? '凯旋而归' : '战败撤退'}
-            </h2>
+        {/* Top Monument Seal & Headline */}
+        <div className="flex flex-col items-center text-center">
+          <div
+            data-testid="run-rank-seal"
+            className="flex h-20 w-20 flex-col items-center justify-center rounded-full border-2 border-[#06070b] bg-[#141723]"
+            style={{ boxShadow: `inset 0 0 0 2px ${rankMeta.color}, 0 8px 20px rgba(0,0,0,0.9)` }}
+          >
+            <span className="font-brush text-4xl leading-none" style={{ color: rankMeta.color }}>
+              {hud.runRank}
+            </span>
+            <span className="mt-0.5 text-[10px] tracking-widest text-[#b9b2a4]">{rankMeta.label}</span>
           </div>
-          <span className="text-xs text-[#959aa6] tabular-nums">
-            +{hud.shardsEarned} 星髓
-          </span>
+
+          <h2
+            id="gameover-title"
+            className={`mt-4 font-brush text-4xl tracking-[0.26em] ${
+              isVictory ? 'text-[#f2c66d]' : 'text-[#e57b75]'
+            }`}
+          >
+            {isVictory ? '凯旋而归' : '战败撤退'}
+          </h2>
+          <p className="mt-1 text-xs tracking-wider text-[#a7a194]">
+            {hud.regionName} · 第 {hud.stage} 层 · 本局收获 +{hud.shardsEarned} 星髓
+          </p>
         </div>
 
-        <div className="mt-4 grid grid-cols-4 gap-3 border-y border-white/10 py-4">
-          <div>
-            <div className="text-[11px] text-[#8c919e]">得分</div>
-            <div className="mt-0.5 text-lg font-bold text-[#e5e0d5] tabular-nums">
-              {hud.score.toLocaleString()}
-            </div>
+        {/* 4 Carved Combat Plaques */}
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="game-plaque p-3 text-center">
+            <div className="text-[11px] text-[#9b9589]">战绩积分</div>
+            <div className="mt-1 text-lg font-bold text-[#f3ecdc] tabular-nums">{hud.score.toLocaleString()}</div>
           </div>
-          <div>
-            <div className="text-[11px] text-[#8c919e]">层数</div>
-            <div className="mt-0.5 text-lg font-bold text-[#d19a47] tabular-nums">
-              第 {hud.stage} 层
-            </div>
+          <div className="game-plaque p-3 text-center">
+            <div className="text-[11px] text-[#9b9589]">积分折算</div>
+            <div className="mt-1 text-lg font-bold text-[#e8b45c] tabular-nums">+{hud.scoreBonusShards} 星髓</div>
           </div>
-          <div>
-            <div className="text-[11px] text-[#8c919e]">连击</div>
-            <div className="mt-0.5 text-lg font-bold text-[#cfd3dc] tabular-nums">
-              {hud.maxCombo}x
-            </div>
+          <div className="game-plaque p-3 text-center">
+            <div className="text-[11px] text-[#9b9589]">最高连击</div>
+            <div className="mt-1 text-lg font-bold text-[#d5d8e0] tabular-nums">{hud.maxCombo}x</div>
           </div>
-          <div>
-            <div className="text-[11px] text-[#8c919e]">盾反</div>
-            <div className="mt-0.5 text-lg font-bold text-[#cfd3dc] tabular-nums">
-              {hud.parriesCount}
-            </div>
+          <div className="game-plaque p-3 text-center">
+            <div className="text-[11px] text-[#9b9589]">盾反次数</div>
+            <div className="mt-1 text-lg font-bold text-[#d5d8e0] tabular-nums">{hud.parriesCount}</div>
           </div>
         </div>
 
+        {/* Inscription Ledger Input */}
         {!savedEntryId ? (
-          <form onSubmit={handleSubmit} className="mt-4">
-            <div className="flex gap-2">
+          <form onSubmit={handleSubmit} className="mt-5">
+            <div className="flex gap-2.5">
               <input
                 id="arcade-handle"
                 type="text"
@@ -477,83 +713,76 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
                   setPlayerName(e.target.value);
                   if (errorMsg) setErrorMsg('');
                 }}
-                placeholder="输入代号登记战绩"
+                placeholder="刻下名号"
                 aria-label="登记战绩代号"
-                className="flex-1 rounded border border-white/15 bg-[#0e1017] px-3.5 py-2 text-sm text-[#e5e0d5] placeholder:text-[#5d6370] focus:border-[#c99345] focus:outline-none"
+                className="flex-1 border-2 border-[#07080c] bg-[#0e1018] px-4 py-2.5 text-sm text-[#efe8d9] placeholder:text-[#666c7a] focus:border-[#cf9642] focus:outline-none"
               />
               <button
                 type="submit"
-                className="whitespace-nowrap shrink-0 rounded bg-[#c99345] px-4 py-2 text-sm font-bold text-[#111318] transition-colors hover:bg-[#d8a557]"
+                className="ink-btn-primary whitespace-nowrap shrink-0 px-5 py-2.5 text-sm font-bold tracking-wider"
               >
-                保存
+                铭刻战绩
               </button>
             </div>
-            {errorMsg && <p className="mt-1.5 text-xs text-[#c9625d]">{errorMsg}</p>}
+            {errorMsg && <p className="mt-1.5 text-xs text-[#e67c76]">{errorMsg}</p>}
           </form>
         ) : (
-          <div className="mt-4 rounded border border-[#63a384]/35 bg-[#121e1a] px-3.5 py-2 text-xs text-[#8bc4a8]">
-            已保存至排行榜
+          <div className="mt-5 border border-[#63a384]/50 bg-[#121e1a] px-4 py-2.5 text-center text-xs text-[#8bc4a8]">
+            已登英灵碑
           </div>
         )}
 
-        <div className="mt-4">
-          <div className="max-h-36 overflow-y-auto border border-white/10 rounded">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/10 bg-[#0e1017] text-[#8c919e]">
-                <tr>
-                  <th className="px-3 py-1.5 font-medium">#</th>
-                  <th className="px-3 py-1.5 font-medium">代号</th>
-                  <th className="px-3 py-1.5 font-medium text-right">层数</th>
-                  <th className="px-3 py-1.5 font-medium text-right">得分</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {leaderboard.slice(0, 5).map((entry, index) => {
-                  const isCurrent = entry.id === savedEntryId;
-                  return (
-                    <tr
-                      key={entry.id}
-                      className={isCurrent ? 'bg-[#c99345]/15 text-[#e8c891] font-semibold' : 'text-[#b5b9c4]'}
-                    >
-                      <td className="px-3 py-1.5 tabular-nums">{index + 1}</td>
-                      <td className="px-3 py-1.5">{entry.name}</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">第 {entry.stage} 层</td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{entry.score.toLocaleString()}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+        {/* Carved Stone Plaque Leaderboard Preview (zero HTML table) */}
+        <div className="mt-4 space-y-1.5">
+          {leaderboard.slice(0, 5).map((entry, index) => {
+            const isCurrent = entry.id === savedEntryId;
+            return (
+              <div
+                key={entry.id}
+                className={`flex items-center justify-between border border-[#07080c] px-4 py-2 text-xs ${
+                  isCurrent
+                    ? 'bg-[#2a2114] text-[#f6d998] font-bold shadow-[inset_0_0_0_1px_#cf9642]'
+                    : 'bg-[#10131c]/90 text-[#c3beb2]'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="w-5 font-display font-bold text-[#cf9642] tabular-nums">#{index + 1}</span>
+                  <span>{entry.name}</span>
+                </div>
+                <div className="flex items-center gap-5 tabular-nums">
+                  <span className="text-[#8e939f]">第 {entry.stage} 层</span>
+                  <span className="font-bold text-[#efe8d9]">{entry.score.toLocaleString()}</span>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
-        <div className="mt-5 flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            data-start="true"
-            onClick={onPlayAgain}
-            className="flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded bg-[#c99345] px-5 py-2.5 text-sm font-bold tracking-wider text-[#111318] transition-colors hover:bg-[#d8a557]"
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span>再来一局</span>
-          </button>
-
+        {/* Bottom Action Plaques */}
+        <div className="mt-6 flex flex-wrap gap-3">
+          <div className="flex-1 min-w-[160px] border-2 border-[#06070b] bg-[#06070b] p-[2px]">
+            <button
+              type="button"
+              data-start="true"
+              onClick={onPlayAgain}
+              className="ink-crest-cta w-full py-3 font-brush text-xl tracking-[0.24em]"
+            >
+              再来一局
+            </button>
+          </div>
           <button
             type="button"
             onClick={onOpenArmory}
-            className="flex items-center justify-center gap-2 whitespace-nowrap rounded border border-white/15 bg-[#0e1017] px-4 py-2.5 text-sm text-[#d8d2c5] transition-colors hover:border-[#c99345]/60"
+            className="game-plaque px-6 py-3 text-sm font-bold tracking-wider text-[#e8b45c] hover:text-white"
           >
-            <Hammer className="h-4 w-4 text-[#c99345]" />
-            <span>工坊</span>
+            锻造工坊
           </button>
-
           <button
             type="button"
             onClick={onQuitToTitle}
-            className="flex items-center justify-center gap-2 whitespace-nowrap rounded border border-white/10 px-4 py-2.5 text-sm text-[#8c919e] transition-colors hover:text-[#e5e0d5]"
+            className="game-plaque px-6 py-3 text-sm tracking-wider text-[#b5b8c2] hover:text-white"
           >
-            <Home className="h-4 w-4" />
-            <span>主菜单</span>
+            返回标题
           </button>
         </div>
       </div>
@@ -567,64 +796,99 @@ interface LeaderboardModalProps {
 }
 
 export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({ entries, onClose }) => {
+  const [bgError, setBgError] = useState(false);
+
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0d12]/88 p-4">
+    <div className="fixed inset-0 z-30 overflow-y-auto bg-[#07080d] select-none">
+      {!bgError && (
+        <img
+          src={mapTableWood}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          onError={() => setBgError(true)}
+          className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-55"
+        />
+      )}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse at 50% 25%, rgba(207, 150, 66, 0.14) 0%, rgba(7, 8, 13, 0.94) 68%)',
+        }}
+      />
+
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="leaderboard-title"
-        className="w-full max-w-lg rounded border border-white/10 bg-[#141720] p-6 shadow-2xl"
+        className="relative z-10 mx-auto flex min-h-full w-full max-w-2xl flex-col justify-between px-6 py-8"
       >
-        <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-3">
-          <div className="flex items-center gap-2">
-            <Trophy className="h-4 w-4 text-[#c99345]" />
-            <h2 id="leaderboard-title" className="font-display text-lg font-bold tracking-wider text-[#e5e0d5]">
-              排行榜
-            </h2>
-          </div>
-
+        <div className="flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭排行榜"
-            className="flex h-8 w-8 items-center justify-center rounded border border-white/10 text-[#959aa6] transition-colors hover:border-[#c99345]/60 hover:text-[#e5e0d5]"
+            className="game-plaque px-4 py-2 text-xs font-bold tracking-[0.18em] text-[#d6cfc0] hover:text-white"
           >
-            <X className="h-4 w-4" />
+            ← 返回
           </button>
+
+          <h2 id="leaderboard-title" className="font-brush text-4xl tracking-[0.26em] text-[#f4ecdc]">
+            荣耀榜单
+          </h2>
+
+          <div className="w-20" aria-hidden="true" />
         </div>
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-white/10 text-[#8c919e]">
-              <tr>
-                <th className="py-2 pr-3 font-medium">名次</th>
-                <th className="py-2 px-3 font-medium">代号</th>
-                <th className="py-2 px-3 font-medium text-right">层数</th>
-                <th className="py-2 px-3 font-medium text-right">得分</th>
-                <th className="py-2 pl-3 font-medium text-right">日期</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5">
-              {entries.map((entry, idx) => (
-                <tr key={entry.id} className={idx === 0 ? 'text-[#d8a557] font-semibold' : 'text-[#b5b9c4]'}>
-                  <td className="py-2 pr-3 tabular-nums">{idx + 1}</td>
-                  <td className="py-2 px-3">{entry.name}</td>
-                  <td className="py-2 px-3 text-right tabular-nums">第 {entry.stage} 层</td>
-                  <td className="py-2 px-3 text-right tabular-nums">{entry.score.toLocaleString()}</td>
-                  <td className="py-2 pl-3 text-right text-[#6f7584] tabular-nums">{entry.date}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="my-auto space-y-2.5 py-8">
+          {entries.map((entry, idx) => {
+            const rankColor =
+              idx === 0 ? '#f2c66d' : idx === 1 ? '#cfd7e3' : idx === 2 ? '#d68a5c' : '#8a8f9b';
+            return (
+              <div
+                key={entry.id}
+                className="game-plaque flex items-center justify-between px-5 py-3.5 text-sm"
+                style={{
+                  boxShadow:
+                    idx === 0
+                      ? 'inset 0 0 0 1.5px rgba(242, 198, 109, 0.55), 4px 5px 0 rgba(4,5,9,0.95)'
+                      : undefined,
+                }}
+              >
+                <div className="flex items-center gap-4">
+                  <span
+                    className="flex h-7 w-7 items-center justify-center rotate-45 border border-[#07080c] bg-[#161a26]"
+                    style={{ boxShadow: `inset 0 0 0 1px ${rankColor}88` }}
+                  >
+                    <span className="-rotate-45 text-xs font-bold tabular-nums" style={{ color: rankColor }}>
+                      {idx + 1}
+                    </span>
+                  </span>
+                  <span className="font-display font-bold tracking-wide text-[#f2ead9]">
+                    {entry.name}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-6 tabular-nums">
+                  <span className="text-xs text-[#9e9a8f]">第 {entry.stage} 层</span>
+                  <span className="font-bold text-base" style={{ color: idx === 0 ? '#f2c66d' : '#efe8d9' }}>
+                    {entry.score.toLocaleString()}
+                  </span>
+                  <span className="hidden sm:inline text-xs text-[#6f7482]">{entry.date}</span>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
-        <div className="mt-5 flex justify-end">
+        <div className="flex justify-center">
           <button
             type="button"
             onClick={onClose}
-            className="rounded border border-white/15 bg-[#191d28] px-5 py-2 text-sm text-[#e5e0d5] transition-colors hover:border-[#c99345]/60"
+            className="game-plaque px-8 py-2.5 font-display text-sm tracking-[0.2em] text-[#efe8d9] hover:text-white"
           >
-            关闭
+            返回
           </button>
         </div>
       </div>

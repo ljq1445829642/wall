@@ -33,7 +33,7 @@ function makeEnemy(
 ): EnemyEntity {
   const scale = isElite ? 1.26 : 1;
   if (kind === 'turret') {
-    const hp = isElite ? 12 + tierScale * 3 : 5 + tierScale * 2;
+    const hp = isElite ? 15 + tierScale * 3 : 7 + tierScale * 2;
     return {
       id: nextId(),
       kind: 'turret',
@@ -43,12 +43,12 @@ function makeEnemy(
       baseY: y,
       width: Math.round(68 * scale),
       height: Math.round(52 * scale),
-      vx: (Math.random() < 0.5 ? 1 : -1) * ((isElite ? 74 : 58) + tierScale * 10),
+      vx: (Math.random() < 0.5 ? 1 : -1) * ((isElite ? 78 : 62) + tierScale * 10),
       vy: 0,
       hp,
       maxHp: hp,
       hitFlash: 0,
-      attackTimer: 1.3 + Math.random() * 0.9,
+      attackTimer: 1.4 + Math.random() * 0.9,
       telegraphTimer: 0,
       targetX: x,
       diving: false,
@@ -59,7 +59,7 @@ function makeEnemy(
     };
   }
   if (kind === 'dasher') {
-    const hp = isElite ? 10 + tierScale * 3 : 4 + tierScale * 2;
+    const hp = isElite ? 13 + tierScale * 3 : 6 + tierScale * 2;
     return {
       id: nextId(),
       kind: 'dasher',
@@ -69,12 +69,12 @@ function makeEnemy(
       baseY: y,
       width: Math.round(66 * scale),
       height: Math.round(48 * scale),
-      vx: (Math.random() < 0.5 ? 1 : -1) * ((isElite ? 148 : 120) + tierScale * 14),
+      vx: (Math.random() < 0.5 ? 1 : -1) * ((isElite ? 156 : 126) + tierScale * 14),
       vy: 0,
       hp,
       maxHp: hp,
       hitFlash: 0,
-      attackTimer: 1.9 + Math.random() * 1.0,
+      attackTimer: 2.0 + Math.random() * 1.0,
       telegraphTimer: 0,
       targetX: x,
       diving: false,
@@ -84,7 +84,7 @@ function makeEnemy(
       deathTimer: 0,
     };
   }
-  const hp = isElite ? 14 + tierScale * 3 : 6 + tierScale * 2;
+  const hp = isElite ? 18 + tierScale * 3 : 8 + tierScale * 2;
   return {
     id: nextId(),
     kind: 'obelisk',
@@ -94,12 +94,12 @@ function makeEnemy(
     baseY: y,
     width: Math.round(62 * scale),
     height: Math.round(56 * scale),
-    vx: isElite ? 58 : 42,
+    vx: isElite ? 64 : 48,
     vy: 0,
     hp,
     maxHp: hp,
     hitFlash: 0,
-    attackTimer: 2.0 + Math.random() * 0.8,
+    attackTimer: 2.1 + Math.random() * 0.8,
     telegraphTimer: 0,
     targetX: x,
     diving: false,
@@ -121,6 +121,79 @@ export function createEliteChampion(
   return makeEnemy(kind, x, y, tierScale, nextId, true, customName);
 }
 
+export function createTutorialLayout(
+  step: number,
+  nextId: () => number
+): { bricks: Brick[]; enemies: EnemyEntity[] } {
+  const bricks: Brick[] = [];
+  const enemies: EnemyEntity[] = [];
+
+  if (step <= 2) {
+    // Steps 1 & 2: Crisp 6-brick row so player practices movement & active click-to-catch
+    const count = 6;
+    const brickW = 92;
+    const brickH = 26;
+    const gap = 16;
+    const startX = Math.floor((ARENA_WIDTH - (count * brickW + (count - 1) * gap)) / 2);
+    for (let c = 0; c < count; c++) {
+      const theme = ROW_THEMES[c % ROW_THEMES.length];
+      bricks.push({
+        id: nextId(),
+        x: startX + c * (brickW + gap),
+        y: 204,
+        width: brickW,
+        height: brickH,
+        kind: 'standard',
+        hp: 2,
+        maxHp: 2,
+        color: theme.color,
+        glowColor: theme.glow,
+        points: 120,
+        hitFlash: 0,
+        vx: 0,
+        minX: ARENA_WALL_MARGIN + 12,
+        maxX: ARENA_WIDTH - ARENA_WALL_MARGIN - 12 - brickW,
+        dying: false,
+        deathTimer: 0,
+      });
+    }
+  } else if (step === 3) {
+    // Step 3: Armored fortress + explosive breach core for Charged Strike
+    const count = 5;
+    const brickW = 96;
+    const brickH = 28;
+    const gap = 18;
+    const startX = Math.floor((ARENA_WIDTH - (count * brickW + (count - 1) * gap)) / 2);
+    for (let c = 0; c < count; c++) {
+      const isExplosive = c === 2;
+      bricks.push({
+        id: nextId(),
+        x: startX + c * (brickW + gap),
+        y: 204,
+        width: brickW,
+        height: brickH,
+        kind: isExplosive ? 'explosive' : 'armored',
+        hp: isExplosive ? 1 : 4,
+        maxHp: isExplosive ? 1 : 4,
+        color: isExplosive ? '#c75a2b' : '#9d8259',
+        glowColor: isExplosive ? 'rgba(224, 159, 62, 0.75)' : 'rgba(176, 137, 84, 0.5)',
+        points: 200,
+        hitFlash: 0,
+        vx: 0,
+        minX: ARENA_WALL_MARGIN + 12,
+        maxX: ARENA_WIDTH - ARENA_WALL_MARGIN - 12 - brickW,
+        dying: false,
+        deathTimer: 0,
+      });
+    }
+  } else {
+    // Step 4: Single Gargoyle Turret to practice Shield Parry
+    enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.5, 138, 0, nextId, false, '演武石像鬼'));
+  }
+
+  return { bricks, enemies };
+}
+
 export function createEncounterLayout(
   stage: number,
   nextId: () => number,
@@ -129,17 +202,17 @@ export function createEncounterLayout(
 ): { bricks: Brick[]; enemies: EnemyEntity[]; boss: BossEntity | null } {
   if (nodeType === 'boss' || (nodeType === 'combat' && isBossStage(stage))) {
     const tier = Math.max(1, Math.ceil(stage / 5));
-    const maxHp = 22 + (tier - 1) * 14;
+    const maxHp = 42 + (tier - 1) * 20;
     const bossName = BOSS_NAMES[(tier - 1) % BOSS_NAMES.length];
     const boss: BossEntity = {
       active: true,
       tier,
       name: `${bossName} MK-${tier}`,
       x: ARENA_WIDTH / 2,
-      y: 126,
-      width: 186,
-      height: 54,
-      vx: 148 + Math.min(tier * 22, 110),
+      y: 138,
+      width: 216,
+      height: 58,
+      vx: 168 + Math.min(tier * 24, 110),
       hp: maxHp,
       maxHp,
       hitFlash: 0,
@@ -154,21 +227,21 @@ export function createEncounterLayout(
 
     const escortBricks = createBossShieldBricks(stage, tier, nextId);
     const enemies: EnemyEntity[] = [
-      makeEnemy('turret', 180, 148, tier, nextId),
-      makeEnemy('turret', ARENA_WIDTH - 180, 148, tier, nextId),
+      makeEnemy('turret', 230, 166, tier, nextId),
+      makeEnemy('turret', ARENA_WIDTH - 230, 166, tier, nextId),
     ];
     return { bricks: escortBricks, enemies, boss };
   }
 
-  const cols = 10;
+  const cols = 12;
   const rows = nodeType === 'elite' ? 5 : Math.min(4 + Math.floor((stage - 1) / 2), 6);
   const gap = 10;
-  const sidePadding = ARENA_WALL_MARGIN + 28;
+  const sidePadding = ARENA_WALL_MARGIN + 32;
   const usableWidth = ARENA_WIDTH - sidePadding * 2;
   const brickW = Math.floor((usableWidth - gap * (cols - 1)) / cols);
-  const brickH = 24;
+  const brickH = 26;
   const startX = Math.floor((ARENA_WIDTH - (brickW * cols + gap * (cols - 1))) / 2);
-  const startY = 148; // Leaves an open upper sanctuary band for Monsters to patrol & telegraph
+  const startY = 172; // Leaves generous upper sanctuary patrol lane + long ball flight path
 
   const bricks: Brick[] = [];
   const patternIndex = (stage + seed) % 4;
@@ -177,10 +250,10 @@ export function createEncounterLayout(
     const theme = ROW_THEMES[r % ROW_THEMES.length];
     for (let c = 0; c < cols; c++) {
       // Tactical breaches / corridors so every map node feels distinct to solve
-      if (patternIndex === 0 && (c === 4 || c === 5) && r < 2) continue;
+      if (patternIndex === 0 && (c === 5 || c === 6) && r < 2) continue;
       if (patternIndex === 1 && (r + c) % 2 === 1 && r > 0 && r < rows - 1) continue;
-      if (patternIndex === 2 && (c === 2 || c === 7) && r < rows - 1) continue;
-      if (patternIndex === 3 && Math.abs(c - 4.5) + Math.abs(r - 2) <= 1.6) continue;
+      if (patternIndex === 2 && (c === 3 || c === 8) && r < rows - 1) continue;
+      if (patternIndex === 3 && Math.abs(c - 5.5) + Math.abs(r - 2) <= 1.7) continue;
 
       let kind: BrickKind = 'standard';
       let hp = r < 2 ? 3 : 2;
@@ -191,16 +264,17 @@ export function createEncounterLayout(
       let vx = 0;
 
       if (nodeType === 'elite') {
-        // Bespoke fortified bastion: twin steel pillars + central explosive breach hearts
-        const isTwinGate = c === 2 || c === 7;
-        const isSteelWall = (r === rows - 1 && (c === 1 || c === 3 || c === 6 || c === 8)) || (r === 1 && (c === 0 || c === 9));
+        const isTwinGate = c === 3 || c === 8;
+        const isSteelWall =
+          (r === rows - 1 && (c === 1 || c === 4 || c === 7 || c === 10)) ||
+          (r === 1 && (c === 0 || c === cols - 1));
         if (isSteelWall) {
           kind = 'steel';
           hp = 999;
           color = PALETTE.stone;
           glowColor = 'rgba(123, 128, 140, 0.3)';
           points = 0;
-        } else if (r === 2 && (c === 2 || c === 4 || c === 5 || c === 7)) {
+        } else if (r === 2 && (c === 2 || c === 5 || c === 6 || c === 9)) {
           kind = 'explosive';
           hp = 2;
           color = '#c75a2b';
@@ -208,18 +282,18 @@ export function createEncounterLayout(
           points = 320;
         } else if (r === 0 || isTwinGate) {
           kind = 'armored';
-          hp = 6 + Math.floor(stage / 2);
+          hp = Math.min(8, 5 + Math.floor(stage / 2));
           color = '#9d8259';
           glowColor = 'rgba(176, 137, 84, 0.5)';
           points = 280;
         }
-      } else if (stage >= 2 && r === 0 && (c === 1 || c === 4 || c === 5 || c === 8)) {
+      } else if (stage >= 2 && r === 0 && (c === 1 || c === 5 || c === 6 || c === 10)) {
         kind = 'armored';
         hp = Math.min(4 + Math.floor(stage / 3), 7);
         color = '#9d8259';
         glowColor = 'rgba(176, 137, 84, 0.45)';
         points = 260;
-      } else if ((r === 2 && (c === 3 || c === 6)) || (stage >= 3 && r === 1 && c === 4)) {
+      } else if ((r === 2 && (c === 4 || c === 7)) || (stage >= 3 && r === 1 && c === 5)) {
         kind = 'explosive';
         hp = 2;
         color = '#c75a2b';
@@ -228,7 +302,7 @@ export function createEncounterLayout(
       } else if (stage >= 2 && r === rows - 1 && c % 3 === 1) {
         kind = 'moving';
         hp = 3;
-        vx = (c % 2 === 0 ? 1 : -1) * (66 + stage * 6);
+        vx = (c % 2 === 0 ? 1 : -1) * (74 + stage * 6);
         color = '#4ea885';
         glowColor = 'rgba(78, 168, 133, 0.65)';
         points = 210;
@@ -270,23 +344,23 @@ export function createEncounterLayout(
   const enemies: EnemyEntity[] = [];
   if (nodeType === 'elite') {
     if (seed % 2 === 0) {
-      enemies.push(makeEnemy('turret', 260, 102, tierScale + 1, nextId, true, '黑曜左卫·魔炮'));
-      enemies.push(makeEnemy('obelisk', ARENA_WIDTH - 260, 102, tierScale + 1, nextId, true, '黑曜右卫·巫碑'));
+      enemies.push(makeEnemy('turret', 320, 114, tierScale + 1, nextId, true, '黑曜左卫·魔炮'));
+      enemies.push(makeEnemy('obelisk', ARENA_WIDTH - 320, 114, tierScale + 1, nextId, true, '黑曜右卫·巫碑'));
     } else {
-      enemies.push(makeEnemy('dasher', 250, 102, tierScale + 1, nextId, true, '血月狼王'));
-      enemies.push(makeEnemy('obelisk', ARENA_WIDTH / 2, 102, tierScale + 1, nextId, true, '天谴督军'));
+      enemies.push(makeEnemy('dasher', 310, 114, tierScale + 1, nextId, true, '血月狼王'));
+      enemies.push(makeEnemy('obelisk', ARENA_WIDTH / 2, 114, tierScale + 1, nextId, true, '天谴督军'));
     }
   } else {
     const flavor = (stage + seed) % 3;
     if (flavor === 0) {
-      enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.34, 102, tierScale, nextId));
-      enemies.push(makeEnemy('dasher', ARENA_WIDTH * 0.68, 104, tierScale, nextId));
+      enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.34, 114, tierScale, nextId));
+      enemies.push(makeEnemy('dasher', ARENA_WIDTH * 0.68, 116, tierScale, nextId));
     } else if (flavor === 1) {
-      enemies.push(makeEnemy('obelisk', ARENA_WIDTH * 0.5, 102, tierScale, nextId));
-      enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.25, 104, tierScale, nextId));
+      enemies.push(makeEnemy('obelisk', ARENA_WIDTH * 0.5, 114, tierScale, nextId));
+      enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.25, 116, tierScale, nextId));
     } else {
-      enemies.push(makeEnemy('dasher', ARENA_WIDTH * 0.3, 102, tierScale, nextId));
-      enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.7, 102, tierScale, nextId));
+      enemies.push(makeEnemy('dasher', ARENA_WIDTH * 0.3, 114, tierScale, nextId));
+      enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.7, 114, tierScale, nextId));
     }
   }
 

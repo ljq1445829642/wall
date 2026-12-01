@@ -26,6 +26,7 @@ import {
   attemptActivePaddleCatch,
   checkCircleRectCollision,
   checkParryDeflect,
+  computeBallStrikeDamage,
   countRemainingClearableBricks,
   enforceMinimumVerticalVelocity,
   findExplosiveChainTargets,
@@ -34,7 +35,7 @@ import {
   spawnMultiBalls,
   updateEnemyMovement,
 } from './physics';
-import { createEncounterLayout, createStageLayout, isBossStage } from './stages';
+import { createEncounterLayout, createStageLayout, createTutorialLayout, isBossStage } from './stages';
 import {
   loadLeaderboard,
   saveLeaderboardScore,
@@ -42,17 +43,31 @@ import {
   StorageLike,
 } from './leaderboard';
 import { HERO_CATALOG } from './heroes';
-import { AUGMENT_CATALOG, computeRunModifiers, rollAugmentChoices } from './roguelike';
+import { AUGMENT_CATALOG, computeRunModifiers, computeRunRankAndBonus, rollAugmentChoices } from './roguelike';
 import {
   bankRunProgress,
   createDefaultMetaState,
   loadMetaState,
   purchaseMetaUpgrade,
 } from './meta';
-import { generateExpeditionMap, getReachableNodeIds } from './map';
+import { EXPEDITION_REGIONS, generateExpeditionMap, getReachableNodeIds, getRegionForRow } from './map';
 import { resolveEventChoice, generateShopInventory } from './events';
 import { RELIC_CATALOG, rollAvailableRelic } from './relics';
 import { CURSE_CATALOG, rollRandomCurse } from './curses';
+import {
+  applyStatusEffect,
+  computeStatusMoveMultiplier,
+  FROZEN_MOVE_SCALE,
+  stepStatusEffects,
+} from './statusEffects';
+import { computeDamageShakeParams, ScreenShakeController } from './screenShake';
+import {
+  computeExpeditionNodeCoords,
+  computeRouteCurvePath,
+  getRegionBandLayouts,
+  MAP_VIEW_HEIGHT,
+  MAP_VIEW_WIDTH,
+} from './mapLayout';
 import { Ball, EnemyEntity, EnemyProjectile, Paddle } from './types';
 
 function createMemoryStorage(): StorageLike {
@@ -116,9 +131,10 @@ function makeBall(overrides: Partial<Ball> = {}): Ball {
 }
 
 test('paddle reflection bounces upward, varies angle by contact offset, escalates rally speed, and charges on parry/dash', () => {
-  const paddle = makePaddle(480);
+  const cx = ARENA_WIDTH / 2;
+  const paddle = makePaddle(cx);
 
-  const centerBall = makeBall({ x: 480, y: PADDLE_Y - 2, vy: 400 });
+  const centerBall = makeBall({ x: cx, y: PADDLE_Y - 2, vy: 400 });
   const initialSpeed = centerBall.speed;
   assert.equal(reflectBallOffPaddle(centerBall, paddle), true);
   assert.ok(centerBall.vy < 0);
@@ -128,7 +144,7 @@ test('paddle reflection bounces upward, varies angle by contact offset, escalate
   assert.ok(centerBall.speed > initialSpeed);
 
   paddle.parryTimer = 0.2;
-  const chargedBall = makeBall({ x: 480 + 54, y: PADDLE_Y - 2, vy: 400, rallyCount: 2 });
+  const chargedBall = makeBall({ x: cx + 54, y: PADDLE_Y - 2, vy: 400, rallyCount: 2 });
   assert.equal(reflectBallOffPaddle(chargedBall, paddle, 10), true);
   assert.ok(chargedBall.vy < 0);
   assert.ok(chargedBall.vx > 200);
@@ -188,10 +204,11 @@ test('circle-rect collision detects hit and returns proper bounce normal', () =>
 });
 
 test('checkParryDeflect reflects hostile projectiles upward when parry window is active', () => {
-  const paddle = makePaddle(480);
+  const cx = ARENA_WIDTH / 2;
+  const paddle = makePaddle(cx);
   const proj: EnemyProjectile = {
     id: 1,
-    x: 492,
+    x: cx + 12,
     y: PADDLE_Y - 10,
     vx: 10,
     vy: 280,
@@ -495,10 +512,11 @@ test('checkDescentBreach detects death line touch and warrior crush accurately',
 });
 
 test('active click-to-catch requires swing/guard/parry and scales speed & power on strike and charge', () => {
-  const paddle = makePaddle(480);
+  const cx = ARENA_WIDTH / 2;
+  const paddle = makePaddle(cx);
 
   // Passive hovering without click/guard does NOT catch ball
-  const missedBall = makeBall({ x: 480, y: PADDLE_Y - 1, vy: 420 });
+  const missedBall = makeBall({ x: cx, y: PADDLE_Y - 1, vy: 420 });
   const unswung = attemptActivePaddleCatch(missedBall, paddle, 10, true);
   assert.equal(unswung.caught, false);
   assert.equal(unswung.mode, 'unswung');
@@ -507,7 +525,7 @@ test('active click-to-catch requires swing/guard/parry and scales speed & power 
   // Active tap strike catches ball with 2x power and speed boost
   paddle.swingTimer = 0.2;
   paddle.lockedChargeRatio = 0;
-  const strikeBall = makeBall({ x: 480, y: PADDLE_Y - 1, vy: 420 });
+  const strikeBall = makeBall({ x: cx, y: PADDLE_Y - 1, vy: 420 });
   const startSpeed = strikeBall.speed;
   const strikeRes = attemptActivePaddleCatch(strikeBall, paddle, 10, true);
   assert.equal(strikeRes.caught, true);
@@ -519,7 +537,7 @@ test('active click-to-catch requires swing/guard/parry and scales speed & power 
   // Charged swing catches ball with 4x power, charged=true, and stronger speed surge
   paddle.swingTimer = 0.25;
   paddle.lockedChargeRatio = 1.0;
-  const chargeBall = makeBall({ x: 480, y: PADDLE_Y - 1, vy: 420 });
+  const chargeBall = makeBall({ x: cx, y: PADDLE_Y - 1, vy: 420 });
   const chargeRes = attemptActivePaddleCatch(chargeBall, paddle, 10, true);
   assert.equal(chargeRes.caught, true);
   assert.equal(chargeRes.mode, 'charged');
@@ -568,3 +586,185 @@ test('multiball power-up drop rate stays restrained below 12%', () => {
   const rate = multiCount / samples;
   assert.ok(rate >= 0.04 && rate <= 0.12, `Expected ~7% multiball drop rate, got ${(rate * 100).toFixed(1)}%`);
 });
+
+test('bounded strike damage formula stays disciplined and prevents runaway exponential scaling', () => {
+  const passive = computeBallStrikeDamage({
+    charged: false,
+    strikeDamageMult: 1,
+    rallyCount: 0,
+    rallyDamageInterval: 2,
+    chargedBonusDamage: 1,
+    strikeDamageBonus: 0,
+    forgeBonusDamage: 0,
+    counterStrikeBonus: 0,
+    isCrit: false,
+  });
+  const extremeChargedCrit = computeBallStrikeDamage({
+    charged: true,
+    strikeDamageMult: 4,
+    rallyCount: 20,
+    rallyDamageInterval: 1,
+    chargedBonusDamage: 20,
+    strikeDamageBonus: 10,
+    forgeBonusDamage: 12,
+    counterStrikeBonus: 10,
+    isCrit: true,
+  });
+  assert.equal(passive, 1);
+  assert.ok(extremeChargedCrit >= 10 && extremeChargedCrit <= 20);
+});
+
+test('score converts cleanly into bonus shards and run rank, and 4 regions map to all 8 rows', () => {
+  const sVictory = computeRunRankAndBonus(9450, 8, 'victory');
+  assert.equal(sVictory.rank, 'S');
+  assert.equal(sVictory.scoreBonusShards, 21);
+
+  const cDefeat = computeRunRankAndBonus(900, 1, 'defeat');
+  assert.equal(cDefeat.rank, 'C');
+  assert.equal(cDefeat.scoreBonusShards, 2);
+
+  assert.equal(EXPEDITION_REGIONS.length, 4);
+  assert.equal(getRegionForRow(0).name, '灰烬外城');
+  assert.equal(getRegionForRow(3).name, '幽影回廊');
+  assert.equal(getRegionForRow(5).name, '熔核圣殿');
+  assert.equal(getRegionForRow(7).name, '渊墟王座');
+
+  const map = generateExpeditionMap(2);
+  assert.ok(map.nodes.every((n) => n.regionId !== undefined && n.regionId >= 0 && n.regionId <= 3 && Boolean(n.regionName)));
+});
+
+test('tutorial layouts generate distinct guided waves for steps 1..4', () => {
+  let id = 1;
+  const nextId = () => id++;
+  const step1 = createTutorialLayout(1, nextId);
+  assert.equal(step1.bricks.length, 6);
+  assert.equal(step1.enemies.length, 0);
+
+  const step3 = createTutorialLayout(3, nextId);
+  assert.ok(step3.bricks.some((b) => b.kind === 'armored'));
+  assert.ok(step3.bricks.some((b) => b.kind === 'explosive'));
+
+  const step4 = createTutorialLayout(4, nextId);
+  assert.equal(step4.enemies.length, 1);
+});
+
+test('status effects apply Frozen movement slow, tick Burning damage, and expire cleanly', () => {
+  let active = applyStatusEffect([], 'frozen', 3.0);
+  assert.equal(active.length, 1);
+  assert.equal(computeStatusMoveMultiplier(active), FROZEN_MOVE_SCALE);
+
+  active = applyStatusEffect(active, 'burning', 5.5);
+  assert.equal(active.length, 2);
+
+  // Advancing 2.6s should tick burning once (interval 2.5s) while keeping both active
+  const step1 = stepStatusEffects(active, 2.6);
+  assert.equal(step1.burnTicks, 1);
+  assert.equal(step1.next.length, 2);
+  assert.equal(computeStatusMoveMultiplier(step1.next), FROZEN_MOVE_SCALE);
+
+  // Advancing another 0.5s expires frozen (3.0s) and leaves burning active
+  const step2 = stepStatusEffects(step1.next, 0.5);
+  assert.equal(step2.next.length, 1);
+  assert.equal(step2.next[0].id, 'burning');
+  assert.equal(computeStatusMoveMultiplier(step2.next), 1);
+
+  // Advancing another 2.5s triggers second burn tick and expires burning
+  const step3 = stepStatusEffects(step2.next, 2.5);
+  assert.equal(step3.next.length, 0);
+});
+
+test('computeDamageShakeParams scales monotonically with damage and differentiates brick, steel, and boss hits', () => {
+  const lightBrick = computeDamageShakeParams({ target: 'brick', damage: 1, destroyed: false });
+  const heavyBrick = computeDamageShakeParams({ target: 'brick', damage: 8, destroyed: false });
+  const shatteredBrick = computeDamageShakeParams({ target: 'brick', damage: 8, destroyed: true });
+  assert.ok(heavyBrick.traumaDelta > lightBrick.traumaDelta);
+  assert.ok(heavyBrick.fovKick > lightBrick.fovKick);
+  assert.ok(Math.abs(heavyBrick.kickZ) > Math.abs(lightBrick.kickZ));
+  assert.ok(shatteredBrick.traumaDelta > heavyBrick.traumaDelta);
+
+  const steelClink = computeDamageShakeParams({ target: 'steel', damage: 2, destroyed: false });
+  assert.ok(steelClink.traumaDelta >= 0.04 && steelClink.traumaDelta < heavyBrick.traumaDelta);
+
+  const lightBoss = computeDamageShakeParams({ target: 'boss', damage: 2 });
+  const heavyBoss = computeDamageShakeParams({ target: 'boss', damage: 12, isCrit: true, isCharged: true });
+  assert.ok(lightBoss.traumaDelta > computeDamageShakeParams({ target: 'brick', damage: 2, destroyed: false }).traumaDelta);
+  assert.ok(heavyBoss.traumaDelta > lightBoss.traumaDelta);
+  assert.ok(heavyBoss.traumaDelta <= 1);
+
+  const bossKill = computeDamageShakeParams({ target: 'boss', damage: 10, killed: true });
+  assert.ok(bossKill.traumaDelta >= 0.8 && bossKill.traumaDelta <= 1);
+});
+
+test('ScreenShakeController applies directional hit recoil, smooth harmonic tremor, and decays cleanly to zero', () => {
+  const shake = new ScreenShakeController();
+  assert.equal(shake.getTrauma(), 0);
+
+  // Hit on the right half of the arena kicks camera slightly left and adds trauma
+  shake.triggerHitShake({
+    target: 'brick',
+    damage: 5,
+    hitX: ARENA_WIDTH * 0.85,
+    hitY: 320,
+    destroyed: true,
+  });
+  assert.ok(shake.getTrauma() > 0.15);
+  assert.ok(shake.getCameraKick().x < 0);
+
+  shake.update(0.016);
+  const offset = shake.sampleShakeOffset();
+  assert.ok(Math.hypot(offset.x, offset.y, offset.z) > 0);
+  assert.ok(offset.fov > 0);
+
+  // Advancing 1.2s decays trauma and kicks back to zero
+  for (let i = 0; i < 60; i++) {
+    shake.update(0.02);
+  }
+  assert.equal(shake.getTrauma(), 0);
+  const settled = shake.sampleShakeOffset();
+  assert.equal(settled.x, 0);
+  assert.equal(settled.y, 0);
+  assert.equal(settled.z, 0);
+  assert.equal(settled.fov, 0);
+});
+
+test('computeExpeditionNodeCoords separates columns organically and avoids region divider collisions', () => {
+  const map = generateExpeditionMap(1);
+  const coords = computeExpeditionNodeCoords(map.nodes, map.rows);
+  assert.equal(coords.size, map.nodes.length);
+
+  const bands = getRegionBandLayouts();
+  assert.equal(bands.length, 4);
+  const dividerYs = bands.map((b) => b.dividerAfterY).filter((y): y is number => y !== null);
+
+  for (const node of map.nodes) {
+    const pos = coords.get(node.id);
+    assert.ok(pos !== undefined);
+    // Keep left margin clear for region labels & keep inside canvas bounds
+    assert.ok(pos.x >= 195 && pos.x <= MAP_VIEW_WIDTH - 60);
+    assert.ok(pos.y >= 40 && pos.y <= MAP_VIEW_HEIGHT - 30);
+    // No node sits directly on a region divider line
+    for (const divY of dividerYs) {
+      assert.ok(Math.abs(pos.y - divY) >= 22);
+    }
+  }
+
+  // Same-row sibling nodes stay cleanly spaced apart horizontally
+  for (let r = 0; r < map.rows; r++) {
+    const rowCoords = map.nodes
+      .filter((n) => n.row === r)
+      .sort((a, b) => a.col - b.col)
+      .map((n) => coords.get(n.id)!);
+    for (let i = 1; i < rowCoords.length; i++) {
+      assert.ok(rowCoords[i].x - rowCoords[i - 1].x >= 130);
+    }
+  }
+
+  // Curved path string starts and ends cleanly on coordinates
+  const firstNode = map.nodes[0];
+  const nextNode = map.nodes.find((n) => n.id === firstNode.nextIds[0])!;
+  const path = computeRouteCurvePath(coords.get(firstNode.id)!, coords.get(nextNode.id)!, 42);
+  assert.ok(path.startsWith('M ') && path.includes(' Q '));
+});
+
+
+

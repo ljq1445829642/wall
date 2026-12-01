@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Chakra Petch", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Noto Sans SC", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Noto Serif SC", "Chakra Petch", "Noto Sans SC", ui-serif, serif;
+  --font-brush: "Ma Shan Zheng", "Noto Serif SC", "Noto Sans SC", serif;
+  --font-sans: "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "Noto Sans SC", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -16,7 +17,7 @@
     padding: 0;
     overflow: hidden;
     background-color: #0b0d14;
-    color: #f1f5f9;
+    color: #f1ede4;
     font-family: var(--font-sans);
     touch-action: none;
   }
@@ -24,6 +25,523 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.font-brush {
+  font-family: var(--font-brush);
+}
+
+/* Hand-inked parchment-obsidian game frames — crisp ink edge + warm bronze double-rule */
+.ink-panel {
+  background-color: #11131c;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(212, 168, 92, 0.08) 0%, transparent 62%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 8px
+    );
+  border: 2px solid #07080c;
+  box-shadow:
+    inset 0 0 0 1px rgba(210, 166, 94, 0.34),
+    5px 6px 0 rgba(5, 6, 10, 0.94);
+}
+
+.ink-card {
+  background-color: #0e1018;
+  border: 2px solid #07080c;
+  box-shadow:
+    inset 0 0 0 1px rgba(235, 226, 206, 0.14),
+    3px 4px 0 rgba(5, 6, 10, 0.88);
+}
+
+/* Carved game plaque for diegetic corner HUD emblems & stone ledges */
+.game-plaque {
+  background: linear-gradient(180deg, rgba(22, 24, 34, 0.94) 0%, rgba(12, 14, 21, 0.96) 100%);
+  border: 2px solid #06070b;
+  box-shadow:
+    inset 0 1px 0 rgba(246, 221, 168, 0.16),
+    inset 0 0 0 1px rgba(207, 150, 66, 0.32),
+    4px 5px 0 rgba(4, 5, 9, 0.94);
+}
+
+/* Chamfered stone-vellum tablet for Tarot/Augment/Hearth choices */
+.game-tablet {
+  clip-path: polygon(
+    12px 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    12px 100%,
+    0 calc(100% - 12px),
+    0 12px
+  );
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease;
+}
+
+.game-tablet:hover:not(:disabled) {
+  transform: translateY(-4px);
+  filter: brightness(1.08);
+}
+
+.game-tablet:active:not(:disabled) {
+  transform: translateY(0px);
+}
+
+/* Slanted carved ribbon button for title / pause / event choices */
+.game-ribbon-btn {
+  position: relative;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms ease, filter 140ms ease;
+}
+
+.game-ribbon-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 8px 50%);
+  background: linear-gradient(90deg, rgba(207, 150, 66, 0.24) 0%, rgba(207, 150, 66, 0.08) 70%, transparent 100%);
+  opacity: 0;
+  transform: translateX(-8px);
+  transition: opacity 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.game-ribbon-btn:hover::before,
+.game-ribbon-btn:focus-visible::before {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* Wax seal trigger for Embark / Enter Node */
+.game-wax-seal {
+  background: radial-gradient(circle at 32% 28%, #d45b4f 0%, #9b2d29 58%, #671918 100%);
+  color: #fdf1e4;
+  border: 2px solid #07080c;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 219, 198, 0.45),
+    inset 0 -3px 6px rgba(42, 8, 8, 0.7),
+    4px 5px 0 rgba(4, 5, 9, 0.92);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), filter 140ms ease;
+}
+
+.game-wax-seal:hover:not(:disabled) {
+  filter: brightness(1.12);
+  transform: translateY(-1.5px) scale(1.02);
+}
+
+.game-wax-seal:active:not(:disabled) {
+  transform: translateY(1px) scale(0.98);
+}
+
+.ink-btn-primary {
+  background: linear-gradient(180deg, #dfb05d 0%, #c88d3a 60%, #9f6a24 100%);
+  color: #120d07;
+  border: 2px solid #07080c;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 205, 0.5),
+    3px 4px 0 #06070b;
+  transition: transform 110ms ease, filter 140ms ease, box-shadow 110ms ease;
+}
+
+.ink-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translate(-1px, -1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 205, 0.6),
+    4px 5px 0 #06070b;
+}
+
+.ink-btn-primary:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #06070b;
+}
+
+.ink-btn-secondary {
+  background: linear-gradient(180deg, #1b1f2d 0%, #12151f 100%);
+  color: #e6dfd0;
+  border: 2px solid #07080c;
+  box-shadow:
+    inset 0 0 0 1px rgba(225, 214, 190, 0.2),
+    2px 3px 0 #06070b;
+  transition: transform 110ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.ink-btn-secondary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #23283a 0%, #181c29 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(210, 166, 94, 0.58),
+    3px 4px 0 #06070b;
+  transform: translate(-1px, -1px);
+}
+
+.ink-crest-cta {
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
+  background: linear-gradient(180deg, #e7b863 0%, #c88d3a 55%, #9b6420 100%);
+  color: #140e07;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 244, 214, 0.72),
+    inset 0 -2px 0 rgba(64, 38, 12, 0.62);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), filter 140ms ease;
+}
+
+.ink-crest-cta:hover:not(:disabled) {
+  filter: brightness(1.09);
+  transform: translateY(-1.5px);
+}
+
+.ink-crest-cta:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+@keyframes emberFloatSlow {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-14px) scale(1.12);
+    opacity: 0.9;
+  }
+}
+
+.ember-mote {
+  animation: emberFloatSlow 4.2s ease-in-out infinite;
+}
+
+@keyframes mapBeaconPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 0.28;
+  }
+}
+
+.map-node-beacon {
+  animation: mapBeaconPulse 2.1s ease-in-out infinite;
+}
+
+@keyframes comicPopRise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -40%) scale(0.72);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -62%) scale(1.16);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -145%) scale(0.95);
+  }
+}
+
+.comic-popup {
+  animation: comicPopRise 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes scrollEnvelopeLife {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+  10% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  84% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+}
+
+@keyframes scrollParchmentUnroll {
+  0% {
+    max-height: 0px;
+    padding-top: 0px;
+    padding-bottom: 0px;
+    opacity: 0.25;
+  }
+  16% {
+    max-height: 150px;
+    padding-top: 14px;
+    padding-bottom: 14px;
+    opacity: 1;
+  }
+  84% {
+    max-height: 150px;
+    padding-top: 14px;
+    padding-bottom: 14px;
+    opacity: 1;
+  }
+  100% {
+    max-height: 0px;
+    padding-top: 0px;
+    padding-bottom: 0px;
+    opacity: 0.2;
+  }
+}
+
+.relic-scroll-unroll {
+  animation: scrollEnvelopeLife 3.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.relic-scroll-body {
+  overflow: hidden;
+  animation: scrollParchmentUnroll 3.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes centerScrollOpen {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.92);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes centerScrollBodyOpen {
+  0% {
+    max-height: 0px;
+    padding-top: 0px;
+    padding-bottom: 0px;
+    opacity: 0.25;
+  }
+  100% {
+    max-height: 155px;
+    padding-top: 14px;
+    padding-bottom: 14px;
+    opacity: 1;
+  }
+}
+
+@keyframes centerScrollExit {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.92) translateY(-6px);
+  }
+}
+
+@keyframes centerScrollBodyClose {
+  0% {
+    max-height: 155px;
+    padding-top: 14px;
+    padding-bottom: 14px;
+    opacity: 1;
+  }
+  100% {
+    max-height: 0px;
+    padding-top: 0px;
+    padding-bottom: 0px;
+    opacity: 0;
+  }
+}
+
+.relic-center-scroll-enter {
+  animation: centerScrollOpen 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.relic-center-scroll-enter .relic-center-scroll-body {
+  overflow: hidden;
+  animation: centerScrollBodyOpen 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.relic-center-scroll-exit {
+  animation: centerScrollExit 0.3s ease-in forwards;
+}
+
+.relic-center-scroll-exit .relic-center-scroll-body {
+  overflow: hidden;
+  animation: centerScrollBodyClose 0.26s ease-in forwards;
+}
+
+@keyframes relicFlyArc {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate(0px, 0px) scale(1.24) rotate(0deg);
+  }
+  44% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate(var(--fly-mid-x), var(--fly-mid-y)) scale(1.06) rotate(-9deg);
+  }
+  100% {
+    opacity: 0.98;
+    transform: translate(-50%, -50%) translate(var(--fly-dx), var(--fly-dy)) scale(0.72) rotate(0deg);
+  }
+}
+
+@keyframes relicFlyGlow {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.85);
+  }
+  60% {
+    opacity: 0.65;
+    transform: scale(1.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+
+.relic-fly-arc {
+  animation: relicFlyArc 0.82s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.relic-fly-glow {
+  animation: relicFlyGlow 0.82s ease-out forwards;
+}
+
+@keyframes relicSocketArrive {
+  0% {
+    transform: scale(1.35);
+    box-shadow: inset 0 0 0 2px #f7de7e, 0 0 0 0 rgba(232, 180, 92, 0.85);
+  }
+  45% {
+    transform: scale(0.92);
+    box-shadow: inset 0 0 0 2px #f7de7e, 0 0 0 8px rgba(232, 180, 92, 0.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes relicDockRing {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.85);
+  }
+}
+
+.relic-socket-arrive {
+  animation: relicSocketArrive 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.relic-dock-ring {
+  animation: relicDockRing 0.56s ease-out forwards;
+}
+
+@keyframes statusBadgePop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes statusFrozenShiver {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg) scale(1);
+  }
+  20% {
+    transform: translateX(-1.5px) rotate(-4deg) scale(1.04);
+  }
+  40% {
+    transform: translateX(1.5px) rotate(4deg) scale(1.04);
+  }
+  60% {
+    transform: translateX(-1px) rotate(-2deg) scale(1.02);
+  }
+  80% {
+    transform: translateX(1px) rotate(2deg) scale(1);
+  }
+}
+
+@keyframes statusBurnFlicker {
+  0%,
+  100% {
+    transform: scaleY(1) scaleX(1) rotate(0deg);
+  }
+  25% {
+    transform: scaleY(1.1) scaleX(0.94) rotate(-4deg);
+  }
+  50% {
+    transform: scaleY(0.95) scaleX(1.06) rotate(3deg);
+  }
+  75% {
+    transform: scaleY(1.08) scaleX(0.96) rotate(-2deg);
+  }
+}
+
+@keyframes statusBurnEmber {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.6);
+  }
+  35% {
+    opacity: 0.95;
+    transform: translateY(-2px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-11px) scale(0.45);
+  }
+}
+
+@keyframes statusStunRattle {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-10deg) scale(1.06);
+  }
+  75% {
+    transform: rotate(10deg) scale(1.06);
+  }
+}
+
+.status-badge-enter {
+  animation: statusBadgePop 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.status-icon-frozen {
+  transform-origin: center;
+  animation: statusFrozenShiver 1.35s ease-in-out infinite;
+}
+
+.status-icon-burning {
+  transform-origin: 50% 82%;
+  animation: statusBurnFlicker 0.68s ease-in-out infinite;
+}
+
+.status-ember-spark {
+  animation: statusBurnEmber 0.95s ease-out infinite;
+}
+
+.status-icon-stunned {
+  transform-origin: center;
+  animation: statusStunRattle 0.42s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

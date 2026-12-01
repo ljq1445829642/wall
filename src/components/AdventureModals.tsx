@@ -1,6 +1,9 @@
-import React from 'react';
-import { Flame, Hammer, Heart, ScrollText, ShieldAlert, ShoppingBag, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import altarEventArt from '../assets/images/altar_event_art_1796103258528.jpg';
+import campfireHearthArt from '../assets/images/campfire_hearth_art_1796103258028.jpg';
+import mapTableWood from '../assets/images/map_table_wood_1796103256974.jpg';
 import { ActiveEventState, ShopItem } from '../game/types';
+import { RelicInkIcon } from './RelicArtwork';
 
 interface EventModalProps {
   event: ActiveEventState;
@@ -17,80 +20,110 @@ export const EventModal: React.FC<EventModalProps> = ({
   onChoose,
   onContinue,
 }) => {
+  const [artError, setArtError] = useState(false);
   const isResolved = Boolean(event.resolvedText);
 
   return (
     <div
       data-testid="event-modal"
-      className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0d12]/88 p-4 overflow-y-auto"
+      className="fixed inset-0 z-30 overflow-y-auto bg-[#07080d] select-none"
     >
+      {!artError && (
+        <img
+          src={altarEventArt}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          onError={() => setArtError(true)}
+          className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-55"
+        />
+      )}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse at 50% 42%, rgba(16, 14, 24, 0.35) 18%, rgba(6, 7, 11, 0.94) 84%)',
+        }}
+      />
+
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="event-title"
-        className="w-full max-w-lg rounded border border-white/10 bg-[#141720] p-6 shadow-2xl"
+        className="relative z-10 mx-auto flex min-h-full w-full max-w-2xl flex-col justify-between px-6 py-8"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
-          <div className="flex items-center gap-2">
-            <ScrollText className="h-4 w-4 text-[#987eb8]" />
-            <h2 id="event-title" className="font-display text-lg font-bold text-[#e5e0d5]">
-              {event.title}
-            </h2>
-          </div>
-          <div className="text-xs text-[#959aa6] tabular-nums">
-            生命 {lives} · 金币 {gold}
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-[11px] font-bold tracking-[0.28em] text-[#b99ee6]">
+            秘境奇遇
+          </span>
+          <div className="game-plaque flex items-center gap-3 px-3.5 py-1.5 text-xs tabular-nums text-[#e6dfd0]">
+            <span>生命 <strong className="text-[#eb7b75]">{lives}</strong></span>
+            <span className="text-[#cf9642]/35">·</span>
+            <span>金币 <strong className="text-[#f0c46b]">{gold}</strong></span>
           </div>
         </div>
 
-        <p className="mt-4 text-sm leading-relaxed text-[#b9bec9]">{event.prose}</p>
+        <div className="my-auto py-6">
+          <div className="game-plaque p-6 sm:p-7">
+            <h2 id="event-title" className="font-brush text-3xl tracking-[0.18em] text-[#f5eddc]">
+              {event.title}
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#cfc9bc]">{event.prose}</p>
 
-        {!isResolved ? (
-          <div className="mt-5 flex flex-col gap-2.5">
-            {event.choices.map((choice) => {
-              const lacksGold = typeof choice.minGold === 'number' && gold < choice.minGold;
-              const lacksLives = typeof choice.minLives === 'number' && lives < choice.minLives;
-              const disabled = lacksGold || lacksLives;
-              return (
-                <button
-                  key={choice.id}
-                  type="button"
-                  disabled={disabled}
-                  data-event-choice={choice.id}
-                  onClick={() => onChoose(choice.id)}
-                  className={`rounded border p-3.5 text-left transition-colors ${
-                    disabled
-                      ? 'border-white/5 bg-[#0e1017] text-[#5d6370] cursor-not-allowed'
-                      : 'border-white/10 bg-[#0e1017] hover:border-[#c99345]/70 text-[#e5e0d5]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold">{choice.label}</span>
-                    {disabled && (
-                      <span className="text-[11px] text-[#c9625d]">
-                        {lacksGold ? `需 ${choice.minGold} 金币` : `需 ${choice.minLives} 生命`}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-xs text-[#8c919e]">{choice.detail}</p>
-                </button>
-              );
-            })}
+            {!isResolved ? (
+              <div className="mt-6 flex flex-col gap-3">
+                {event.choices.map((choice) => {
+                  const lacksGold = typeof choice.minGold === 'number' && gold < choice.minGold;
+                  const lacksLives = typeof choice.minLives === 'number' && lives < choice.minLives;
+                  const disabled = lacksGold || lacksLives;
+                  return (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      disabled={disabled}
+                      data-event-choice={choice.id}
+                      onClick={() => onChoose(choice.id)}
+                      className={`game-ribbon-btn border-2 border-[#07080c] bg-[#131622]/94 px-5 py-3.5 text-left transition-transform ${
+                        disabled
+                          ? 'opacity-45 text-[#696f7d] cursor-not-allowed'
+                          : 'text-[#f3ecdc] hover:translate-x-1.5 hover:border-[#cf9642]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display text-sm font-bold tracking-wider">{choice.label}</span>
+                        {disabled && (
+                          <span className="text-[11px] text-[#e67c76]">
+                            {lacksGold ? `需 ${choice.minGold} 金币` : `需 ${choice.minLives} 生命`}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs text-[#9fa4b0]">{choice.detail}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="mt-6 space-y-5">
+                <div className="border-l-2 border-[#cf9642] bg-[#141724]/92 px-4 py-3.5 text-sm leading-relaxed text-[#f3ecdc]">
+                  {event.resolvedText}
+                </div>
+                <div className="border-2 border-[#06070b] bg-[#06070b] p-[2px]">
+                  <button
+                    type="button"
+                    data-event-continue="true"
+                    onClick={onContinue}
+                    className="ink-crest-cta w-full py-3 font-brush text-xl tracking-[0.24em]"
+                  >
+                    继续远征
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-        ) : (
-          <div className="mt-5 space-y-4">
-            <div className="rounded border border-[#c99345]/30 bg-[#1a1d27] p-4 text-sm text-[#e5e0d5]">
-              {event.resolvedText}
-            </div>
-            <button
-              type="button"
-              data-event-continue="true"
-              onClick={onContinue}
-              className="w-full rounded bg-[#c99345] px-5 py-2.5 text-sm font-bold tracking-wider text-[#111318] transition-colors hover:bg-[#d8a557]"
-            >
-              继续远征
-            </button>
-          </div>
-        )}
+        </div>
+
+        <div className="h-4" aria-hidden="true" />
       </div>
     </div>
   );
@@ -115,35 +148,60 @@ export const ShopModal: React.FC<ShopModalProps> = ({
   onBuy,
   onLeave,
 }) => {
+  const [bgError, setBgError] = useState(false);
+
   return (
     <div
       data-testid="shop-modal"
-      className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0d12]/88 p-4 overflow-y-auto"
+      className="fixed inset-0 z-30 overflow-y-auto bg-[#090c0c] select-none"
     >
+      {!bgError && (
+        <img
+          src={mapTableWood}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          onError={() => setBgError(true)}
+          className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-85"
+        />
+      )}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse at 50% 34%, rgba(72, 148, 112, 0.16) 0%, rgba(7, 9, 12, 0.88) 66%, rgba(4, 5, 8, 0.96) 100%)',
+        }}
+      />
+
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="shop-title"
-        className="w-full max-w-3xl rounded border border-white/10 bg-[#141720] p-6 shadow-2xl"
+        className="relative z-10 mx-auto flex min-h-full w-full max-w-5xl flex-col justify-between px-6 py-7"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
-          <div className="flex items-center gap-2">
-            <ShoppingBag className="h-4 w-4 text-[#63a384]" />
-            <h2 id="shop-title" className="font-display text-lg font-bold text-[#e5e0d5]">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span className="text-[11px] font-bold tracking-[0.28em] text-[#78c49e]">
+              行商秘柜
+            </span>
+            <h2 id="shop-title" className="font-brush text-4xl tracking-[0.22em] text-[#f4ecdc]">
               秘宝黑市
             </h2>
           </div>
 
-          <div className="flex items-center gap-4 text-xs tabular-nums text-[#a4a8b3]">
+          <div className="game-plaque flex items-center gap-4 px-4 py-2 text-xs tabular-nums text-[#cfc9bc]">
             <span>
-              生命 {lives}/{maxLives}
+              生命 <strong className="text-[#eb7b75]">{lives}/{maxLives}</strong>
             </span>
-            {activeCursesCount > 0 && <span className="text-[#c9625d]">诅咒 {activeCursesCount}</span>}
-            <span className="font-semibold text-[#d19a47]">金币 {gold}</span>
+            {activeCursesCount > 0 && (
+              <span className="text-[#e67c76]">诅咒 {activeCursesCount}</span>
+            )}
+            <span className="font-bold text-[#f0c46b]">金币 {gold}</span>
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="my-auto grid grid-cols-1 gap-4 py-7 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => {
             const fullHealBlocked = item.kind === 'heal' && lives >= maxLives;
             const noCurseBlocked = item.kind === 'cleanse' && activeCursesCount === 0;
@@ -152,11 +210,36 @@ export const ShopModal: React.FC<ShopModalProps> = ({
             return (
               <div
                 key={item.id}
-                className="flex flex-col justify-between rounded border border-white/10 bg-[#0e1017] p-4"
+                className="game-plaque flex flex-col justify-between p-5"
+                style={{
+                  boxShadow: !item.sold
+                    ? `inset 0 0 0 1px ${item.accent}66, 4px 5px 0 rgba(4,5,9,0.92)`
+                    : undefined,
+                }}
               >
                 <div>
-                  <h3 className="text-sm font-bold text-[#e5e0d5]">{item.title}</h3>
-                  <p className="mt-1.5 text-xs text-[#8c919e]">{item.description}</p>
+                  <div className="flex items-center gap-3">
+                    {item.kind === 'relic' && item.relicId ? (
+                      <div
+                        className="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[#07080c] bg-[#121622]"
+                        style={{ boxShadow: `inset 0 0 0 1px ${item.accent}` }}
+                      >
+                        <RelicInkIcon relicId={item.relicId} className="h-8 w-8" />
+                      </div>
+                    ) : (
+                      <div
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#07080c] bg-[#151824]"
+                        style={{ boxShadow: `inset 0 0 0 1px ${item.accent}99` }}
+                      >
+                        <span className="h-3.5 w-3.5 rotate-45" style={{ backgroundColor: item.accent }} />
+                      </div>
+                    )}
+                    <h3 className="font-display text-base font-bold tracking-wide text-[#f4ecdc]">
+                      {item.title}
+                    </h3>
+                  </div>
+
+                  <p className="mt-2.5 text-xs leading-relaxed text-[#a8a498]">{item.description}</p>
                 </div>
 
                 <button
@@ -164,35 +247,35 @@ export const ShopModal: React.FC<ShopModalProps> = ({
                   disabled={!canBuy}
                   data-shop-item={item.id}
                   onClick={() => onBuy(item.id)}
-                  className={`mt-4 w-full rounded px-3 py-2 text-xs font-bold tabular-nums transition-colors ${
+                  className={`mt-5 w-full py-2.5 text-xs font-bold tracking-[0.16em] tabular-nums ${
                     item.sold
-                      ? 'bg-[#191d28] text-[#5d6370] cursor-default'
+                      ? 'border border-white/10 bg-[#151822] text-[#696f7d] cursor-default'
                       : canBuy
-                        ? 'bg-[#c99345] text-[#111318] hover:bg-[#d8a557]'
-                        : 'border border-white/10 text-[#5d6370] cursor-not-allowed'
+                        ? 'ink-btn-primary'
+                        : 'border border-white/10 bg-[#10131c] text-[#696f7d] cursor-not-allowed'
                   }`}
                 >
                   {item.sold
-                    ? '已售'
+                    ? '已售罄'
                     : fullHealBlocked
                       ? '生命已满'
                       : noCurseBlocked
-                        ? '无诅咒'
-                        : `${item.price} 金币`}
+                        ? '无诅咒可除'
+                        : `${item.price} 金币购置`}
                 </button>
               </div>
             );
           })}
         </div>
 
-        <div className="mt-5 flex justify-end">
+        <div className="flex justify-center">
           <button
             type="button"
             data-shop-leave="true"
             onClick={onLeave}
-            className="rounded border border-white/15 bg-[#191d28] px-5 py-2 text-sm text-[#e5e0d5] transition-colors hover:border-[#c99345]/60"
+            className="game-plaque px-9 py-2.5 font-display text-sm font-bold tracking-[0.22em] text-[#efe8d9] hover:text-white"
           >
-            离开
+            离开黑市
           </button>
         </div>
       </div>
@@ -219,116 +302,137 @@ export const CampfireModal: React.FC<CampfireModalProps> = ({
   onAction,
   onLeave,
 }) => {
+  const [artError, setArtError] = useState(false);
+
   return (
     <div
       data-testid="campfire-modal"
-      className="fixed inset-0 z-30 flex items-center justify-center bg-[#0b0d12]/88 p-4 overflow-y-auto"
+      className="fixed inset-0 z-30 overflow-y-auto bg-[#09080a] select-none"
     >
+      {!artError && (
+        <img
+          src={campfireHearthArt}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          onError={() => setArtError(true)}
+          className="pointer-events-none fixed inset-0 h-full w-full object-cover opacity-72"
+        />
+      )}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(7,8,12,0.82) 0%, rgba(10,8,7,0.34) 44%, rgba(6,7,11,0.92) 100%)',
+        }}
+      />
+
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="campfire-title"
-        className="w-full max-w-2xl rounded border border-white/10 bg-[#141720] p-6 shadow-2xl"
+        className="relative z-10 mx-auto flex min-h-full w-full max-w-4xl flex-col justify-between px-6 py-8"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
-          <div className="flex items-center gap-2">
-            <Flame className="h-4 w-4 text-[#c99345]" />
-            <h2 id="campfire-title" className="font-display text-lg font-bold text-[#e5e0d5]">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span className="text-[11px] font-bold tracking-[0.3em] text-[#e8b45c]">
+              夜幕扎营
+            </span>
+            <h2 id="campfire-title" className="font-brush text-4xl tracking-[0.22em] text-[#f5eddc]">
               星火营地
             </h2>
           </div>
-          <div className="text-xs text-[#959aa6] tabular-nums">
-            生命 {lives}/{maxLives} · 锻造 +{forgeBonusDamage}
+
+          <div className="game-plaque px-4 py-2 text-xs tabular-nums text-[#dfd6c3]">
+            生命 <strong className="text-[#eb7b75]">{lives}/{maxLives}</strong> · 淬炼{' '}
+            <strong className="text-[#e8b45c]">+{forgeBonusDamage}</strong>
           </div>
         </div>
 
-        {!campfireDone ? (
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <button
-              type="button"
-              disabled={lives >= maxLives}
-              data-campfire-action="rest"
-              onClick={() => onAction('rest')}
-              className={`flex flex-col justify-between rounded border p-4 text-left transition-colors ${
-                lives >= maxLives
-                  ? 'border-white/5 bg-[#0e1017] text-[#5d6370] cursor-not-allowed'
-                  : 'border-white/10 bg-[#0e1017] hover:border-[#63a384]'
-              }`}
-            >
-              <div>
-                <Heart className="h-4 w-4 text-[#63a384]" />
-                <h3 className="mt-2 text-sm font-bold text-[#e5e0d5]">休整</h3>
-                <p className="mt-1 text-xs text-[#8c919e]">生命 +2</p>
-              </div>
-              <div className="mt-4 text-xs text-[#63a384]">
-                {lives >= maxLives ? '已满' : '选择'}
-              </div>
-            </button>
+        <div className="mt-auto pb-4 pt-12">
+          {!campfireDone ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <button
+                type="button"
+                disabled={lives >= maxLives}
+                data-campfire-action="rest"
+                onClick={() => onAction('rest')}
+                className={`game-tablet border-2 border-[#07080c] bg-[#121a17]/95 p-5 text-left ${
+                  lives >= maxLives ? 'opacity-45 cursor-not-allowed' : ''
+                }`}
+                style={{ boxShadow: 'inset 0 0 0 1.5px #6eb89688' }}
+              >
+                <div className="text-[11px] font-bold tracking-wider text-[#6eb896]">围炉安歇</div>
+                <h3 className="mt-1.5 font-display text-xl font-bold text-[#f3ecdc]">休整</h3>
+                <p className="mt-1.5 text-xs text-[#b5bdb8]">回复 2 点生命</p>
+                <div className="mt-4 text-xs font-bold text-[#6eb896]">
+                  {lives >= maxLives ? '生命已满' : '行此策'}
+                </div>
+              </button>
 
-            <button
-              type="button"
-              data-campfire-action="forge"
-              onClick={() => onAction('forge')}
-              className="flex flex-col justify-between rounded border border-white/10 bg-[#0e1017] p-4 text-left transition-colors hover:border-[#c99345]"
-            >
-              <div>
-                <Hammer className="h-4 w-4 text-[#c99345]" />
-                <h3 className="mt-2 text-sm font-bold text-[#e5e0d5]">淬炼</h3>
-                <p className="mt-1 text-xs text-[#8c919e]">全伤害 +1</p>
-              </div>
-              <div className="mt-4 text-xs text-[#c99345]">选择</div>
-            </button>
+              <button
+                type="button"
+                data-campfire-action="forge"
+                onClick={() => onAction('forge')}
+                className="game-tablet border-2 border-[#07080c] bg-[#1d1711]/95 p-5 text-left"
+                style={{ boxShadow: 'inset 0 0 0 1.5px #cf964299' }}
+              >
+                <div className="text-[11px] font-bold tracking-wider text-[#e8b45c]">烈火铸锋</div>
+                <h3 className="mt-1.5 font-display text-xl font-bold text-[#f3ecdc]">淬炼</h3>
+                <p className="mt-1.5 text-xs text-[#c7baa6]">本局全伤害 +1</p>
+                <div className="mt-4 text-xs font-bold text-[#e8b45c]">行此策</div>
+              </button>
 
-            <button
-              type="button"
-              data-campfire-action="meditate"
-              onClick={() => onAction('meditate')}
-              className="flex flex-col justify-between rounded border border-white/10 bg-[#0e1017] p-4 text-left transition-colors hover:border-[#719ac7]"
-            >
-              <div>
-                <Sparkles className="h-4 w-4 text-[#719ac7]" />
-                <h3 className="mt-2 text-sm font-bold text-[#e5e0d5]">冥想</h3>
-                <p className="mt-1 text-xs text-[#8c919e]">抽取秘术</p>
-              </div>
-              <div className="mt-4 text-xs text-[#719ac7]">选择</div>
-            </button>
+              <button
+                type="button"
+                data-campfire-action="meditate"
+                onClick={() => onAction('meditate')}
+                className="game-tablet border-2 border-[#07080c] bg-[#121723]/95 p-5 text-left"
+                style={{ boxShadow: 'inset 0 0 0 1.5px #78a5d499' }}
+              >
+                <div className="text-[11px] font-bold tracking-wider text-[#78a5d4]">观星悟道</div>
+                <h3 className="mt-1.5 font-display text-xl font-bold text-[#f3ecdc]">冥想</h3>
+                <p className="mt-1.5 text-xs text-[#b4beca]">立即抽取秘术</p>
+                <div className="mt-4 text-xs font-bold text-[#78a5d4]">行此策</div>
+              </button>
 
-            <button
-              type="button"
-              disabled={activeCursesCount === 0}
-              data-campfire-action="cleanse"
-              onClick={() => onAction('cleanse')}
-              className={`flex flex-col justify-between rounded border p-4 text-left transition-colors ${
-                activeCursesCount === 0
-                  ? 'border-white/5 bg-[#0e1017] text-[#5d6370] cursor-not-allowed'
-                  : 'border-white/10 bg-[#0e1017] hover:border-[#987eb8]'
-              }`}
-            >
-              <div>
-                <ShieldAlert className="h-4 w-4 text-[#987eb8]" />
-                <h3 className="mt-2 text-sm font-bold text-[#e5e0d5]">净化</h3>
-                <p className="mt-1 text-xs text-[#8c919e]">驱散 1 诅咒</p>
-              </div>
-              <div className="mt-4 text-xs text-[#987eb8]">
-                {activeCursesCount === 0 ? '无诅咒' : `选择 (${activeCursesCount})`}
-              </div>
-            </button>
-          </div>
-        ) : (
-          <div className="mt-5 space-y-4">
-            <div className="rounded border border-white/10 bg-[#191d28] p-4 text-sm text-[#cfc9bc]">
-              整备完成。
+              <button
+                type="button"
+                disabled={activeCursesCount === 0}
+                data-campfire-action="cleanse"
+                onClick={() => onAction('cleanse')}
+                className={`game-tablet border-2 border-[#07080c] bg-[#191322]/95 p-5 text-left ${
+                  activeCursesCount === 0 ? 'opacity-45 cursor-not-allowed' : ''
+                }`}
+                style={{ boxShadow: 'inset 0 0 0 1.5px #aa8fd188' }}
+              >
+                <div className="text-[11px] font-bold tracking-wider text-[#aa8fd1]">驱邪净魂</div>
+                <h3 className="mt-1.5 font-display text-xl font-bold text-[#f3ecdc]">净化</h3>
+                <p className="mt-1.5 text-xs text-[#bbb4c7]">驱散 1 道诅咒</p>
+                <div className="mt-4 text-xs font-bold text-[#aa8fd1]">
+                  {activeCursesCount === 0 ? '暂无诅咒' : `净化 (${activeCursesCount})`}
+                </div>
+              </button>
             </div>
-            <button
-              type="button"
-              data-campfire-leave="true"
-              onClick={onLeave}
-              className="w-full rounded bg-[#c99345] px-5 py-2.5 text-sm font-bold tracking-wider text-[#111318] transition-colors hover:bg-[#d8a557]"
-            >
-              启程
-            </button>
-          </div>
-        )}
+          ) : (
+            <div className="mx-auto max-w-md space-y-4 text-center">
+              <div className="game-plaque p-4 text-sm tracking-wide text-[#f3ecdc]">
+                余烬未熄，整装再行。
+              </div>
+              <div className="border-2 border-[#06070b] bg-[#06070b] p-[2px]">
+                <button
+                  type="button"
+                  data-campfire-leave="true"
+                  onClick={onLeave}
+                  className="ink-crest-cta w-full py-3 font-brush text-xl tracking-[0.28em]"
+                >
+                  拔营启程
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

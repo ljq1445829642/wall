@@ -38,7 +38,7 @@ export const RELIC_CATALOG: RelicDef[] = [
   },
   {
     id: 'twin_satellites',
-    name: '双子星核',
+    name: '双星契约',
     rarity: 'boss',
     summary: '开局多 1 枚光球 · 金币 +30%',
     accent: '#719ac7',
@@ -61,14 +61,14 @@ export const RELIC_CATALOG: RelicDef[] = [
     id: 'undying_sigil',
     name: '不屈残契',
     rarity: 'boss',
-    summary: '致命伤害免疫并回血至 2（1次）',
+    summary: '抵挡 1 次致命伤并回血至 2',
     accent: '#63a384',
   },
   {
     id: 'arcane_cell',
     name: '聚能秘匣',
     rarity: 'common',
-    summary: '技能冷却 -25% · 激光伤害 +1',
+    summary: '技能冷却 -25% · 连弩伤害 +1',
     accent: '#7d97cc',
   },
 ];

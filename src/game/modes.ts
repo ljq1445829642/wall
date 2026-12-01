@@ -217,12 +217,12 @@ export function createSiegeRowBricks(
   nextId: () => number,
   rand: () => number = Math.random
 ): Brick[] {
-  const cols = 10;
+  const cols = 12;
   const gap = 8;
-  const sidePadding = ARENA_WALL_MARGIN + 26;
+  const sidePadding = ARENA_WALL_MARGIN + 28;
   const usableWidth = ARENA_WIDTH - sidePadding * 2;
   const brickW = Math.floor((usableWidth - gap * (cols - 1)) / cols);
-  const brickH = 24;
+  const brickH = 25;
   const startX = Math.floor((ARENA_WIDTH - (brickW * cols + gap * (cols - 1))) / 2);
 
   // Leave 1-2 tactical gaps so balls can bounce up behind the frontline

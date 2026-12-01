@@ -199,37 +199,37 @@ export class ArcadeAudio {
     const jitter = 0.96 + Math.random() * 0.08;
     const rallyLift = 1 + Math.min(rallyCount, 8) * 0.065;
 
-    // 1. Sub-body thump
+    // 1. Sub-body thump (heavier charged punch)
     const bodyOsc = ctx.createOscillator();
     const bodyGain = ctx.createGain();
     bodyOsc.type = 'sine';
-    bodyOsc.frequency.setValueAtTime(165 * jitter, now);
-    bodyOsc.frequency.exponentialRampToValueAtTime(56, now + 0.085);
-    bodyGain.gain.setValueAtTime(0.24, now);
-    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    bodyOsc.frequency.setValueAtTime((isCharged ? 195 : 168) * jitter, now);
+    bodyOsc.frequency.exponentialRampToValueAtTime(isCharged ? 44 : 52, now + (isCharged ? 0.13 : 0.095));
+    bodyGain.gain.setValueAtTime(isCharged ? 0.34 : 0.27, now);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + (isCharged ? 0.14 : 0.1));
     bodyOsc.connect(bodyGain);
-    this.routeNode(bodyGain, dry, wet, 0.16);
+    this.routeNode(bodyGain, dry, wet, 0.18);
     bodyOsc.start(now);
-    bodyOsc.stop(now + 0.095);
+    bodyOsc.stop(now + 0.15);
 
     // 2. Metallic shield resonance partials
-    const partials = isCharged ? [520, 790, 1240] : [430, 695];
+    const partials = isCharged ? [540, 810, 1280] : [435, 705];
     partials.forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = idx === 0 ? 'triangle' : 'sine';
       osc.frequency.setValueAtTime(freq * rallyLift * jitter, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * rallyLift * 0.92, now + 0.11);
-      gain.gain.setValueAtTime(idx === 0 ? 0.11 : 0.065, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + (isCharged ? 0.17 : 0.11));
+      osc.frequency.exponentialRampToValueAtTime(freq * rallyLift * 0.91, now + 0.12);
+      gain.gain.setValueAtTime(idx === 0 ? (isCharged ? 0.15 : 0.12) : 0.075, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + (isCharged ? 0.19 : 0.12));
       osc.connect(gain);
-      this.routeNode(gain, dry, wet, 0.34);
+      this.routeNode(gain, dry, wet, 0.36);
       osc.start(now);
-      osc.stop(now + 0.18);
+      osc.stop(now + 0.2);
     });
 
-    // 3. Tight metallic contact click
-    this.playNoiseBurst(graph, now, 0.028, 'bandpass', 2600, 1400, 2.2, 0.14, 0.2);
+    // 3. Tight sword-blade contact snap
+    this.playNoiseBurst(graph, now, isCharged ? 0.042 : 0.03, 'bandpass', 2800, 1300, 2.0, isCharged ? 0.2 : 0.16, 0.22);
   }
 
   /**
@@ -295,20 +295,20 @@ export class ArcadeAudio {
       return;
     }
 
-    // 1. Stone fracture crunch & low pebble pop
-    this.playNoiseBurst(graph, now, 0.095, 'bandpass', 1950 * jitter, 460, 1.3, 0.18, 0.28);
+    // 1. Crisp stone fracture crack & deep punch
+    this.playNoiseBurst(graph, now, 0.11, 'bandpass', 2250 * jitter, 420, 1.2, 0.24, 0.3);
 
     const thudOsc = ctx.createOscillator();
     const thudGain = ctx.createGain();
     thudOsc.type = 'sine';
-    thudOsc.frequency.setValueAtTime(125 * jitter, now);
-    thudOsc.frequency.exponentialRampToValueAtTime(46, now + 0.07);
-    thudGain.gain.setValueAtTime(0.16, now);
-    thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+    thudOsc.frequency.setValueAtTime(142 * jitter, now);
+    thudOsc.frequency.exponentialRampToValueAtTime(42, now + 0.085);
+    thudGain.gain.setValueAtTime(0.22, now);
+    thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
     thudOsc.connect(thudGain);
     this.routeNode(thudGain, dry, wet, 0.18);
     thudOsc.start(now);
-    thudOsc.stop(now + 0.08);
+    thudOsc.stop(now + 0.095);
 
     // 2. Pentatonic crystal harmonic resonance ascending cleanly with combo
     const stepIdx = Math.min(combo, COMBO_PENTATONIC_STEPS.length - 1);
@@ -599,28 +599,28 @@ export class ArcadeAudio {
     const sub = ctx.createOscillator();
     const subGain = ctx.createGain();
     sub.type = 'sine';
-    sub.frequency.setValueAtTime(135 * jitter, now);
-    sub.frequency.exponentialRampToValueAtTime(42, now + 0.14);
-    subGain.gain.setValueAtTime(0.24, now);
-    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+    sub.frequency.setValueAtTime(145 * jitter, now);
+    sub.frequency.exponentialRampToValueAtTime(36, now + 0.16);
+    subGain.gain.setValueAtTime(0.3, now);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
     sub.connect(subGain);
     this.routeNode(subGain, dry, wet, 0.25);
     sub.start(now);
-    sub.stop(now + 0.16);
+    sub.stop(now + 0.18);
 
     const clang = ctx.createOscillator();
     const clangGain = ctx.createGain();
     clang.type = 'triangle';
-    clang.frequency.setValueAtTime(340 * jitter, now);
-    clang.frequency.exponentialRampToValueAtTime(215, now + 0.13);
-    clangGain.gain.setValueAtTime(0.11, now);
-    clangGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+    clang.frequency.setValueAtTime(360 * jitter, now);
+    clang.frequency.exponentialRampToValueAtTime(205, now + 0.14);
+    clangGain.gain.setValueAtTime(0.13, now);
+    clangGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
     clang.connect(clangGain);
     this.routeNode(clangGain, dry, wet, 0.42);
     clang.start(now);
-    clang.stop(now + 0.15);
+    clang.stop(now + 0.16);
 
-    this.playNoiseBurst(graph, now, 0.055, 'bandpass', 1200, 420, 1.4, 0.14, 0.25);
+    this.playNoiseBurst(graph, now, 0.065, 'bandpass', 1400, 380, 1.3, 0.18, 0.26);
   }
 
   /**

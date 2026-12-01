@@ -29,5 +29,19 @@ export interface RenderState {
   isAttractMode: boolean;
   deathLineActive: boolean;
   deathLineDanger: number;
+  biomeIndex: number;
+  camKick: {
+    x: number;
+    z: number;
+    roll: number;
+    fov: number;
+  };
+  shakeOffset?: {
+    x: number;
+    y: number;
+    z: number;
+    roll: number;
+    fov: number;
+  };
   vfxEvents: VfxEvent[];
 }

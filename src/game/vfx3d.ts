@@ -70,12 +70,15 @@ void main() {
   float coreFlash = exp(-r * r * 18.0) * (1.0 - smoothstep(0.0, 0.45, uProgress)) * 1.35;
 
   float intensity = primaryRing + echoRing + starburst + coreFlash;
-  float fade = pow(1.0 - uProgress, 1.35);
-  float alpha = clamp(intensity * fade, 0.0, 1.0);
+  float fade = pow(1.0 - uProgress, 1.2);
+  float alpha = clamp(intensity * fade * 1.15, 0.0, 1.0);
   if (alpha < 0.01) discard;
 
-  vec3 col = mix(uColorEdge, uColorCore, clamp(coreFlash + starburst * 0.75 + primaryRing * 0.5, 0.0, 1.0));
-  gl_FragColor = vec4(col * (1.15 + coreFlash * 0.6), alpha);
+  // Hand-drawn comic ink rim around expanding shockwave edge
+  float inkRim = smoothstep(0.45, 0.9, primaryRing) * (1.0 - smoothstep(0.92, 1.0, primaryRing)) * 0.25;
+  vec3 col = mix(uColorEdge, uColorCore, clamp(coreFlash + starburst * 0.8 + primaryRing * 0.55, 0.0, 1.0));
+  col = mix(col, vec3(0.08, 0.06, 0.08), inkRim * uProgress);
+  gl_FragColor = vec4(col * (1.28 + coreFlash * 0.7), alpha);
 }
 `;
 
@@ -108,13 +111,16 @@ void main() {
   float flameTrail = smoothstep(bladeCenter - 0.28 * taper, bladeCenter, r) * (1.0 - smoothstep(bladeCenter, bladeCenter + 0.06, r));
   flameTrail *= (0.45 + 0.55 * n);
 
-  float leadPulse = exp(-pow((angle - sweep * 0.45) / 0.55, 2.0)) * 0.45 + 0.65;
-  float fade = (1.0 - smoothstep(0.55, 1.0, uProgress)) * arcSpan;
-  float alpha = clamp((blade * 1.2 + flameTrail * 0.65) * leadPulse * fade, 0.0, 1.0);
+  float leadPulse = exp(-pow((angle - sweep * 0.45) / 0.55, 2.0)) * 0.45 + 0.72;
+  float fade = (1.0 - smoothstep(0.58, 1.0, uProgress)) * arcSpan;
+  float alpha = clamp((blade * 1.35 + flameTrail * 0.75) * leadPulse * fade, 0.0, 1.0);
   if (alpha < 0.01) discard;
 
-  vec3 col = mix(uColorEdge, uColorCore, clamp(blade * 0.9, 0.0, 1.0));
-  gl_FragColor = vec4(col * 1.4, alpha);
+  // Graphic comic brush ink border along trailing edge of slash crescent
+  float brushInk = smoothstep(0.18, 0.48, flameTrail) * (1.0 - smoothstep(0.45, 0.85, blade)) * 0.35;
+  vec3 col = mix(uColorEdge, uColorCore, clamp(blade * 0.92, 0.0, 1.0));
+  col = mix(col, vec3(0.06, 0.05, 0.08), brushInk);
+  gl_FragColor = vec4(col * 1.55, alpha);
 }
 `;
 
@@ -421,46 +427,46 @@ export class VfxSystem3D {
     const edgeColor = new THREE.Color(ev.color || '#e09f3e');
 
     if (ev.kind === 'slash') {
-      this.spawnSlash(wx, wz, ev.scale ?? 2.7, 0.22, new THREE.Color(0xfff7dc), edgeColor, ev.angle ?? 0);
-      this.spawnSparks(ev.x, ev.y, '#fef08a', 6, 180, 0.26);
+      this.spawnSlash(wx, wz, ev.scale ?? 3.1, 0.24, new THREE.Color(0xfff7dc), edgeColor, ev.angle ?? 0);
+      this.spawnSparks(ev.x, ev.y, '#fef08a', 9, 230, 0.28);
       return;
     }
 
     if (ev.kind === 'parry') {
-      this.spawnShockwave(wx, wz, 3.8, 0.42, new THREE.Color(0xffffff), new THREE.Color(0xfde047));
-      this.spawnSlash(wx, wz - 0.15, 3.4, 0.28, new THREE.Color(0xffffff), new THREE.Color(0xfbbf24), 0);
-      this.spawnSparks(ev.x, ev.y, '#fde047', 18, 320, 0.42);
+      this.spawnShockwave(wx, wz, 4.4, 0.44, new THREE.Color(0xffffff), new THREE.Color(0xfde047));
+      this.spawnSlash(wx, wz - 0.15, 3.8, 0.3, new THREE.Color(0xffffff), new THREE.Color(0xfbbf24), 0);
+      this.spawnSparks(ev.x, ev.y, '#fde047', 24, 380, 0.45);
       return;
     }
 
     if (ev.kind === 'dash') {
-      this.spawnShockwave(wx, wz, 2.4, 0.3, new THREE.Color(0xe0f2fe), new THREE.Color(0x5b9bd5));
-      this.spawnSparks(ev.x, ev.y, '#7dd3fc', 12, 240, 0.34);
+      this.spawnShockwave(wx, wz, 2.8, 0.32, new THREE.Color(0xe0f2fe), new THREE.Color(0x5b9bd5));
+      this.spawnSparks(ev.x, ev.y, '#7dd3fc', 14, 280, 0.35);
       return;
     }
 
     if (ev.kind === 'explosion' || ev.kind === 'line_clear' || ev.kind === 'breach') {
       const isBreach = ev.kind === 'breach';
       const isLine = ev.kind === 'line_clear';
-      const maxS = isBreach ? 7.2 : isLine ? 6.5 : 4.8 * (ev.scale ?? 1);
+      const maxS = isBreach ? 7.8 : isLine ? 7.0 : 5.4 * (ev.scale ?? 1);
       const core = new THREE.Color(isBreach ? 0xffedd5 : 0xfffbeb);
       const edge = isBreach ? new THREE.Color(0xdc2626) : isLine ? new THREE.Color(0x38bdf8) : edgeColor;
-      this.spawnShockwave(wx, wz, maxS, isBreach ? 0.58 : 0.46, core, edge);
-      this.spawnShockwave(wx, wz, maxS * 0.62, 0.32, new THREE.Color(0xffffff), core);
-      this.spawnSparks(ev.x, ev.y, isBreach ? '#f87171' : isLine ? '#7dd3fc' : '#fb923c', 26, 380, 0.48);
+      this.spawnShockwave(wx, wz, maxS, isBreach ? 0.62 : 0.48, core, edge);
+      this.spawnShockwave(wx, wz, maxS * 0.64, 0.34, new THREE.Color(0xffffff), core);
+      this.spawnSparks(ev.x, ev.y, isBreach ? '#f87171' : isLine ? '#7dd3fc' : '#fb923c', 32, 430, 0.52);
       return;
     }
 
     if (ev.kind === 'powerup') {
-      this.spawnShockwave(wx, wz, 2.8, 0.38, new THREE.Color(0xffffff), edgeColor);
-      this.spawnSparks(ev.x, ev.y, ev.color, 12, 210, 0.38);
+      this.spawnShockwave(wx, wz, 3.1, 0.4, new THREE.Color(0xffffff), edgeColor);
+      this.spawnSparks(ev.x, ev.y, ev.color, 14, 240, 0.4);
       return;
     }
 
     // 'shatter' or 'boss_hit'
-    const s = (ev.scale ?? 1) * (ev.kind === 'boss_hit' ? 3.2 : 2.1);
-    this.spawnShockwave(wx, wz, s, 0.32, new THREE.Color(0xfffbeb), edgeColor);
-    this.spawnSparks(ev.x, ev.y, ev.color, ev.kind === 'boss_hit' ? 14 : 9, 250, 0.34);
+    const s = (ev.scale ?? 1) * (ev.kind === 'boss_hit' ? 3.8 : 2.5);
+    this.spawnShockwave(wx, wz, s, 0.34, new THREE.Color(0xfffbeb), edgeColor);
+    this.spawnSparks(ev.x, ev.y, ev.color, ev.kind === 'boss_hit' ? 18 : 14, 300, 0.38);
   }
 
   private spawnShockwave(
@@ -529,7 +535,7 @@ export class VfxSystem3D {
       slot.vz = 1.4 + Math.random() * 2.6;
       slot.age = 0;
       slot.maxAge = maxAge * (0.7 + Math.random() * 0.6);
-      slot.size = 0.34 + Math.random() * 0.34;
+      slot.size = 0.42 + Math.random() * 0.42;
       slot.mat.uniforms.uLifeRatio.value = 1;
       slot.mat.uniforms.uColor.value.set(colorHex);
       slot.mesh.visible = true;
@@ -694,16 +700,16 @@ export class VfxSystem3D {
 
     if (ball.charged) {
       slot.mat.uniforms.uColorCore.value.setHex(0xffffff);
-      slot.mat.uniforms.uColorEdge.value.setHex(0xe09f3e);
+      slot.mat.uniforms.uColorEdge.value.setHex(0x67e8f9);
     } else if ((ball.rallyCount ?? 0) >= 4) {
-      slot.mat.uniforms.uColorCore.value.setHex(0xfef08a);
-      slot.mat.uniforms.uColorEdge.value.setHex(0xe6512e);
+      slot.mat.uniforms.uColorCore.value.setHex(0xe0fcff);
+      slot.mat.uniforms.uColorEdge.value.setHex(0x06b6d4);
     } else if ((ball.rallyCount ?? 0) >= 2) {
-      slot.mat.uniforms.uColorCore.value.setHex(0xfef3c7);
-      slot.mat.uniforms.uColorEdge.value.setHex(0xe09f3e);
+      slot.mat.uniforms.uColorCore.value.setHex(0xcffafe);
+      slot.mat.uniforms.uColorEdge.value.setHex(0x22d3ee);
     } else {
       slot.mat.uniforms.uColorCore.value.setHex(0xe0f2fe);
-      slot.mat.uniforms.uColorEdge.value.setHex(0x5b9bd5);
+      slot.mat.uniforms.uColorEdge.value.setHex(0x38bdf8);
     }
     slot.mat.uniforms.uTime.value = time;
 

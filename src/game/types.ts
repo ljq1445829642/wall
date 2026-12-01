@@ -111,6 +111,15 @@ export interface CurseDef {
   summary: string;
 }
 
+export type StatusEffectId = 'frozen' | 'burning' | 'stunned';
+
+export interface ActiveStatusEffect {
+  id: StatusEffectId;
+  remaining: number;
+  duration: number;
+  tickTimer: number;
+}
+
 export type RelicId =
   | 'ember_horn'
   | 'bronze_mirror'
@@ -197,6 +206,8 @@ export interface MapNode {
   id: string;
   row: number;
   col: number;
+  regionId?: number;
+  regionName?: string;
   type: MapNodeType;
   combatRule?: BattlefieldRule;
   title: string;
@@ -286,6 +297,7 @@ export interface Ball {
   charged: boolean;
   rallyCount: number;
   strikeDamageMult?: number;
+  squash?: number;
   trail: Array<{ x: number; y: number }>;
 }
 
@@ -302,6 +314,7 @@ export interface Brick {
   glowColor: string;
   points: number;
   hitFlash: number;
+  jolt?: number;
   vx: number;
   minX: number;
   maxX: number;
@@ -326,6 +339,7 @@ export interface EnemyEntity {
   hp: number;
   maxHp: number;
   hitFlash: number;
+  jolt?: number;
   attackTimer: number;
   telegraphTimer: number;
   targetX: number;
@@ -345,6 +359,7 @@ export interface EnemyProjectile {
   radius: number;
   deflected: boolean;
   damage: number;
+  inflictsStatus?: StatusEffectId;
 }
 
 export interface PowerUpDrop {
@@ -403,11 +418,22 @@ export interface Particle {
   drag: number;
 }
 
+export interface DamagePopup {
+  id: number;
+  xPct: number;
+  yPct: number;
+  text: string;
+  color: string;
+  isCrit: boolean;
+}
+
 export interface HudSnapshot {
   phase: GamePhase;
   score: number;
   bestScore: number;
   stage: number;
+  biomeIndex: number;
+  regionName: string;
   nodeTitle: string;
   nodeHazard: string;
   lives: number;
@@ -418,6 +444,8 @@ export interface HudSnapshot {
   maxBallRally: number;
   parriesCount: number;
   shardsEarned: number;
+  scoreBonusShards: number;
+  runRank: 'S' | 'A' | 'B' | 'C';
   totalShards: number;
   isBossStage: boolean;
   bossName: string;
@@ -463,6 +491,11 @@ export interface HudSnapshot {
   eliteLabel: string;
   eliteHp: number;
   eliteMaxHp: number;
+  isTutorial: boolean;
+  tutorialStep: number;
+  tutorialLabel: string;
+  statusEffects: ActiveStatusEffect[];
+  popups: DamagePopup[];
 }
 
 export interface LeaderboardEntry {

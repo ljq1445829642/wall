@@ -34,7 +34,7 @@ import {
 import { CURSE_MAP, rollRandomCurse } from './curses';
 import { generateShopInventory, pickRandomEvent, resolveEventChoice } from './events';
 import { HERO_MAP } from './heroes';
-import { generateExpeditionMap, getNodeById, getReachableNodeIds } from './map';
+import { generateExpeditionMap, getNodeById, getReachableNodeIds, getRegionForRow } from './map';
 import {
   applyPowerUpMagnet,
   applyWallCollisions,
@@ -43,6 +43,7 @@ import {
   checkParryDeflect,
   clamp,
   clampPaddlePosition,
+  computeBallStrikeDamage,
   countRemainingClearableBricks,
   enforceMinimumVerticalVelocity,
   findExplosiveChainTargets,
@@ -65,21 +66,31 @@ import {
 } from './modes';
 import { RELIC_MAP, rollAvailableRelic } from './relics';
 import { ThreeArenaRenderer } from './renderer3d';
-import { computeRunModifiers, rollAugmentChoices } from './roguelike';
+import { computeRunModifiers, computeRunRankAndBonus, rollAugmentChoices } from './roguelike';
+import { ScreenShakeController } from './screenShake';
 import {
   createBossShieldBricks,
   createEliteChampion,
   createEncounterLayout,
   createStageLayout,
+  createTutorialLayout,
   isBossStage,
 } from './stages';
 import {
+  applyStatusEffect,
+  computeStatusMoveMultiplier,
+  STATUS_EFFECT_MAP,
+  stepStatusEffects,
+} from './statusEffects';
+import {
   ActiveEventState,
+  ActiveStatusEffect,
   AugmentId,
   Ball,
   BossEntity,
   Brick,
   CurseId,
+  DamagePopup,
   EnemyEntity,
   EnemyProjectile,
   ExpeditionMap,
@@ -98,6 +109,7 @@ import {
   RoguelikeAugment,
   RunModifiers,
   ShopItem,
+  StatusEffectId,
   VfxEvent,
 } from './types';
 
@@ -163,12 +175,23 @@ export class PrismBreakerEngine {
   private volatileCounter = 0;
   private bossesDefeated = 0;
   private shardsEarned = 0;
+  private scoreBonusShards = 0;
+  private runRank: 'S' | 'A' | 'B' | 'C' = 'C';
+  private biomeIndex = 0;
+  private regionName = '灰烬外城';
   private outcome: 'none' | 'victory' | 'defeat' = 'none';
 
+  // Tutorial state
+  private isTutorial = false;
+  private tutorialStep = 0;
+  private tutorialMoveAccum = 0;
+  private tutorialLabel = '';
+
   // Juice & timers
-  private trauma = 0;
+  private screenShake = new ScreenShakeController();
   private hitstopTimer = 0;
   private hitFlashScreen = 0;
+  private popups: Array<DamagePopup & { age: number; maxAge: number }> = [];
   private stageBannerText = '';
   private stageBannerTimer = 0;
   private actionCalloutText = '';
@@ -188,6 +211,7 @@ export class PrismBreakerEngine {
   private powerUps: PowerUpDrop[] = [];
   private lasers: LaserBolt[] = [];
   private boss: BossEntity | null = null;
+  private statusEffects: ActiveStatusEffect[] = [];
 
   // Zero-GC 3D particle pool & shader VFX queue
   private particles: Particle[] = [];
@@ -432,6 +456,12 @@ export class PrismBreakerEngine {
       this.heroId
     );
 
+    this.isTutorial = false;
+    this.tutorialStep = 0;
+    this.tutorialMoveAccum = 0;
+    this.tutorialLabel = '';
+    this.biomeIndex = 0;
+    this.regionName = getRegionForRow(0).name;
     this.score = 0;
     this.stage = Math.max(1, directStage || 1);
     this.siegeWave = 1;
@@ -454,15 +484,19 @@ export class PrismBreakerEngine {
     this.volatileCounter = 0;
     this.bossesDefeated = 0;
     this.shardsEarned = 0;
+    this.scoreBonusShards = 0;
+    this.runRank = 'C';
     this.outcome = 'none';
-    this.trauma = 0;
+    this.screenShake.reset();
     this.hitstopTimer = 0;
     this.hitFlashScreen = 0;
+    this.popups = [];
     this.stageAdvancePendingTimer = 0;
     this.gameOverDelayTimer = 0;
     this.actionCalloutText = '';
     this.actionCalloutTimer = 0;
     this.pendingVfxEvents = [];
+    this.statusEffects = [];
     this.clearPools();
 
     this.expeditionMap = generateExpeditionMap(1);
@@ -481,6 +515,9 @@ export class PrismBreakerEngine {
       if (node) {
         this.expeditionMap.currentNodeId = node.id;
         node.visited = true;
+        const reg = getRegionForRow(node.row);
+        this.biomeIndex = reg.id;
+        this.regionName = reg.name;
       }
       this.loadCombatEncounter(directStage, isBossStage(directStage) ? 'boss' : 'combat', directStage);
       this.phase = 'playing';
@@ -492,6 +529,100 @@ export class PrismBreakerEngine {
     this.syncBodyState();
     this.pushHudSnapshot(true);
     this.renderCurrentScene();
+  }
+
+  public startTutorial(fromUserGesture = true): void {
+    if (fromUserGesture) {
+      this.audio.unlock();
+    }
+    this.clearInputs();
+    this.endlessArcade = false;
+    this.gameMode = 'expedition';
+    this.isTutorial = true;
+    this.tutorialStep = 1;
+    this.tutorialMoveAccum = 0;
+    this.tutorialLabel = '步骤 1/4：左右走位，点击左键或空格发球';
+    this.biomeIndex = 0;
+    this.regionName = '演武校准场';
+    this.activeAugments = {};
+    this.activeRelics = [];
+    this.activeCurses = [];
+    this.draftChoices = [];
+    this.expeditionMap = null;
+    this.score = 0;
+    this.stage = 1;
+    this.lives = 5;
+    this.maxLives = 5;
+    this.gold = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.parriesCount = 0;
+    this.bricksCleared = 0;
+    this.enemiesDefeated = 0;
+    this.bossesDefeated = 0;
+    this.shardsEarned = 0;
+    this.scoreBonusShards = 0;
+    this.runRank = 'A';
+    this.outcome = 'none';
+    this.screenShake.reset();
+    this.hitstopTimer = 0;
+    this.hitFlashScreen = 0;
+    this.popups = [];
+    this.stageAdvancePendingTimer = 0;
+    this.gameOverDelayTimer = 0;
+    this.pendingVfxEvents = [];
+    this.statusEffects = [];
+    this.clearPools();
+
+    this.modifiers = computeRunModifiers({}, this.metaState, [], 0, [], this.heroId);
+    this.paddle = this.createPaddle();
+    this.loadTutorialStep(1);
+    this.phase = 'playing';
+    this.needsStaticRepaint = true;
+    this.syncBodyState();
+    this.pushHudSnapshot(true);
+    this.renderCurrentScene();
+    this.getCanvas().focus();
+  }
+
+  public skipTutorial(): void {
+    if (!this.isTutorial) return;
+    this.isTutorial = false;
+    this.tutorialStep = 0;
+    this.returnToTitle();
+  }
+
+  private loadTutorialStep(step: number): void {
+    this.tutorialStep = step;
+    const layout = createTutorialLayout(step, this.nextId);
+    this.bricks = layout.bricks;
+    this.enemies = layout.enemies;
+    this.boss = null;
+    this.enemyProjectiles = [];
+    this.powerUps = [];
+    this.lasers = [];
+    this.paddle.x = ARENA_WIDTH / 2;
+    this.paddle.stunTimer = 0;
+    this.paddle.isCharging = false;
+    this.paddle.chargeRatio = 0;
+    this.chargeElapsed = 0;
+    this.balls = [this.createBall(true, 0)];
+
+    if (step === 1) {
+      this.tutorialLabel = '步骤 1/4：A/D 或鼠标移动，左键/空格发球';
+      this.stageBannerText = '演武 · 走位与发球';
+    } else if (step === 2) {
+      this.tutorialLabel = '步骤 2/4：光球落回时点击左键/空格，挥剑击碎 3 块石阵';
+      this.stageBannerText = '演武 · 挥剑接球';
+    } else if (step === 3) {
+      this.tutorialLabel = '步骤 3/4：长按左键/空格蓄力，重击破甲！';
+      this.stageBannerText = '演武 · 蓄力破甲';
+    } else {
+      this.tutorialLabel = '步骤 4/4：按右键/Shift 盾反或挥剑击败石像鬼';
+      this.stageBannerText = '演武 · 盾反破敌';
+    }
+    this.stageBannerTimer = 2.0;
+    this.audio.playPowerUp();
   }
 
   public selectMapNode(nodeId: string): void {
@@ -506,6 +637,9 @@ export class PrismBreakerEngine {
     this.expeditionMap.currentNodeId = node.id;
     node.visited = true;
     this.stage = node.row + 1;
+    const region = getRegionForRow(node.row);
+    this.biomeIndex = region.id;
+    this.regionName = region.name;
     this.endlessArcade = false;
     this.stageAdvancePendingTimer = 0;
 
@@ -652,6 +786,28 @@ export class PrismBreakerEngine {
     this.pushHudSnapshot(true);
   }
 
+  public grantRelic(relicId: RelicId): void {
+    if (this.activeRelics.includes(relicId)) return;
+    this.activeRelics = [...this.activeRelics, relicId];
+    this.recomputeModifiers();
+    this.pushHudSnapshot(true);
+  }
+
+  public applyStatusDebuff(id: StatusEffectId, duration?: number): void {
+    if (id === 'stunned') {
+      this.paddle.stunTimer = Math.max(this.paddle.stunTimer, duration ?? 0.9);
+      this.pushHudSnapshot(true);
+      return;
+    }
+    this.statusEffects = applyStatusEffect(this.statusEffects, id, duration);
+    const def = STATUS_EFFECT_MAP[id];
+    if (def) {
+      this.spawnParticles(this.paddle.x, this.paddle.y, def.accent, 10, 160);
+      this.showCallout(`${def.name} · ${def.effectSummary}！`);
+    }
+    this.pushHudSnapshot(true);
+  }
+
   public leaveShop(): void {
     if (this.phase !== 'shop') return;
     this.completeCurrentMapNode();
@@ -788,6 +944,9 @@ export class PrismBreakerEngine {
   public returnToTitle(): void {
     this.clearInputs();
     this.clearPools();
+    this.screenShake.reset();
+    this.hitstopTimer = 0;
+    this.hitFlashScreen = 0;
     this.phase = 'title';
     this.outcome = 'none';
     this.draftChoices = [];
@@ -851,6 +1010,7 @@ export class PrismBreakerEngine {
     this.powerUps = [];
     this.lasers = [];
     this.enemyProjectiles = [];
+    this.statusEffects = [];
     this.counterStrikeBonus = 0;
 
     this.paddle.baseWidth = Math.round(PADDLE_BASE_WIDTH * this.modifiers.paddleWidthScale);
@@ -894,6 +1054,7 @@ export class PrismBreakerEngine {
     this.enemyProjectiles = [];
     this.enemies = [];
     this.boss = null;
+    this.statusEffects = [];
     this.counterStrikeBonus = 0;
 
     this.paddle.baseWidth = Math.round(PADDLE_BASE_WIDTH * this.modifiers.paddleWidthScale);
@@ -938,8 +1099,8 @@ export class PrismBreakerEngine {
   }
 
   private loadTetrisEncounter(nodeTitle?: string, isElite = false): void {
-    const leftPiece = spawnSingleRandomTetromino(ARENA_TOP_RAIL + 32, this.siegeWave, this.nextId, Math.random, [0, 4]);
-    const rightPiece = spawnSingleRandomTetromino(ARENA_TOP_RAIL + 32, this.siegeWave, this.nextId, Math.random, [5, 9]);
+    const leftPiece = spawnSingleRandomTetromino(ARENA_TOP_RAIL + 32, this.siegeWave, this.nextId, Math.random, [0, 5]);
+    const rightPiece = spawnSingleRandomTetromino(ARENA_TOP_RAIL + 32, this.siegeWave, this.nextId, Math.random, [6, 11]);
     this.bricks = [...leftPiece.bricks, ...rightPiece.bricks];
     this.resetPaddleForArcadeMode();
     if (isElite) {
@@ -1163,8 +1324,16 @@ export class PrismBreakerEngine {
     const dt = Math.min(rawDt, 0.05);
     this.elapsedTime += dt;
 
-    this.trauma = Math.max(0, this.trauma - dt * 1.9);
+    this.screenShake.update(dt);
     this.hitFlashScreen = Math.max(0, this.hitFlashScreen - dt * 4.5);
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      const pop = this.popups[i];
+      pop.age += dt;
+      pop.yPct -= dt * 7.5;
+      if (pop.age >= pop.maxAge) {
+        this.popups.splice(i, 1);
+      }
+    }
     this.updateParticles(dt);
 
     if (this.phase === 'title') {
@@ -1187,6 +1356,9 @@ export class PrismBreakerEngine {
         isAttractMode: true,
         deathLineActive: false,
         deathLineDanger: 0,
+        biomeIndex: 0,
+        camKick: { x: 0, z: 0, roll: 0, fov: 0 },
+        shakeOffset: { x: 0, y: 0, z: 0, roll: 0, fov: 0 },
         vfxEvents: events,
       });
     } else {
@@ -1205,7 +1377,7 @@ export class PrismBreakerEngine {
             : 0;
         this.renderer.render({
           time: this.elapsedTime,
-          trauma: this.trauma,
+          trauma: this.screenShake.getTrauma(),
           hitFlashScreen: this.hitFlashScreen,
           heroId: this.heroId,
           paddle: this.paddle,
@@ -1220,6 +1392,9 @@ export class PrismBreakerEngine {
           isAttractMode: false,
           deathLineActive,
           deathLineDanger: danger,
+          biomeIndex: this.biomeIndex,
+          camKick: this.screenShake.getCameraKick(),
+          shakeOffset: this.screenShake.sampleShakeOffset(),
           vfxEvents: events,
         });
       }
@@ -1257,6 +1432,9 @@ export class PrismBreakerEngine {
         isAttractMode: true,
         deathLineActive: false,
         deathLineDanger: 0,
+        biomeIndex: 0,
+        camKick: { x: 0, z: 0, roll: 0, fov: 0 },
+        shakeOffset: { x: 0, y: 0, z: 0, roll: 0, fov: 0 },
         vfxEvents: events,
       });
     } else {
@@ -1268,7 +1446,7 @@ export class PrismBreakerEngine {
           : 0;
       this.renderer.render({
         time: this.elapsedTime,
-        trauma: this.trauma,
+        trauma: this.screenShake.getTrauma(),
         hitFlashScreen: this.hitFlashScreen,
         heroId: this.heroId,
         paddle: this.paddle,
@@ -1283,6 +1461,9 @@ export class PrismBreakerEngine {
         isAttractMode: false,
         deathLineActive,
         deathLineDanger: danger,
+        biomeIndex: this.biomeIndex,
+        camKick: this.screenShake.getCameraKick(),
+        shakeOffset: this.screenShake.sampleShakeOffset(),
         vfxEvents: events,
       });
     }
@@ -1337,6 +1518,10 @@ export class PrismBreakerEngine {
       if (this.gameOverDelayTimer <= 0) {
         this.phase = 'gameover';
         this.outcome = 'defeat';
+        const rankSummary = computeRunRankAndBonus(this.score, this.stage, 'defeat');
+        this.runRank = rankSummary.rank;
+        this.scoreBonusShards = this.isTutorial ? 0 : rankSummary.scoreBonusShards;
+        this.shardsEarned += this.scoreBonusShards;
         this.needsStaticRepaint = true;
         this.onRunEnd({
           shardsEarned: this.shardsEarned,
@@ -1352,8 +1537,19 @@ export class PrismBreakerEngine {
     this.paddle.hitFlash = Math.max(0, this.paddle.hitFlash - dt);
     this.paddle.squashX += (1 - this.paddle.squashX) * Math.min(1, dt * 16);
     this.paddle.squashY += (1 - this.paddle.squashY) * Math.min(1, dt * 16);
-    for (const b of this.bricks) b.hitFlash = Math.max(0, b.hitFlash - dt);
-    for (const e of this.enemies) e.hitFlash = Math.max(0, e.hitFlash - dt);
+    for (const ball of this.balls) {
+      if (ball.squash && ball.squash > 0) {
+        ball.squash = Math.max(0, ball.squash - dt * 6.5);
+      }
+    }
+    for (const b of this.bricks) {
+      b.hitFlash = Math.max(0, b.hitFlash - dt);
+      if (b.jolt && b.jolt > 0) b.jolt = Math.max(0, b.jolt - dt * 7.5);
+    }
+    for (const e of this.enemies) {
+      e.hitFlash = Math.max(0, e.hitFlash - dt);
+      if (e.jolt && e.jolt > 0) e.jolt = Math.max(0, e.jolt - dt * 7.0);
+    }
     if (this.boss) this.boss.hitFlash = Math.max(0, this.boss.hitFlash - dt);
 
     if (this.hitstopTimer > 0) {
@@ -1376,6 +1572,24 @@ export class PrismBreakerEngine {
     this.paddle.dashCooldown = Math.max(0, this.paddle.dashCooldown - dt);
     this.paddle.invulnTimer = Math.max(0, this.paddle.invulnTimer - dt);
 
+    if (this.statusEffects.length > 0) {
+      const stepped = stepStatusEffects(this.statusEffects, dt);
+      this.statusEffects = stepped.next;
+
+      if (stepped.burnTicks > 0 && !this.isTutorial && this.paddle.shieldTimer <= 0 && this.paddle.invulnTimer <= 0) {
+        for (let bt = 0; bt < stepped.burnTicks; bt++) {
+          this.triggerBurnTickDamage();
+        }
+      }
+
+      if (this.statusEffects.some((e) => e.id === 'frozen') && Math.random() < dt * 7) {
+        this.spawnParticles(this.paddle.x, this.paddle.y, '#78b8f0', 1, 75);
+      }
+      if (this.statusEffects.some((e) => e.id === 'burning') && Math.random() < dt * 9) {
+        this.spawnParticles(this.paddle.x, this.paddle.y, '#ef6c44', 1, 95);
+      }
+    }
+
     const blockHeld =
       this.heldKeys.has('ShiftLeft') ||
       this.heldKeys.has('ShiftRight') ||
@@ -1391,8 +1605,11 @@ export class PrismBreakerEngine {
     const moveLeft = this.heldKeys.has('ArrowLeft') || this.heldKeys.has('KeyA');
     const moveRight = this.heldKeys.has('ArrowRight') || this.heldKeys.has('KeyD');
     const prevPaddleX = this.paddle.x;
+    const statusMoveMult = computeStatusMoveMultiplier(this.statusEffects);
     const moveScale =
-      this.modifiers.moveSpeedScale * (this.paddle.blockActive && this.paddle.parryTimer <= 0 ? 0.62 : 1);
+      this.modifiers.moveSpeedScale *
+      statusMoveMult *
+      (this.paddle.blockActive && this.paddle.parryTimer <= 0 ? 0.62 : 1);
 
     if (this.paddle.dashTimer > 0) {
       this.paddle.x += this.paddle.dashDir * DASH_SPEED * dt;
@@ -1409,6 +1626,9 @@ export class PrismBreakerEngine {
     }
     clampPaddlePosition(this.paddle);
     this.paddle.vx = (this.paddle.x - prevPaddleX) / Math.max(0.0001, dt);
+    if (this.isTutorial && this.tutorialStep === 1) {
+      this.tutorialMoveAccum += Math.abs(this.paddle.x - prevPaddleX);
+    }
 
     const attackPressed = this.justPressedKeys.has('Space') || this.pointerJustClicked;
     const attackHeld = this.heldKeys.has('Space') || this.pointerDown;
@@ -1520,15 +1740,43 @@ export class PrismBreakerEngine {
       this.stepSiegeOrTetrisDescent(dt);
     }
 
-    // Stage Clear handling (draft / victory)
+    // Stage Clear / Tutorial Progression handling
     if (this.stageAdvancePendingTimer > 0) {
       this.stageAdvancePendingTimer -= dt;
       if (this.stageAdvancePendingTimer <= 0) {
+        if (this.isTutorial) {
+          if (this.tutorialStep < 4) {
+            this.loadTutorialStep(this.tutorialStep + 1);
+            this.pushHudSnapshot(true);
+          } else {
+            this.isTutorial = false;
+            this.phase = 'victory';
+            this.outcome = 'victory';
+            this.runRank = 'S';
+            this.scoreBonusShards = 0;
+            this.shardsEarned = 40;
+            this.onRunEnd({
+              shardsEarned: this.shardsEarned,
+              stage: 1,
+              bossesDefeated: 0,
+            });
+            this.clearInputs();
+            this.needsStaticRepaint = true;
+            this.syncBodyState();
+            this.pushHudSnapshot(true);
+          }
+          return;
+        }
+
         const currentNode = getNodeById(this.expeditionMap, this.expeditionMap?.currentNodeId ?? null);
         if (this.boss || currentNode?.type === 'boss') {
           this.completeCurrentMapNode();
           this.phase = 'victory';
           this.outcome = 'victory';
+          const rankSummary = computeRunRankAndBonus(this.score, this.stage, 'victory');
+          this.runRank = rankSummary.rank;
+          this.scoreBonusShards = rankSummary.scoreBonusShards;
+          this.shardsEarned += this.scoreBonusShards;
           this.onRunEnd({
             shardsEarned: this.shardsEarned,
             stage: this.stage,
@@ -1561,7 +1809,16 @@ export class PrismBreakerEngine {
     }
 
     let stageCleared = false;
-    if (this.gameMode === 'expedition') {
+    if (this.isTutorial) {
+      if (this.tutorialStep === 1) {
+        const ballLaunched = this.balls.some((b) => !b.stuckToPaddle);
+        stageCleared = this.tutorialMoveAccum >= 60 && ballLaunched;
+      } else if (this.tutorialStep === 2 || this.tutorialStep === 3) {
+        stageCleared = countRemainingClearableBricks(this.bricks) === 0;
+      } else {
+        stageCleared = this.enemies.every((e) => e.dying) && this.enemies.length === 0;
+      }
+    } else if (this.gameMode === 'expedition') {
       const activeMonstersLeft = this.enemies.some((e) => !e.dying);
       stageCleared = this.boss
         ? !this.boss.active
@@ -1572,6 +1829,14 @@ export class PrismBreakerEngine {
 
     if (stageCleared) {
       this.audio.playStageClear();
+      if (this.isTutorial) {
+        this.stageAdvancePendingTimer = 0.55;
+        this.stageBannerText = this.tutorialStep < 4 ? '演武推进' : '演武通关！收获 +40 星髓';
+        this.stageBannerTimer = 0.85;
+        this.pushHudSnapshot(true);
+        return;
+      }
+
       const currentNode = getNodeById(this.expeditionMap, this.expeditionMap?.currentNodeId ?? null);
       const isElite = currentNode?.type === 'elite';
       this.awardShards(this.boss ? 45 : isElite ? 28 : 16);
@@ -1633,8 +1898,8 @@ export class PrismBreakerEngine {
         if (activeTetrominoIds.size < 4) {
           const laneRanges: Array<[number, number]> = [
             [0, 3],
-            [3, 6],
-            [6, 9],
+            [4, 7],
+            [8, 11],
           ];
           const range = laneRanges[this.tetrisLaneCursor % laneRanges.length];
           this.tetrisLaneCursor++;
@@ -1768,15 +2033,17 @@ export class PrismBreakerEngine {
 
         const wallRes = applyWallCollisions(ball, shieldActive);
         if (wallRes.hitWall) {
+          ball.squash = 0.72;
           this.audio.playWallHit();
-          this.spawnParticles(ball.x, ball.y, '#b08954', 4, 150);
+          this.spawnParticles(ball.x, ball.y, '#b08954', 5, 165);
           this.emitVfx('shatter', ball.x, ball.y, '#b08954', 0.55);
         } else if (wallRes.hitShield) {
           ball.rallyCount = 0;
+          ball.squash = 0.9;
           this.audio.playBlock();
-          this.spawnParticles(ball.x, ball.y, '#9d6bc9', 10, 220);
-          this.emitVfx('parry', ball.x, ball.y, '#9d6bc9', 0.9);
-          this.addTrauma(0.18);
+          this.spawnParticles(ball.x, ball.y, '#9d6bc9', 12, 230);
+          this.emitVfx('parry', ball.x, ball.y, '#9d6bc9', 0.95);
+          this.addTrauma(0.22);
         } else if (wallRes.lost) {
           lost = true;
           break;
@@ -1785,37 +2052,45 @@ export class PrismBreakerEngine {
         const catchRes = attemptActivePaddleCatch(ball, this.paddle, this.modifiers.maxRallyStacks, true);
         if (catchRes.caught) {
           this.combo = 0;
-          this.paddle.squashX = 1.22;
-          this.paddle.squashY = 0.72;
-          this.paddle.hitFlash = 0.08;
+          this.paddle.squashX = 1.28;
+          this.paddle.squashY = 0.68;
+          this.paddle.hitFlash = 0.09;
           this.audio.playPaddleHit(ball.rallyCount, ball.charged);
+          this.addCameraKick(
+            (ball.x - ARENA_WIDTH * 0.5) * 0.00045,
+            catchRes.mode === 'charged' ? 0.54 : 0.25,
+            catchRes.mode === 'charged' ? (Math.random() < 0.5 ? 0.02 : -0.02) : 0,
+            catchRes.mode === 'charged' ? 1.9 : 0.75
+          );
           if (catchRes.mode === 'charged') {
-            this.showCallout(`蓄力重击 ${Math.round(catchRes.chargeRatio * 100)}% · 威力 ${catchRes.damageMultiplier}x`);
-            this.spawnParticles(ball.x, this.paddle.y, '#fde047', 18, 280);
-            this.emitVfx('parry', ball.x, this.paddle.y, '#fde047', 1.2);
-            this.addTrauma(0.32);
+            this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
+            this.showCallout(`蓄力重击 ${Math.round(catchRes.chargeRatio * 100)}% · 破甲冲击`);
+            this.spawnParticles(ball.x, this.paddle.y, '#fde047', 22, 310);
+            this.emitVfx('parry', ball.x, this.paddle.y, '#fde047', 1.3);
+            this.addTrauma(0.38);
           } else if (catchRes.mode === 'strike') {
+            this.hitstopTimer = Math.max(this.hitstopTimer, 0.024);
             if (this.heroId === 'duelist' && ball.rallyCount >= 3) {
-              ball.strikeDamageMult = Math.max(2, (ball.strikeDamageMult ?? 2) + 1);
-              this.showCallout(`瞬步连斩 · ${ball.rallyCount}阶暴击！`);
+              ball.strikeDamageMult = Math.max(2, (ball.strikeDamageMult ?? 2) + 0.5);
+              this.showCallout(`瞬步连斩 · ${ball.rallyCount}阶暴击`);
             } else if (ball.rallyCount >= 2) {
-              this.showCallout(`主动挥击 · ${ball.rallyCount}阶双倍力度！`);
+              this.showCallout(`主动挥击 · ${ball.rallyCount}阶爆发`);
             } else {
-              this.showCallout('挥剑接球 · 力度翻倍！');
+              this.showCallout('挥剑接球 · 剑气增幅');
             }
             this.spawnParticles(
               ball.x,
               this.paddle.y,
               ball.rallyCount >= 3 ? '#e6512e' : '#e09f3e',
-              10 + ball.rallyCount,
-              210
+              12 + ball.rallyCount,
+              230
             );
-            this.emitVfx('slash', ball.x, this.paddle.y - 6, ball.rallyCount >= 3 ? '#e6512e' : '#e09f3e', 2.3);
-            this.addTrauma(0.16);
+            this.emitVfx('slash', ball.x, this.paddle.y - 6, ball.rallyCount >= 3 ? '#e6512e' : '#e09f3e', 2.6);
+            this.addTrauma(0.2);
           } else {
             this.showCallout('重盾挡回');
             this.audio.playBlock();
-            this.spawnParticles(ball.x, this.paddle.y, '#719ac7', 8, 170);
+            this.spawnParticles(ball.x, this.paddle.y, '#719ac7', 10, 185);
           }
         } else if (catchRes.mode === 'unswung' && this.unswungCueCooldown <= 0) {
           this.unswungCueCooldown = 1.05;
@@ -1829,22 +2104,26 @@ export class PrismBreakerEngine {
             if (proj.deflected) continue;
             if (Math.hypot(ball.x - proj.x, ball.y - proj.y) <= ball.radius + proj.radius + 4) {
               this.enemyProjectiles.splice(pi, 1);
-              this.spawnParticles(proj.x, proj.y, '#fde047', 10, 200);
+              this.spawnParticles(proj.x, proj.y, '#fde047', 12, 220);
               this.addScore(40);
             }
           }
         }
 
-        const rallyBonus = Math.floor((ball.rallyCount ?? 0) / this.modifiers.rallyDamageInterval);
-        const strikeBonus = this.counterStrikeBonus > 0 ? this.counterStrikeBonus : 0;
         const calcBallDmg = () => {
-          const swingMult = ball.strikeDamageMult ?? 1;
-          const base =
-            (ball.charged
-              ? 1 + this.modifiers.chargedBonusDamage + rallyBonus
-              : 1 + rallyBonus + this.modifiers.strikeDamageBonus + Math.floor(this.forgeBonusDamage / 2)) +
-            strikeBonus;
-          return base * swingMult;
+          const isCrit = Math.random() < this.modifiers.critChance;
+          const damage = computeBallStrikeDamage({
+            charged: ball.charged,
+            strikeDamageMult: ball.strikeDamageMult ?? 1,
+            rallyCount: ball.rallyCount ?? 0,
+            rallyDamageInterval: this.modifiers.rallyDamageInterval,
+            chargedBonusDamage: this.modifiers.chargedBonusDamage,
+            strikeDamageBonus: this.modifiers.strikeDamageBonus,
+            forgeBonusDamage: this.forgeBonusDamage,
+            counterStrikeBonus: this.counterStrikeBonus,
+            isCrit,
+          });
+          return { damage, isCrit };
         };
 
         // Bricks collision
@@ -1868,15 +2147,22 @@ export class PrismBreakerEngine {
               if (hit.normalY !== 0) ball.vy = Math.abs(ball.vy) * hit.normalY;
               enforceMinimumVerticalVelocity(ball);
             }
-            const baseDmg = calcBallDmg();
-            const crit = Math.random() < this.modifiers.critChance ? 2 : 1;
+            ball.squash = 0.95;
+            const { damage, isCrit } = calcBallDmg();
             const wasCharged = ball.charged;
-            this.damageBrick(brick, ball.x, ball.y, baseDmg * crit, wasCharged);
+            this.damageBrick(brick, ball.x, ball.y, damage, wasCharged, isCrit);
             if (wasCharged && (this.heroId === 'vanguard' || this.modifiers.crimsonCleave)) {
               for (const splashTarget of findExplosiveChainTargets(brick, this.bricks, 88)) {
-                this.damageBrick(splashTarget, splashTarget.x + splashTarget.width * 0.5, splashTarget.y + splashTarget.height * 0.5, 2, false);
+                this.damageBrick(
+                  splashTarget,
+                  splashTarget.x + splashTarget.width * 0.5,
+                  splashTarget.y + splashTarget.height * 0.5,
+                  2,
+                  false,
+                  false
+                );
               }
-              this.emitVfx('explosion', ball.x, ball.y, '#de5b5b', 0.95);
+              this.emitVfx('explosion', ball.x, ball.y, '#de5b5b', 1.05);
             }
             ball.charged = false;
             ball.strikeDamageMult = 1;
@@ -1901,9 +2187,9 @@ export class PrismBreakerEngine {
             if (hit.normalX !== 0) ball.vx = Math.abs(ball.vx) * hit.normalX;
             if (hit.normalY !== 0) ball.vy = Math.abs(ball.vy) * hit.normalY;
             enforceMinimumVerticalVelocity(ball);
-            const baseDmg = calcBallDmg();
-            const crit = Math.random() < this.modifiers.critChance ? 2 : 1;
-            this.damageEnemy(enemy, baseDmg * crit, ball.x, ball.y);
+            ball.squash = 1.05;
+            const { damage, isCrit } = calcBallDmg();
+            this.damageEnemy(enemy, damage, ball.x, ball.y, isCrit);
             ball.charged = false;
             ball.strikeDamageMult = 1;
             this.counterStrikeBonus = 0;
@@ -1927,9 +2213,9 @@ export class PrismBreakerEngine {
             if (hit.normalX !== 0) ball.vx = Math.abs(ball.vx) * hit.normalX;
             if (hit.normalY !== 0) ball.vy = Math.abs(ball.vy) * hit.normalY;
             enforceMinimumVerticalVelocity(ball);
-            const baseDmg = calcBallDmg();
-            const crit = Math.random() < this.modifiers.critChance ? 2 : 1;
-            this.damageBoss(baseDmg * crit, ball.x, ball.y);
+            ball.squash = 1.1;
+            const { damage, isCrit } = calcBallDmg();
+            this.damageBoss(damage, ball.x, ball.y, isCrit, ball.charged);
             ball.charged = false;
             ball.strikeDamageMult = 1;
             this.counterStrikeBonus = 0;
@@ -1943,6 +2229,12 @@ export class PrismBreakerEngine {
     }
 
     if (this.balls.length === 0 && this.stageAdvancePendingTimer <= 0 && this.gameOverDelayTimer <= 0) {
+      if (this.isTutorial) {
+        this.showCallout('演武保护 · 光球已重新充能');
+        this.balls = [this.createBall(true, 0)];
+        this.pushHudSnapshot(true);
+        return;
+      }
       const curse = rollRandomCurse(this.activeCurses);
       this.activeCurses = [...this.activeCurses, curse.id];
       this.recomputeModifiers();
@@ -1953,7 +2245,14 @@ export class PrismBreakerEngine {
     }
   }
 
-  private damageBrick(brick: Brick, hitX: number, hitY: number, dmg = 1, canBreakSteel = false): void {
+  private damageBrick(
+    brick: Brick,
+    hitX: number,
+    hitY: number,
+    dmg = 1,
+    canBreakSteel = false,
+    isCrit = false
+  ): void {
     if (brick.kind === 'steel') {
       const heroCanBreakSteel =
         this.activeRelics.includes('shatter_maul') ||
@@ -1961,29 +2260,65 @@ export class PrismBreakerEngine {
         this.modifiers.crimsonCleave;
       if (canBreakSteel && heroCanBreakSteel) {
         brick.hp = 0;
-        this.destroyBrick(brick);
+        this.spawnPopup(hitX, hitY, '破铁!', '#fde047', true);
+        this.destroyBrick(brick, false, isCrit, dmg, true);
         return;
       }
       brick.hitFlash = 0.08;
+      brick.jolt = 0.4;
       this.audio.playWallHit();
-      this.spawnParticles(hitX, hitY, '#94a3b8', 5, 160);
+      this.spawnParticles(hitX, hitY, '#94a3b8', 6, 175);
+      this.spawnPopup(hitX, hitY, '坚铁', '#cbd5e1', false);
+      this.screenShake.triggerHitShake({
+        target: 'steel',
+        damage: dmg,
+        hitX,
+        hitY,
+        isCrit,
+        isCharged: canBreakSteel,
+        combo: this.combo,
+        destroyed: false,
+      });
       return;
     }
 
     brick.hp -= dmg;
-    brick.hitFlash = 0.07;
+    brick.hitFlash = 0.08;
+    brick.jolt = isCrit ? 1.0 : dmg >= 3 ? 0.85 : 0.6;
+    this.spawnPopup(
+      hitX,
+      hitY,
+      `-${dmg}${isCrit ? '!' : ''}`,
+      isCrit ? '#fde047' : dmg >= 3 ? '#fbbf24' : '#f8fafc',
+      isCrit
+    );
 
     if (brick.hp > 0) {
       this.audio.playBrickBreak(this.combo, true, brick.kind);
-      this.spawnParticles(hitX, hitY, dmg > 1 ? '#e09f3e' : brick.color, 6, 175);
-      this.addTrauma(0.08);
+      this.spawnParticles(hitX, hitY, dmg > 1 ? '#e09f3e' : brick.color, 8, 200);
+      this.screenShake.triggerHitShake({
+        target: 'brick',
+        damage: dmg,
+        hitX,
+        hitY,
+        isCrit,
+        isCharged: canBreakSteel,
+        combo: this.combo,
+        destroyed: false,
+      });
       return;
     }
 
-    this.destroyBrick(brick);
+    this.destroyBrick(brick, false, isCrit, dmg, canBreakSteel);
   }
 
-  private destroyBrick(brick: Brick, fromChain = false): void {
+  private destroyBrick(
+    brick: Brick,
+    fromChain = false,
+    isCrit = false,
+    dmg = 1,
+    isCharged = false
+  ): void {
     if (brick.dying) return;
     brick.dying = true;
     brick.deathTimer = 0.14;
@@ -2019,11 +2354,21 @@ export class PrismBreakerEngine {
 
     if (brick.kind === 'explosive' || triggerVolatile) {
       this.audio.playExplosion();
-      this.spawnParticles(cx, cy, '#ea580c', 24, 340);
-      this.emitVfx('explosion', cx, cy, '#ea580c', 1.15);
-      this.addTrauma(0.45);
-      this.hitstopTimer = Math.max(this.hitstopTimer, 0.045);
-      this.hitFlashScreen = 0.4;
+      this.spawnParticles(cx, cy, '#ea580c', 28, 370);
+      this.emitVfx('explosion', cx, cy, '#ea580c', 1.25);
+      this.screenShake.triggerHitShake({
+        target: 'explosion',
+        damage: dmg,
+        hitX: cx,
+        hitY: cy,
+        isCrit,
+        isCharged,
+        combo: this.combo,
+        destroyed: true,
+        fromChain,
+      });
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.068);
+      this.hitFlashScreen = 0.42;
 
       if (this.gameMode === 'siege' || this.gameMode === 'tetris') {
         pushBricksUp(this.bricks, 14);
@@ -2032,7 +2377,7 @@ export class PrismBreakerEngine {
       const chainTargets = findExplosiveChainTargets(brick, this.bricks, 114);
       for (const target of chainTargets) {
         target.hp = 0;
-        this.destroyBrick(target, true);
+        this.destroyBrick(target, true, false, dmg, false);
       }
       for (const e of this.enemies) {
         if (!e.dying && Math.hypot(e.x - cx, e.y - cy) <= 125) {
@@ -2041,9 +2386,22 @@ export class PrismBreakerEngine {
       }
     } else {
       this.audio.playBrickBreak(this.combo, false, brick.kind);
-      this.spawnParticles(cx, cy, brick.color, 12, 230);
-      this.emitVfx('shatter', cx, cy, brick.color, 1.0);
-      this.addTrauma(0.14);
+      this.spawnParticles(cx, cy, brick.color, 14, 260);
+      this.emitVfx('shatter', cx, cy, brick.color, isCrit ? 1.3 : 1.08);
+      this.screenShake.triggerHitShake({
+        target: brick.kind === 'steel' ? 'steel' : 'brick',
+        damage: dmg,
+        hitX: cx,
+        hitY: cy,
+        isCrit,
+        isCharged,
+        combo: this.combo,
+        destroyed: true,
+        fromChain,
+      });
+      if (!fromChain) {
+        this.hitstopTimer = Math.max(this.hitstopTimer, isCrit ? 0.044 : 0.03);
+      }
     }
 
     // Siege / Tetris wave & full-Tetromino clear rewards
@@ -2127,11 +2485,26 @@ export class PrismBreakerEngine {
     this.showCallout('雷鸣棱镜降雷！');
   }
 
-  private damageEnemy(enemy: EnemyEntity, dmg: number, hitX: number, hitY: number): void {
+  private damageEnemy(
+    enemy: EnemyEntity,
+    dmg: number,
+    hitX: number,
+    hitY: number,
+    isCrit = false
+  ): void {
     if (enemy.dying) return;
     enemy.hp -= dmg;
-    enemy.hitFlash = 0.1;
-    this.spawnParticles(hitX, hitY, '#d9534f', 10, 210);
+    enemy.hitFlash = 0.11;
+    enemy.jolt = isCrit ? 1.15 : 0.78;
+    this.spawnParticles(hitX, hitY, '#d9534f', 12, 240);
+    this.emitVfx('shatter', hitX, hitY, isCrit ? '#fde047' : '#d9534f', isCrit ? 1.35 : 1.0);
+    this.spawnPopup(
+      hitX,
+      hitY,
+      `-${dmg}${isCrit ? '!' : ''}`,
+      isCrit ? '#fde047' : '#fca5a5',
+      isCrit
+    );
 
     if (enemy.hp <= 0) {
       enemy.dying = true;
@@ -2141,8 +2514,18 @@ export class PrismBreakerEngine {
       this.addGold(16);
       this.awardShards(6);
       this.audio.playExplosion();
-      this.spawnParticles(enemy.x, enemy.y, '#e09f3e', 20, 280);
-      this.addTrauma(0.32);
+      this.spawnParticles(enemy.x, enemy.y, '#e09f3e', 24, 320);
+      this.emitVfx('explosion', enemy.x, enemy.y, '#e09f3e', 1.25);
+      this.screenShake.triggerHitShake({
+        target: 'enemy',
+        damage: dmg,
+        hitX,
+        hitY,
+        isCrit,
+        combo: this.combo,
+        killed: true,
+      });
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.068);
 
       if (this.enemiesDefeated % 2 === 0 && this.activeRelics.includes('crimson_chalice')) {
         this.lives = Math.min(this.maxLives, this.lives + 1);
@@ -2150,7 +2533,16 @@ export class PrismBreakerEngine {
       }
     } else {
       this.audio.playBossHit();
-      this.addTrauma(0.14);
+      this.screenShake.triggerHitShake({
+        target: 'enemy',
+        damage: dmg,
+        hitX,
+        hitY,
+        isCrit,
+        combo: this.combo,
+        killed: false,
+      });
+      this.hitstopTimer = Math.max(this.hitstopTimer, isCrit ? 0.048 : 0.032);
     }
     this.pushHudSnapshot(true);
   }
@@ -2180,6 +2572,7 @@ export class PrismBreakerEngine {
             radius: 8,
             deflected: false,
             damage: 1,
+            inflictsStatus: 'burning',
           });
           this.audio.playBossTelegraph();
         } else if (e.kind === 'obelisk') {
@@ -2193,6 +2586,7 @@ export class PrismBreakerEngine {
               radius: 8,
               deflected: false,
               damage: 1,
+              inflictsStatus: 'frozen',
             });
           }
           this.audio.playBossTelegraph();
@@ -2225,11 +2619,12 @@ export class PrismBreakerEngine {
             this.paddle.swingTimer = 0.16;
             this.audio.playBlock();
             this.spawnParticles(e.x, this.paddle.y, '#93c5fd', 14, 210);
-            this.showCallout(this.paddle.blockActive ? '重盾格挡冲锋！' : '荆棘自动格挡！');
+            this.showCallout(this.paddle.blockActive ? '举盾挡下冲锋！' : '荆棘护甲反震！');
             this.triggerCounterGuardIfOwned();
           } else {
             e.vy = -360;
-            this.handlePlayerHit('遭到幽影狼骑撞击！');
+            this.handlePlayerHit('被狼骑撞伤！');
+            this.applyStatusDebuff('frozen');
           }
         }
       }
@@ -2342,15 +2737,15 @@ export class PrismBreakerEngine {
     switch (kind) {
       case 'multiball':
         this.balls = spawnMultiBalls(this.balls, this.nextId);
-        this.showCallout('多重星核裂变！');
+        this.showCallout('星核裂变！');
         break;
       case 'laser':
         this.paddle.laserTimer = LASER_DURATION * durScale;
-        this.showCallout('连弩剑气展开！');
+        this.showCallout('连弩齐射开启！');
         break;
       case 'wide':
         this.paddle.wideTimer = WIDE_DURATION * durScale;
-        this.showCallout('巨型鸡腿！体格变宽 (注意易受弹幕攻击)');
+        this.showCallout('巨盾展开！护盘加宽');
         break;
       case 'shield':
         this.paddle.shieldTimer = SHIELD_DURATION * durScale;
@@ -2358,7 +2753,7 @@ export class PrismBreakerEngine {
         break;
       case 'life':
         this.lives = Math.min(this.maxLives, this.lives + 1);
-        this.showCallout('圣火修复 +1 生命！');
+        this.showCallout('圣火愈伤 +1 生命');
         break;
     }
 
@@ -2402,6 +2797,7 @@ export class PrismBreakerEngine {
               radius: 8,
               deflected: false,
               damage: 1,
+              inflictsStatus: 'frozen',
             });
           }
         } else if (boss.pattern === 'barrage') {
@@ -2417,6 +2813,7 @@ export class PrismBreakerEngine {
               radius: 9,
               deflected: false,
               damage: 1,
+              inflictsStatus: 'burning',
             });
           }
         } else if (boss.pattern === 'barrier') {
@@ -2570,10 +2967,13 @@ export class PrismBreakerEngine {
           this.paddle.swingTimer = 0.14;
           this.spawnParticles(p.x, p.y, '#93c5fd', 14, 220);
           this.addTrauma(0.14);
-          this.showCallout(this.paddle.blockActive ? '举盾格挡成功！' : '荆棘战甲自动格挡！');
+          this.showCallout(this.paddle.blockActive ? '举盾格挡！' : '荆棘格挡！');
           this.triggerCounterGuardIfOwned();
         } else {
-          this.handlePlayerHit('被怪物弹幕击中！');
+          this.handlePlayerHit('中弹受创！');
+          if (p.inflictsStatus) {
+            this.applyStatusDebuff(p.inflictsStatus);
+          }
         }
         this.enemyProjectiles.splice(i, 1);
       }
@@ -2595,15 +2995,28 @@ export class PrismBreakerEngine {
     this.audio.playLaser();
   }
 
-  private damageBoss(dmg: number, hitX: number, hitY: number): void {
+  private damageBoss(
+    dmg: number,
+    hitX: number,
+    hitY: number,
+    isCrit = false,
+    isCharged = false
+  ): void {
     const boss = this.boss;
     if (!boss || !boss.active || boss.dying) return;
 
     boss.hp = Math.max(0, boss.hp - dmg);
-    boss.hitFlash = 0.08;
+    boss.hitFlash = 0.09;
     this.addScore(Math.round(180 * this.modifiers.scoreMultiplier));
-    this.spawnParticles(hitX, hitY, dmg > 1 ? '#fde047' : '#e09f3e', 12, 230);
+    this.spawnParticles(hitX, hitY, dmg > 1 ? '#fde047' : '#e09f3e', 14, 260);
     this.emitVfx('boss_hit', hitX, hitY, dmg > 1 ? '#fde047' : '#e09f3e');
+    this.spawnPopup(
+      hitX,
+      hitY,
+      `-${dmg}${isCrit ? '!' : ''}`,
+      isCrit ? '#fde047' : '#fbbf24',
+      isCrit
+    );
 
     if (boss.hp <= 0) {
       boss.dying = true;
@@ -2614,21 +3027,78 @@ export class PrismBreakerEngine {
       this.awardShards(28 * boss.tier);
       this.addGold(80);
       this.audio.playExplosion();
-      this.emitVfx('explosion', boss.x, boss.y, '#ea580c', 1.6);
-      this.addTrauma(0.85);
-      this.hitstopTimer = 0.065;
+      this.emitVfx('explosion', boss.x, boss.y, '#ea580c', 1.75);
+      this.screenShake.triggerHitShake({
+        target: 'boss',
+        damage: dmg,
+        hitX,
+        hitY,
+        isCrit,
+        isCharged,
+        combo: this.combo,
+        killed: true,
+      });
+      this.hitstopTimer = 0.09;
       this.hitFlashScreen = 0.65;
       this.enemyProjectiles = [];
     } else {
       this.audio.playBossHit();
-      this.addTrauma(0.18);
-      this.hitstopTimer = 0.025;
+      this.screenShake.triggerHitShake({
+        target: 'boss',
+        damage: dmg,
+        hitX,
+        hitY,
+        isCrit,
+        isCharged,
+        combo: this.combo,
+        killed: false,
+      });
+      this.hitstopTimer = Math.max(this.hitstopTimer, isCrit ? 0.052 : 0.036);
     }
 
     this.pushHudSnapshot(true);
   }
 
+  private triggerBurnTickDamage(): void {
+    if (this.lives <= 0 || this.gameOverDelayTimer > 0) return;
+    this.lives -= 1;
+    this.audio.playLifeLost();
+    this.addTrauma(0.28);
+    this.hitFlashScreen = 0.25;
+    this.paddle.hitFlash = 0.12;
+    this.spawnParticles(this.paddle.x, this.paddle.y, '#ef6c44', 14, 200);
+    this.spawnPopup(this.paddle.x, this.paddle.y - 24, '-1 灼烧', '#ef6c44', true);
+    this.showCallout('灼烧发作 · 生命 -1！');
+
+    if (this.lives <= 0) {
+      if (!this.undyingUsed && this.activeRelics.includes('undying_sigil')) {
+        this.undyingUsed = true;
+        this.lives = 2;
+        this.statusEffects = [];
+        this.paddle.shieldTimer = Math.max(this.paddle.shieldTimer, 8);
+        this.showCallout('不屈残契触发 · 死里逃生！');
+      } else {
+        this.lives = 0;
+        this.statusEffects = [];
+        this.paddle.laserTimer = 0;
+        this.paddle.wideTimer = 0;
+        this.enemyProjectiles = [];
+        this.gameOverDelayTimer = 0.55;
+      }
+    }
+    this.pushHudSnapshot(true);
+  }
+
   private handlePlayerHit(reasonText: string, isCurse = false): void {
+    if (this.isTutorial) {
+      this.audio.playBlock();
+      this.addTrauma(0.2);
+      this.paddle.hitFlash = 0.12;
+      this.showCallout('演武保护 · 按【右键/Shift】可盾反格挡弹幕');
+      this.pushHudSnapshot(true);
+      return;
+    }
+
     this.lives -= 1;
     this.combo = 0;
     if (isCurse) {
@@ -2643,7 +3113,7 @@ export class PrismBreakerEngine {
 
     if (this.paddle.wideTimer > 0) {
       this.paddle.wideTimer = 0;
-      this.showCallout(`${reasonText} · 吃撑受击被打散！`);
+      this.showCallout(`${reasonText} · 巨盾碎裂！`);
     } else {
       this.showCallout(reasonText);
     }
@@ -2692,7 +3162,34 @@ export class PrismBreakerEngine {
   }
 
   private addTrauma(amount: number): void {
-    this.trauma = Math.min(1, this.trauma + amount);
+    this.screenShake.addTrauma(amount);
+  }
+
+  private addCameraKick(dx: number, dz: number, roll = 0, fovKick = 0): void {
+    this.screenShake.addCameraKick(dx, dz, roll, fovKick);
+  }
+
+  private spawnPopup(
+    logicalX: number,
+    logicalY: number,
+    text: string,
+    color: string,
+    isCrit = false
+  ): void {
+    const pos = this.renderer.worldToScreenPct(logicalX, logicalY, 0.9);
+    this.popups.push({
+      id: this.nextId(),
+      xPct: pos.xPct + (Math.random() - 0.5) * 2.4,
+      yPct: pos.yPct,
+      text,
+      color,
+      isCrit,
+      age: 0,
+      maxAge: isCrit ? 0.85 : 0.65,
+    });
+    if (this.popups.length > 10) {
+      this.popups.shift();
+    }
   }
 
   private spawnParticles(x: number, y: number, color: string, count: number, maxSpeed: number): void {
@@ -2772,19 +3269,36 @@ export class PrismBreakerEngine {
     const eliteMaxHp = Math.round(activeElites.reduce((sum, e) => sum + e.maxHp, 0));
     const chargeRatioQ = Number(this.paddle.chargeRatio.toFixed(2));
 
-    const key = `${this.phase}|${this.heroId}|${this.gameMode}|${this.siegeWave}|${this.tetrisClearedCount}|${this.encounterGoalCurrent}|${this.encounterGoalTarget}|${this.lineMarginPx}|${score}|${bestScore}|${this.stage}|${this.lives}|${this.gold}|${this.combo}|${maxBallRally}|${this.parriesCount}|${this.shardsEarned}|${isBoss}|${bossHp}|${isEliteEncounter}|${eliteHp}|${chargeRatioQ}|${this.paddle.isCharging}|${laserQ}|${wideQ}|${shieldQ}|${parryCdQ}|${blockActive}|${dashCdQ}|${ballStuck}|${bannerVisible}|${calloutVisible}|${this.actionCalloutText}|${this.outcome}|${augKey}|${this.activeRelics.join(',')}|${this.activeCurses.join(',')}|${this.draftChoices.length}|${this.activeEvent?.id ?? ''}|${this.activeEvent?.resolvedText ?? ''}|${this.shopItems.map((s) => s.sold).join(',')}|${this.campfireDone}`;
+    const effectiveStatuses: ActiveStatusEffect[] = this.statusEffects.map((e) => ({
+      ...e,
+      remaining: Math.ceil(e.remaining * 10) / 10,
+      tickTimer: Math.ceil(e.tickTimer * 10) / 10,
+    }));
+    if (this.paddle.stunTimer > 0 && !effectiveStatuses.some((e) => e.id === 'stunned')) {
+      effectiveStatuses.push({
+        id: 'stunned',
+        remaining: Math.ceil(this.paddle.stunTimer * 10) / 10,
+        duration: Math.max(0.9, this.paddle.stunTimer),
+        tickTimer: 0,
+      });
+    }
+    const statusKey = effectiveStatuses.map((s) => `${s.id}:${s.remaining}:${s.tickTimer}`).join(',');
+
+    const popupKey = this.popups.map((pop) => `${pop.id}:${Math.round(pop.yPct)}`).join(',');
+    const key = `${this.phase}|${this.heroId}|${this.gameMode}|${this.biomeIndex}|${this.isTutorial}|${this.tutorialStep}|${this.siegeWave}|${this.tetrisClearedCount}|${this.encounterGoalCurrent}|${this.encounterGoalTarget}|${this.lineMarginPx}|${score}|${bestScore}|${this.stage}|${this.lives}|${this.gold}|${this.combo}|${maxBallRally}|${this.parriesCount}|${this.shardsEarned}|${this.scoreBonusShards}|${this.runRank}|${isBoss}|${bossHp}|${isEliteEncounter}|${eliteHp}|${chargeRatioQ}|${this.paddle.isCharging}|${laserQ}|${wideQ}|${shieldQ}|${parryCdQ}|${blockActive}|${dashCdQ}|${ballStuck}|${bannerVisible}|${calloutVisible}|${this.actionCalloutText}|${this.outcome}|${augKey}|${this.activeRelics.join(',')}|${this.activeCurses.join(',')}|${this.draftChoices.length}|${this.activeEvent?.id ?? ''}|${this.activeEvent?.resolvedText ?? ''}|${this.shopItems.map((s) => s.sold).join(',')}|${this.campfireDone}|${statusKey}|${popupKey}`;
     if (!force && key === this.lastHudKey) {
       return;
     }
     this.lastHudKey = key;
 
-    const modeNodeTitle =
-      currentNode?.title ??
-      (this.gameMode === 'siege'
-        ? `绝境压境`
-        : this.gameMode === 'tetris'
-          ? `方块降临`
-          : `第 ${this.stage} 层`);
+    const modeNodeTitle = this.isTutorial
+      ? '演武教学试炼'
+      : currentNode?.title ??
+        (this.gameMode === 'siege'
+          ? `绝境压境`
+          : this.gameMode === 'tetris'
+            ? `方块降临`
+            : `第 ${this.stage} 层`);
 
     this.onHudChange({
       phase: this.phase,
@@ -2793,6 +3307,22 @@ export class PrismBreakerEngine {
       stage: this.stage,
       nodeTitle: modeNodeTitle,
       nodeHazard: currentNode?.hazardTag ?? '',
+      biomeIndex: this.biomeIndex,
+      regionName: this.regionName,
+      scoreBonusShards: this.scoreBonusShards,
+      runRank: this.runRank,
+      isTutorial: this.isTutorial,
+      tutorialStep: this.tutorialStep,
+      tutorialLabel: this.tutorialLabel,
+      statusEffects: effectiveStatuses,
+      popups: this.popups.map(({ id, xPct, yPct, text, color, isCrit }) => ({
+        id,
+        xPct,
+        yPct,
+        text,
+        color,
+        isCrit,
+      })),
       lives: this.lives,
       maxLives: this.maxLives,
       gold: this.gold,

@@ -10,6 +10,7 @@ import {
   PauseModal,
 } from './components/GameModals';
 import { HudOverlay } from './components/HudOverlay';
+import { RelicScrollBanner } from './components/RelicArtwork';
 import { TitleOverlay } from './components/TitleOverlay';
 import { INITIAL_LIVES, MAX_LIVES } from './game/constants';
 import { PrismBreakerEngine } from './game/engine';
@@ -19,6 +20,8 @@ import {
   saveLeaderboardScore,
 } from './game/leaderboard';
 import { bankRunProgress, loadMetaState, purchaseMetaUpgrade } from './game/meta';
+import { RELIC_MAP } from './game/relics';
+import { STATUS_EFFECT_MAP } from './game/statusEffects';
 import {
   AugmentId,
   GameMode,
@@ -27,6 +30,8 @@ import {
   LeaderboardEntry,
   MetaState,
   MetaUpgradeId,
+  RelicId,
+  StatusEffectId,
 } from './game/types';
 
 export default function App() {
@@ -40,6 +45,9 @@ export default function App() {
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showArmory, setShowArmory] = useState(false);
   const [muted, setMuted] = useState(false);
+  const prevRelicsRef = useRef<RelicId[]>([]);
+  const [relicScrollQueue, setRelicScrollQueue] = useState<RelicId[]>([]);
+  const [activeScrollRelic, setActiveScrollRelic] = useState<RelicId | null>(null);
 
   const initialBest = getBestLeaderboardScore(leaderboard);
   const [hud, setHud] = useState<HudSnapshot>({
@@ -102,6 +110,15 @@ export default function App() {
     eliteLabel: '',
     eliteHp: 0,
     eliteMaxHp: 0,
+    biomeIndex: 0,
+    regionName: '灰烬外城',
+    scoreBonusShards: 0,
+    runRank: 'C',
+    isTutorial: false,
+    tutorialStep: 0,
+    tutorialLabel: '',
+    statusEffects: [],
+    popups: [],
   });
 
   useEffect(() => {
@@ -149,6 +166,30 @@ export default function App() {
       const stageParam = Number(params.get('stage') || '1');
       const startStage = Number.isFinite(stageParam) && stageParam >= 1 ? Math.floor(stageParam) : 1;
       engine.startNewGame(urlMode === 'expedition' ? startStage : 0, false, urlMode, urlHero);
+      const relicParam = params.get('relic');
+      if (relicParam) {
+        const ids = relicParam
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s): s is RelicId => s in RELIC_MAP);
+        if (ids.length > 0) {
+          window.setTimeout(() => {
+            ids.forEach((id) => engine.grantRelic(id));
+          }, 450);
+        }
+      }
+      const statusParam = params.get('status');
+      if (statusParam) {
+        const statusIds = statusParam
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s): s is StatusEffectId => s in STATUS_EFFECT_MAP);
+        if (statusIds.length > 0) {
+          window.setTimeout(() => {
+            statusIds.forEach((id) => engine.applyStatusDebuff(id));
+          }, 300);
+        }
+      }
     } else if (params.get('map') === '1') {
       engine.startNewGame(0, false, 'expedition', urlHero);
     }
@@ -211,6 +252,17 @@ export default function App() {
   const handleDash = useCallback(() => {
     engineRef.current?.triggerDash();
     engineRef.current?.getCanvas().focus();
+  }, []);
+
+  const handleStartTutorial = useCallback(() => {
+    setShowLeaderboard(false);
+    setShowArmory(false);
+    setShowHeroSelect(false);
+    engineRef.current?.startTutorial(true);
+  }, []);
+
+  const handleSkipTutorial = useCallback(() => {
+    engineRef.current?.skipTutorial();
   }, []);
 
   const handleSelectAugment = useCallback((augmentId: AugmentId) => {
@@ -280,6 +332,41 @@ export default function App() {
 
   const showCombatHud = hud.phase === 'playing' || hud.phase === 'paused';
 
+  // Detect newly gained relics outside combat HUD (event/shop/map) and queue unrolling scroll banner;
+  // when HudOverlay is mounted (playing/paused), HudOverlay owns the center scroll -> corner flight animation.
+  useEffect(() => {
+    if (hud.phase === 'title') {
+      prevRelicsRef.current = [];
+      setRelicScrollQueue([]);
+      setActiveScrollRelic(null);
+      return;
+    }
+
+    const prevSet = new Set(prevRelicsRef.current);
+    const newlyGained = hud.activeRelics.filter((id) => !prevSet.has(id));
+    if (newlyGained.length > 0 && !showCombatHud) {
+      setRelicScrollQueue((q) => [...q, ...newlyGained]);
+    }
+    prevRelicsRef.current = hud.activeRelics;
+  }, [hud.phase, hud.activeRelics, showCombatHud]);
+
+  useEffect(() => {
+    if (activeScrollRelic || relicScrollQueue.length === 0) return;
+    const [nextId, ...rest] = relicScrollQueue;
+    setActiveScrollRelic(nextId);
+    setRelicScrollQueue(rest);
+  }, [activeScrollRelic, relicScrollQueue]);
+
+  useEffect(() => {
+    if (!activeScrollRelic) return;
+    const timer = window.setTimeout(() => {
+      setActiveScrollRelic(null);
+    }, 3550);
+    return () => window.clearTimeout(timer);
+  }, [activeScrollRelic]);
+
+  const scrollRelicDef = activeScrollRelic ? RELIC_MAP[activeScrollRelic] : null;
+
   return (
     <main className="relative h-full w-full overflow-hidden bg-[#0b0d14]">
       {/* Isolated Three.js WebGL Mount — never unmounts on HUD updates */}
@@ -291,6 +378,7 @@ export default function App() {
           shards={metaState.shards}
           muted={muted}
           onStart={handleOpenHeroSelect}
+          onStartTutorial={handleStartTutorial}
           onOpenArmory={() => setShowArmory(true)}
           onOpenLeaderboard={() => setShowLeaderboard(true)}
           onToggleMute={handleToggleMute}
@@ -317,6 +405,7 @@ export default function App() {
           onPause={handlePause}
           onParry={handleParry}
           onDash={handleDash}
+          onSkipTutorial={handleSkipTutorial}
         />
       )}
 
@@ -406,6 +495,9 @@ export default function App() {
           onPlayAgain={handleRestartGame}
           onQuitToTitle={handleQuitToTitle}
         />
+      )}
+      {scrollRelicDef && hud.phase !== 'title' && !showCombatHud && (
+        <RelicScrollBanner key={scrollRelicDef.id} relic={scrollRelicDef} />
       )}
     </main>
   );

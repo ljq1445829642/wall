@@ -7,7 +7,7 @@ export const META_UPGRADE_CATALOG: MetaUpgradeDef[] = [
   {
     id: 'hull_plating',
     name: '玄铁龙骨',
-    description: '提升出征初始生命上限',
+    description: '提升初始生命上限',
     maxLevel: 5,
     baseCost: 60,
     costStep: 75,
@@ -15,8 +15,8 @@ export const META_UPGRADE_CATALOG: MetaUpgradeDef[] = [
   },
   {
     id: 'magnetic_chassis',
-    name: '承接翼展',
-    description: '拓宽基础护盾接球范围',
+    name: '重盾展翼',
+    description: '加宽基础护盾',
     maxLevel: 5,
     baseCost: 50,
     costStep: 55,
@@ -25,7 +25,7 @@ export const META_UPGRADE_CATALOG: MetaUpgradeDef[] = [
   {
     id: 'flux_capacitor',
     name: '秘宝罗盘',
-    description: '提升战利品掉率与时长',
+    description: '提高战利品掉率与时长',
     maxLevel: 5,
     baseCost: 55,
     costStep: 60,
@@ -34,16 +34,16 @@ export const META_UPGRADE_CATALOG: MetaUpgradeDef[] = [
   {
     id: 'reactor_core',
     name: '星陨熔炉',
-    description: '提升全局得分与激光威力',
+    description: '提升战绩与连弩威力',
     maxLevel: 5,
     baseCost: 65,
     costStep: 70,
-    bonusPerLevelLabel: '每级 +15% 得分（Lv4 双倍激光）',
+    bonusPerLevelLabel: '每级 +15% 战绩 · Lv4 连弩 +1 伤',
   },
   {
     id: 'shard_harvester',
-    name: '星髓萃取',
-    description: '提高星髓结晶获取量',
+    name: '星髓汲取',
+    description: '提高星髓获取量',
     maxLevel: 5,
     baseCost: 45,
     costStep: 50,
@@ -52,7 +52,7 @@ export const META_UPGRADE_CATALOG: MetaUpgradeDef[] = [
   {
     id: 'aegis_startup',
     name: '先祖底盾',
-    description: '开局自动展开底部护盾',
+    description: '开局自动展开底盾',
     maxLevel: 5,
     baseCost: 70,
     costStep: 75,

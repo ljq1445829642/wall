@@ -124,8 +124,47 @@ export function attemptActivePaddleCatch(
   enforceMinimumVerticalVelocity(ball);
 
   ball.strikeDamageMult = damageMultiplier;
+  ball.squash = isChargedShot ? 1.55 : isActionStrike ? 1.35 : 1.15;
   ball.y = paddle.y - ball.radius - 0.5;
   return { caught: true, mode, chargeRatio: lockedCharge, damageMultiplier };
+}
+
+export interface BallDamageInput {
+  charged: boolean;
+  strikeDamageMult: number;
+  rallyCount: number;
+  rallyDamageInterval: number;
+  chargedBonusDamage: number;
+  strikeDamageBonus: number;
+  forgeBonusDamage: number;
+  counterStrikeBonus: number;
+  isCrit: boolean;
+}
+
+/**
+ * Disciplined additive + 1.5x crit damage formula so builds feel rewarding
+ * without collapsing into 1-shotting bosses (bounded 1–14 per strike).
+ */
+export function computeBallStrikeDamage(input: BallDamageInput): number {
+  const rallyBonus = Math.min(3, Math.floor((input.rallyCount ?? 0) / Math.max(1, input.rallyDamageInterval)));
+  const forgeAdd = Math.min(2, Math.floor(input.forgeBonusDamage / 2));
+  const counterAdd = input.counterStrikeBonus > 0 ? Math.min(3, input.counterStrikeBonus) : 0;
+
+  let base: number;
+  if (input.charged) {
+    // Charged strikes hit hard (3 base + bounded bonuses = ~4..10)
+    const chargeBonus = Math.min(4, Math.max(1, input.chargedBonusDamage));
+    const heavyTier = input.strikeDamageMult >= 4 ? 1 : 0;
+    base = 2 + chargeBonus + heavyTier + rallyBonus + counterAdd;
+  } else if (input.strikeDamageMult >= 2) {
+    // Active click/Space strike (~2..6)
+    base = 2 + rallyBonus + Math.min(2, input.strikeDamageBonus) + forgeAdd + counterAdd;
+  } else {
+    // Passive guard block or post-brick ricochet
+    base = 1 + Math.min(1, rallyBonus) + Math.min(1, forgeAdd) + counterAdd;
+  }
+
+  return input.isCrit ? Math.ceil(base * 1.5) : base;
 }
 
 /**

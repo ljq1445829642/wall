@@ -19,17 +19,17 @@ export const EVENT_CATALOG: EventTemplate[] = [
   {
     id: 'crimson_altar',
     title: '猩红祭坛',
-    prose: '血晶祭坛余温未散，祭文等待你的献礼。',
+    prose: '血晶余温未冷，古老碑文静候献礼。',
     choices: [
       {
         id: 'sacrifice_hp',
-        label: '献祭鲜血',
-        detail: '-1 生命 · 获得随机遗物与 20 星髓',
+        label: '滴血献祭',
+        detail: '-1 生命 · 随机遗物 + 20 星髓',
         minLives: 2,
       },
       {
         id: 'pray_gold',
-        label: '搜寻祭坛',
+        label: '翻找石缝',
         detail: '+45 金币 · +15 星髓',
       },
       {
@@ -42,23 +42,23 @@ export const EVENT_CATALOG: EventTemplate[] = [
   {
     id: 'ancient_forge',
     title: '矮人锻炉',
-    prose: '青铜砧台仍有炉火翻涌，可以再次淬炼武器。',
+    prose: '青铜砧台尚有余火，可供再次淬锋。',
     choices: [
       {
         id: 'temper_weapon',
-        label: '炉火淬炼',
+        label: '重金淬锋',
         detail: '-40 金币 · 全伤害永久 +1',
         minGold: 40,
       },
       {
         id: 'risky_strike',
-        label: '强打炉芯',
+        label: '强锤炉芯',
         detail: '55% 几率伤害 +1 并获 60 金币 · 否则 -1 生命',
         minLives: 2,
       },
       {
         id: 'salvage',
-        label: '回收碎铁',
+        label: '拾取碎铜',
         detail: '+35 金币',
       },
     ],
@@ -66,17 +66,17 @@ export const EVENT_CATALOG: EventTemplate[] = [
   {
     id: 'lost_caravan',
     title: '沙埋商队',
-    prose: '翻倒的青铜补给车旁，封存着一只秘宝铁箱。',
+    prose: '倾覆的青铜车架下，半埋着一只铁锁箱。',
     choices: [
       {
         id: 'pry_relic',
-        label: '强撬铁箱',
-        detail: '-1 生命 · 获得随机遗物与 40 金币',
+        label: '硬撬铁箱',
+        detail: '-1 生命 · 随机遗物 + 40 金币',
         minLives: 2,
       },
       {
         id: 'take_supplies',
-        label: '搜集干粮',
+        label: '搜寻行囊',
         detail: '+1 生命 · +25 金币',
       },
     ],
@@ -84,40 +84,40 @@ export const EVENT_CATALOG: EventTemplate[] = [
   {
     id: 'obsidian_scale',
     title: '黑曜天平',
-    prose: '虚空天平一侧盛满金沙，静候等价的筹码。',
+    prose: '黑曜石天平一端沉满金沙，静待对等筹码。',
     choices: [
       {
         id: 'offer_gold',
-        label: '献上金币',
-        detail: '-60 金币 · 获得 1 项秘术与 25 星髓',
+        label: '奉上金币',
+        detail: '-60 金币 · 1 项秘术 + 25 星髓',
         minGold: 60,
       },
       {
         id: 'tip_scale',
-        label: '夺取金沙',
+        label: '强夺金沙',
         detail: '+70 金币 · -1 生命',
         minLives: 2,
       },
       {
         id: 'pass_by',
-        label: '静默离开',
+        label: '静默退去',
         detail: '+15 星髓',
       },
     ],
   },
   {
     id: 'shattered_library',
-    title: '星象碑林',
-    prose: '古战场石刻仍闪烁着微光，记录着失传的战技。',
+    title: '星象残碑',
+    prose: '断壁刻满旧日战法，石纹间仍有微光流转。',
     choices: [
       {
         id: 'study_parry',
-        label: '研习古碑',
+        label: '参悟碑文',
         detail: '获得 1 项秘术 · +20 金币',
       },
       {
         id: 'gather_shards',
-        label: '剥离晶核',
+        label: '剥取晶屑',
         detail: '+35 星髓 · +30 金币',
       },
     ],
@@ -125,12 +125,12 @@ export const EVENT_CATALOG: EventTemplate[] = [
   {
     id: 'whispering_well',
     title: '月井圣泉',
-    prose: '清冽井水泛起银辉，能洗净躯体上的黑雾诅咒。',
+    prose: '清泉泛起冷月银辉，可涤荡缠身黑雾。',
     choices: [
       {
         id: 'drink_well',
-        label: '饮用井水',
-        detail: '+2 生命 · 净化 1 个诅咒',
+        label: '掬水饮下',
+        detail: '+2 生命 · 驱散 1 道诅咒',
       },
       {
         id: 'fish_relic',
@@ -174,7 +174,7 @@ export function resolveEventChoice(
   rand: () => number = Math.random
 ): EventResolution {
   const base: EventResolution = {
-    message: '你整备好行装，继续向前进发。',
+    message: '整顿行装，继续向前。',
     hpDelta: 0,
     maxHpDelta: 0,
     goldDelta: 0,
@@ -191,8 +191,8 @@ export function resolveEventChoice(
         shardsDelta: 20,
         grantedRelicId: relic?.id,
         message: relic
-          ? `鲜血渗入祭坛纹路，古老的【${relic.name}】回应了你的代价（并获得 20 星髓）。`
-          : '所有遗物皆已入囊，祭坛赐予你 20 星髓作为回响。',
+          ? `鲜血渗入石纹，祭坛赐下【${relic.name}】与 20 星髓。`
+          : '遗物已满，祭坛只留下一缕 20 星髓。',
       };
     }
     if (choiceId === 'pray_gold') {
@@ -200,13 +200,13 @@ export function resolveEventChoice(
         ...base,
         goldDelta: 45,
         shardsDelta: 15,
-        message: '你在石台底座缝隙中清理出 45 金币与 15 颗星髓。',
+        message: '石缝间摸出 45 金币与 15 颗星髓。',
       };
     }
     return {
       ...base,
       hpDelta: 1,
-      message: '温暖的余烬包裹战车装甲，恢复了 1 点生命。',
+      message: '余烬暖意流遍四肢，生命恢复 1 点。',
     };
   }
 
@@ -216,7 +216,7 @@ export function resolveEventChoice(
         ...base,
         goldDelta: -40,
         forgeDamageDelta: 1,
-        message: '炉火重燃，你的光球与激光炮获得古矮人铭文加持，本局基础伤害永久 +1！',
+        message: '炉火重燃，刀锋铭刻古纹，全伤害 +1。',
       };
     }
     if (choiceId === 'risky_strike') {
@@ -225,19 +225,19 @@ export function resolveEventChoice(
           ...base,
           goldDelta: 60,
           forgeDamageDelta: 1,
-          message: '完美一击！炉芯迸出耀眼金芒，本局伤害永久 +1 且收获 60 金币！',
+          message: '火候恰好！剑锋淬亮，伤害 +1 并拾获 60 金币。',
         };
       }
       return {
         ...base,
         hpDelta: -1,
-        message: '炉膛爆裂飞溅出滚烫熔渣！战车受损失去 1 点生命。',
+        message: '炉膛炸裂！飞溅熔渣灼伤护甲，失去 1 点生命。',
       };
     }
     return {
       ...base,
       goldDelta: 35,
-      message: '你小心拆解了废弃齿轮，换得 35 金币。',
+      message: '撬下几块青铜残片，换得 35 金币。',
     };
   }
 
@@ -250,15 +250,15 @@ export function resolveEventChoice(
         goldDelta: 40,
         grantedRelicId: relic?.id,
         message: relic
-          ? `石落震伤了护甲，但铁箱内静卧着【${relic.name}】与 40 金币！`
-          : '撬开铁箱后发现了 40 枚金币。',
+          ? `断木擦伤手臂（-1 生命），箱中静卧着【${relic.name}】与 40 金币。`
+          : '撬开铁箱，只余 40 枚金币。',
       };
     }
     return {
       ...base,
       hpDelta: 1,
       goldDelta: 25,
-      message: '用补给修复了战车破损处（+1 生命），并搜集到 25 金币。',
+      message: '裹好伤处（+1 生命），顺手拾走 25 金币。',
     };
   }
 
@@ -271,7 +271,7 @@ export function resolveEventChoice(
         goldDelta: -60,
         shardsDelta: 25,
         grantedAugmentId: aug.id,
-        message: `天平平稳倾转，秘典化作【${aug.name}】融入战车核心，并附赠 25 星髓。`,
+        message: `天平缓缓平衡，领悟【${aug.name}】并收获 25 星髓。`,
       };
     }
     if (choiceId === 'tip_scale') {
@@ -279,13 +279,13 @@ export function resolveEventChoice(
         ...base,
         hpDelta: -1,
         goldDelta: 70,
-        message: '你强行夺走 70 金币，黑曜石天平震荡冲击了船体（-1 生命）。',
+        message: '抓走 70 金币之际遭到黑曜重压反噬，失去 1 点生命。',
       };
     }
     return {
       ...base,
       shardsDelta: 15,
-      message: '保持敬畏之心后，天平微光一闪，留下了 15 星髓。',
+      message: '天平微颤，落下 15 颗星髓。',
     };
   }
 
@@ -297,14 +297,14 @@ export function resolveEventChoice(
         ...base,
         goldDelta: 20,
         grantedAugmentId: aug.id,
-        message: `古碑战法铭记于心！领悟【${aug.name}】并拾获 20 金币。`,
+        message: `参透碑上剑意，领悟【${aug.name}】，拾获 20 金币。`,
       };
     }
     return {
       ...base,
       goldDelta: 30,
       shardsDelta: 35,
-      message: '成功采集到 35 颗星髓与 30 金币。',
+      message: '从碑座剥下 35 颗星髓与 30 金币。',
     };
   }
 
@@ -316,15 +316,15 @@ export function resolveEventChoice(
         goldDelta: -45,
         grantedRelicId: relic?.id,
         message: relic
-          ? `银光自井底升起，你取得了【${relic.name}】！`
-          : '井水荡漾起涟漪，却未再捞出遗物。',
+          ? `井底浮起银辉，捞出【${relic.name}】！`
+          : '井水荡开一圈涟漪，空无一物。',
       };
     }
     return {
       ...base,
       hpDelta: 2,
       cleanseCurse: true,
-      message: '清冽的月井圣水洗去疲惫与黑雾：战车恢复 2 点生命，并净化 1 个随机诅咒！',
+      message: '泉水洗去浊雾：恢复 2 点生命，驱散 1 道诅咒。',
     };
   }
 
@@ -373,8 +373,8 @@ export function generateShopInventory(
   items.push({
     id: 'shop-heal',
     kind: 'heal',
-    title: '烤全鸡军粮',
-    description: '恢复 2 点战士生命值。',
+    title: '炙烤行军肉',
+    description: '恢复 2 点生命。',
     price: price(45),
     sold: false,
     accent: '#4ea885',
@@ -383,8 +383,8 @@ export function generateShopInventory(
   items.push({
     id: 'shop-forge',
     kind: 'forge',
-    title: '秘银研磨石',
-    description: '本局炽焰重击与蓄势伤害永久 +1。',
+    title: '秘银磨刀石',
+    description: '本局重击与蓄势伤害 +1。',
     price: price(80),
     sold: false,
     accent: '#e09f3e',
@@ -394,7 +394,7 @@ export function generateShopInventory(
     id: 'shop-cleanse',
     kind: 'cleanse',
     title: '净魂圣水',
-    description: '驱散身上承受的 1 个遗迹诅咒。',
+    description: '驱散 1 道遗迹诅咒。',
     price: price(50),
     sold: false,
     accent: '#9d6bc9',
