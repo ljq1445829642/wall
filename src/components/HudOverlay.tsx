@@ -6,6 +6,8 @@ import { RELIC_MAP } from '../game/relics';
 import { AUGMENT_MAP, RARITY_META } from '../game/roguelike';
 import { AugmentId, HudSnapshot, RelicId } from '../game/types';
 import { RELIC_RARITY_LABELS, RelicInkIcon, RelicScrollCard } from './RelicArtwork';
+import { ComboMeter } from './ComboMeter';
+import { InkSplatterOverlay } from './InkSplatterOverlay';
 import { StatusEffectStrip } from './StatusEffectStrip';
 
 interface HudOverlayProps {
@@ -149,8 +151,15 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between overflow-hidden">
+      {/* Subtle Perimeter Hand-Inked Splatter Overlay on Damage or Difficult Clear */}
+      <InkSplatterOverlay
+        seq={hud.inkSplatterSeq}
+        kind={hud.inkSplatterKind}
+        intensity={hud.inkSplatterIntensity}
+      />
+
       {/* Floating Comic Damage Popups projected from 3D world space */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
         {hud.popups.map((pop) => (
           <div
             key={pop.id}
@@ -170,7 +179,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
       </div>
 
       {/* Top perimeter strip — Score hidden during combat; region & tactical metrics shown */}
-      <div className="mx-auto flex w-full max-w-[min(100%,calc(100vh*1.62))] items-start justify-between gap-4 px-5 pt-3">
+      <div className="relative z-10 mx-auto flex w-full max-w-[min(100%,calc(100vh*1.62))] items-start justify-between gap-4 px-5 pt-3">
         {/* Top-left: Region + Hero + Gold + Tactical Readouts */}
         <div className="flex flex-wrap items-baseline gap-5">
           <div>
@@ -203,15 +212,68 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           )}
 
           {hasGoal && (
-            <div>
-              <div className="text-[10px] tracking-widest text-[#8c919e]">
-                {hud.gameMode === 'tetris' ? '全消' : '破阵'}
+            <div data-testid="hud-goal" className="min-w-[82px]">
+              <div className="flex items-center justify-between gap-2 text-[10px] tracking-widest text-[#8c919e]">
+                <span>{hud.gameMode === 'tetris' ? '全消' : '破阵'}</span>
+                <span className="font-bold text-[#d8a557] tabular-nums">
+                  {hud.encounterGoalCurrent}/{hud.encounterGoalTarget}
+                </span>
               </div>
-              <div className="text-sm font-bold leading-none text-[#d8a557] tabular-nums">
-                {hud.encounterGoalCurrent}/{hud.encounterGoalTarget}
+              <div className="mt-1 h-1.5 w-full overflow-hidden border border-[#07080c] bg-[#12151f]">
+                <div
+                  className="h-full origin-left bg-[#d8a557] transition-transform duration-200"
+                  style={{
+                    transform: `scaleX(${Math.max(
+                      0,
+                      Math.min(1, hud.encounterGoalCurrent / Math.max(1, hud.encounterGoalTarget))
+                    )})`,
+                  }}
+                />
               </div>
             </div>
           )}
+
+          {/* Combat Momentum (战意) positive feedback gauge */}
+          <div
+            key={hud.feedbackFlashSeq}
+            data-testid="hud-momentum"
+            className={`min-w-[96px] ${hud.feedbackFlashSeq > 0 ? 'momentum-tier-burst' : ''}`}
+          >
+            <div className="flex items-center justify-between gap-2 text-[10px] tracking-widest">
+              <span className="text-[#8c919e]">战意</span>
+              <span
+                className="font-bold tabular-nums"
+                style={{
+                  color:
+                    hud.momentumTier >= 3
+                      ? '#ef6c57'
+                      : hud.momentumTier === 2
+                        ? '#e8b45c'
+                        : hud.momentumTier === 1
+                          ? '#6ec49c'
+                          : '#9aa0ae',
+                }}
+              >
+                {hud.momentumLabel}
+              </span>
+            </div>
+            <div className="mt-1 h-1.5 w-full overflow-hidden border border-[#07080c] bg-[#12151f]">
+              <div
+                className="h-full origin-left transition-transform duration-150"
+                style={{
+                  transform: `scaleX(${Math.max(0.02, Math.min(1, hud.momentum / 100))})`,
+                  backgroundColor:
+                    hud.momentumTier >= 3
+                      ? '#ef6c57'
+                      : hud.momentumTier === 2
+                        ? '#e8b45c'
+                        : hud.momentumTier === 1
+                          ? '#6ec49c'
+                          : '#5b6375',
+                }}
+              />
+            </div>
+          </div>
 
           {hud.deathLineActive && (
             <div>
@@ -253,16 +315,37 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           )}
         </div>
 
-        {/* Top-center: Tutorial Guide Strip OR Boss/Elite Bar */}
+        {/* Top-center: Animated Tutorial Guide Strip OR Boss/Elite Bar */}
         {hud.isTutorial ? (
           <div
+            key={hud.tutorialStep}
             data-testid="tutorial-banner"
-            className="ink-panel pointer-events-auto flex items-center gap-3 px-4 py-2"
+            className="ink-panel task-step-enter pointer-events-auto flex items-center gap-3 px-4 py-2"
           >
             <BookOpen className="h-4 w-4 shrink-0 text-[#d8a557]" />
-            <div className="text-xs leading-snug">
-              <span className="font-bold text-[#e8c891] mr-2">演武指引</span>
-              <span className="text-[#efe8d9]">{hud.tutorialLabel}</span>
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold tracking-widest text-[#e8c891]">演武指引</span>
+                <div className="flex items-center gap-1.5" aria-hidden="true">
+                  {[1, 2, 3, 4].map((stepIdx) => {
+                    const done = stepIdx < hud.tutorialStep;
+                    const active = stepIdx === hud.tutorialStep;
+                    return (
+                      <span
+                        key={stepIdx}
+                        className={`h-2 w-2 rotate-45 border border-[#07080c] transition-all ${
+                          done
+                            ? 'bg-[#6ec49c]'
+                            : active
+                              ? 'task-active-pulse bg-[#e8b45c]'
+                              : 'bg-[#1a1f2c]'
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+              <span className="text-xs leading-snug text-[#efe8d9]">{hud.tutorialLabel}</span>
             </div>
             <button
               type="button"
@@ -547,10 +630,11 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
       )}
 
       {/* Transient Stage Banner & Action Callouts */}
-      <div className="mx-auto flex flex-col items-center gap-1 px-5 text-center">
+      <div className="relative z-10 mx-auto flex flex-col items-center gap-1 px-5 text-center">
         {hud.stageBannerTimer > 0 && hud.stageBannerText && (
           <div
-            className="font-brush text-3xl sm:text-4xl tracking-[0.2em] text-[#efe8d9]"
+            key={hud.stageBannerText}
+            className="stage-banner-anim font-brush text-3xl sm:text-4xl tracking-[0.2em] text-[#efe8d9]"
             style={{
               textShadow: '-3px -3px 0 #07080c, 3px -3px 0 #07080c, -3px 3px 0 #07080c, 3px 3px 0 #07080c',
             }}
@@ -560,8 +644,9 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         )}
         {hud.actionCalloutTimer > 0 && hud.actionCalloutText && (
           <div
+            key={hud.actionCalloutText}
             data-testid="hud-callout"
-            className="font-display text-sm sm:text-base font-bold tracking-wider text-[#f0be6e]"
+            className="callout-pop-anim font-display text-sm sm:text-base font-bold tracking-wider text-[#f0be6e]"
             style={{
               textShadow: '-2px -2px 0 #07080c, 2px -2px 0 #07080c, -2px 2px 0 #07080c, 2px 2px 0 #07080c',
             }}
@@ -571,9 +656,9 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         )}
       </div>
 
-      {/* Bottom Perimeter: Hand-Inked Augment/Curse Strip + Charge Meter + Skill Buttons */}
-      <div className="mx-auto flex w-full max-w-[min(100%,calc(100vh*1.62))] items-end justify-between gap-3 px-5 pb-3">
-        <div className="hidden md:flex flex-wrap items-center gap-2 text-[11px] text-[#959aa6] max-w-md">
+      {/* Bottom Perimeter: Hand-Inked Augment/Curse Strip + Center-Bottom Combo Meter + Skill Buttons */}
+      <div className="relative z-10 mx-auto flex w-full max-w-[min(100%,calc(100vh*1.62))] flex-col gap-2 px-4 pb-3 md:grid md:grid-cols-[1fr_auto_1fr] md:items-end md:gap-3 md:px-5">
+        <div className="hidden md:flex flex-wrap items-center gap-2 text-[11px] text-[#959aa6] max-w-md justify-self-start">
           {activeAugList.map(([id, count]) => {
             const aug = AUGMENT_MAP[id];
             if (!aug) return null;
@@ -606,7 +691,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           })}
         </div>
 
-        <div className="mx-auto md:mx-0 flex flex-col items-center gap-1 text-center">
+        <div className="order-2 md:order-none mx-auto flex flex-col items-center gap-1.5 text-center md:justify-self-center">
           {hud.isCharging && hud.chargeRatio > 0.04 && hud.phase === 'playing' && (
             <div data-testid="hud-charge-meter" className="ink-panel flex items-center gap-2 px-3 py-1">
               <span className="text-[11px] font-bold tracking-wider text-[#f0d39c]">蓄力</span>
@@ -625,18 +710,28 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               </span>
             </div>
           )}
+          {hud.phase === 'playing' && (
+            <ComboMeter
+              fill={hud.comboMeterFill}
+              tier={hud.comboMeterTier}
+              label={hud.comboMeterLabel}
+              rallyCount={hud.maxBallRally}
+              comboCount={hud.combo}
+              burstSeq={hud.comboBurstSeq}
+            />
+          )}
           {hud.ballStuck && hud.phase === 'playing' && (
-              <span
-                className="text-xs font-medium tracking-widest text-[#e6dfd0]/85"
-                style={{ textShadow: '-1px -1px 0 #07080c, 1px 1px 0 #07080c, 0 2px 6px rgba(7,8,12,0.95)' }}
-              >
-                左键 / 空格 发球 · 长按蓄力
-              </span>
+            <span
+              className="text-xs font-medium tracking-widest text-[#e6dfd0]/85"
+              style={{ textShadow: '-1px -1px 0 #07080c, 1px 1px 0 #07080c, 0 2px 6px rgba(7,8,12,0.95)' }}
+            >
+              左键 / 空格 发球 · 长按蓄力
+            </span>
           )}
         </div>
 
         {/* Compact Hand-Inked Skill Buttons + Animated Status Effects Stacked Above */}
-        <div className="pointer-events-auto flex flex-col items-end gap-2">
+        <div className="order-1 md:order-none self-end md:justify-self-end pointer-events-auto flex flex-col items-end gap-2">
           <StatusEffectStrip effects={hud.statusEffects} />
 
           <div className="flex items-center gap-2">

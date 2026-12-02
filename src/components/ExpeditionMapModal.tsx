@@ -109,130 +109,187 @@ const HandInkedNodeGlyph: React.FC<{
   combatRule?: BattlefieldRule;
   color: string;
   sizeClass?: string;
-}> = ({ type, combatRule, color, sizeClass = 'h-6 w-6' }) => {
+}> = ({ type, combatRule, color, sizeClass = 'h-10 w-10' }) => {
   if (type === 'boss') {
     return (
-      <svg viewBox="0 0 36 36" className={sizeClass} aria-hidden="true">
+      <svg viewBox="0 0 56 56" className={sizeClass} aria-hidden="true">
+        {/* Horned Abyssal Crown & Throne Gate Silhouette */}
         <path
-          d="M6 25 L8 12 L14 18 L18 8 L22 18 L28 12 L30 25 Z"
-          fill={color}
-          stroke="#140c06"
-          strokeWidth="2.1"
+          d="M11 22 C7 14, 10 7, 16 11 C15 16, 17 19, 20 20 L24 9 L28 17 L32 9 L36 20 C39 19, 41 16, 40 11 C46 7, 49 14, 45 22 L43 38 L37 44 L19 44 L13 38 Z"
+          fill="#2d1411"
+          stroke="#120804"
+          strokeWidth="2.4"
           strokeLinejoin="round"
         />
-        <rect x="7" y="25" width="22" height="5" rx="1" fill="#b84838" stroke="#140c06" strokeWidth="1.9" />
-        <circle cx="18" cy="18" r="2.2" fill="#fff0c9" stroke="#140c06" strokeWidth="1.2" />
+        <path
+          d="M17 24 L21 16 L28 22 L35 16 L39 24 L37 36 L19 36 Z"
+          fill={color}
+          stroke="#120804"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        {/* Glowing Molten Core & Crown Jewel */}
+        <polygon points="28,23 32,29 28,35 24,29" fill="#fff0b8" stroke="#120804" strokeWidth="1.4" />
+        <path d="M16 41 L40 41 L37 47 L19 47 Z" fill="#b84838" stroke="#120804" strokeWidth="1.8" strokeLinejoin="round" />
+        <circle cx="28" cy="14" r="2.2" fill="#f7d688" stroke="#120804" strokeWidth="1.1" />
       </svg>
     );
   }
 
   if (type === 'elite') {
     return (
-      <svg viewBox="0 0 32 32" className={sizeClass} aria-hidden="true">
+      <svg viewBox="0 0 44 44" className={sizeClass} aria-hidden="true">
+        {/* Curved Obsidian Horns + War Helm Crest */}
         <path
-          d="M7 10 C6 6, 9 4, 11 7 M25 10 C26 6, 23 4, 21 7"
-          fill="none"
-          stroke="#f3ca78"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-        />
-        <path
-          d="M8 14 C8 8.5, 24 8.5, 24 14 C24 18, 21 20, 20 22 L20 26 L12 26 L12 22 C11 20, 8 18, 8 14 Z"
-          fill={color}
+          d="M12 16 C6 10, 7 3, 14 6 C12 10, 14 13, 16 15 M32 16 C38 10, 37 3, 30 6 C32 10, 30 13, 28 15"
+          fill="#e2af54"
           stroke="#140c06"
-          strokeWidth="2"
+          strokeWidth="1.9"
           strokeLinejoin="round"
         />
-        <circle cx="13" cy="15" r="2" fill="#140c06" />
-        <circle cx="19" cy="15" r="2" fill="#140c06" />
-        <path d="M14 23 L14 26 M18 23 L18 26" stroke="#140c06" strokeWidth="1.6" />
+        <path
+          d="M12 17 L22 9 L32 17 L30 29 L25 36 L19 36 L14 29 Z"
+          fill="#3d1414"
+          stroke="#140c06"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M15 19 L22 13 L29 19 L27 28 L22 33 L17 28 Z"
+          fill={color}
+          stroke="#140c06"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+        <polygon points="18,22 21,24 18,25" fill="#140c06" />
+        <polygon points="26,22 23,24 26,25" fill="#140c06" />
+        <line x1="22" y1="27" x2="22" y2="33" stroke="#140c06" strokeWidth="1.8" strokeLinecap="round" />
       </svg>
     );
   }
 
   if (type === 'campfire') {
     return (
-      <svg viewBox="0 0 32 32" className={sizeClass} aria-hidden="true">
+      <svg viewBox="0 0 44 44" className={sizeClass} aria-hidden="true">
+        {/* Crossed Timber Logs + Layered Flickering Bonfire (no circle!) */}
+        <path d="M9 35 L35 29" stroke="#6e411d" strokeWidth="5" strokeLinecap="round" />
+        <path d="M9 29 L35 35" stroke="#573114" strokeWidth="5" strokeLinecap="round" />
+        <path d="M9 35 L35 29 M9 29 L35 35" stroke="#140c06" strokeWidth="1.8" strokeLinecap="round" />
         <path
-          d="M16 5 C19 10, 23 13, 21 19 C19.5 22.5, 12.5 22.5, 11 19 C9.5 14, 13.5 10, 16 5 Z"
+          d="M22 6 C26 13, 33 17, 30 26 C28.5 30, 15.5 30, 14 26 C11 18, 17 13, 22 6 Z"
           fill={color}
           stroke="#140c06"
-          strokeWidth="2"
+          strokeWidth="2.1"
           strokeLinejoin="round"
         />
-        <path d="M16 12 C18 15, 18.5 18.5, 16 20 C13.5 18.5, 14 15, 16 12 Z" fill="#fff0c4" />
-        <path d="M8 25 L24 22 M8 22 L24 25" stroke="#c48a4f" strokeWidth="3.2" strokeLinecap="round" />
-        <path d="M8 25 L24 22 M8 22 L24 25" stroke="#140c06" strokeWidth="1.4" strokeLinecap="round" />
+        <path
+          d="M22 14 C24.5 18.5, 26.5 22.5, 24.5 26.5 C23 28.5, 20.5 28.5, 19.5 26.5 C18 23, 19.5 18.5, 22 14 Z"
+          fill="#fff0ba"
+          stroke="#b85a1c"
+          strokeWidth="1.1"
+        />
+        <circle cx="15" cy="11" r="1.6" fill="#f7c86a" />
+        <circle cx="29" cy="10" r="1.4" fill="#f7c86a" />
       </svg>
     );
   }
 
   if (type === 'shop') {
     return (
-      <svg viewBox="0 0 32 32" className={sizeClass} aria-hidden="true">
-        <path d="M12 10 C12 7, 20 7, 20 10" fill="none" stroke="#f0c778" strokeWidth="2" />
+      <svg viewBox="0 0 44 44" className={sizeClass} aria-hidden="true">
+        {/* Iron-Bound Merchant Chest Silhouette */}
         <path
-          d="M9 11 L23 11 L25 25 C25 26.5, 7 26.5, 7 25 Z"
-          fill={color}
+          d="M9 17 L13 11 L31 11 L35 17 L35 33 L9 33 Z"
+          fill="#1f4734"
           stroke="#140c06"
-          strokeWidth="2"
+          strokeWidth="2.2"
           strokeLinejoin="round"
         />
-        <circle cx="16" cy="18.5" r="3.4" fill="#f6dca0" stroke="#140c06" strokeWidth="1.5" />
+        <path d="M9 17 L35 17 L35 21 L9 21 Z" fill={color} stroke="#140c06" strokeWidth="1.7" />
+        <line x1="15" y1="11" x2="15" y2="33" stroke="#d49e45" strokeWidth="2.4" />
+        <line x1="29" y1="11" x2="29" y2="33" stroke="#d49e45" strokeWidth="2.4" />
+        <rect x="19" y="18" width="6" height="7" rx="1" fill="#f5cf73" stroke="#140c06" strokeWidth="1.6" />
+        <circle cx="22" cy="21.5" r="1.2" fill="#140c06" />
       </svg>
     );
   }
 
   if (type === 'event') {
     return (
-      <svg viewBox="0 0 32 32" className={sizeClass} aria-hidden="true">
-        <path
-          d="M5 16 C9 9.5, 23 9.5, 27 16 C23 22.5, 9 22.5, 5 16 Z"
-          fill="#2d1f42"
+      <svg viewBox="0 0 44 44" className={sizeClass} aria-hidden="true">
+        {/* Four-Pointed Arcane Diamond Star & Mystic Eye */}
+        <polygon
+          points="22,4 27,17 40,22 27,27 22,40 17,27 4,22 17,17"
+          fill="#352254"
           stroke="#140c06"
-          strokeWidth="2"
+          strokeWidth="2.1"
           strokeLinejoin="round"
         />
-        <circle cx="16" cy="16" r="4.8" fill={color} stroke="#140c06" strokeWidth="1.7" />
-        <circle cx="16" cy="16" r="1.9" fill="#140c06" />
-        <path d="M16 5 L16 8 M16 24 L16 27" stroke={color} strokeWidth="1.7" strokeLinecap="round" />
+        <path
+          d="M11 22 C15 15.5, 29 15.5, 33 22 C29 28.5, 15 28.5, 11 22 Z"
+          fill="#efe1c2"
+          stroke="#140c06"
+          strokeWidth="1.7"
+          strokeLinejoin="round"
+        />
+        <circle cx="22" cy="22" r="4.3" fill={color} stroke="#140c06" strokeWidth="1.5" />
+        <circle cx="22" cy="22" r="1.7" fill="#140c06" />
       </svg>
     );
   }
 
   if (combatRule === 'tetris') {
     return (
-      <svg viewBox="0 0 32 32" className={sizeClass} aria-hidden="true">
-        <rect x="7" y="15" width="6" height="6" fill={color} stroke="#140c06" strokeWidth="1.8" />
-        <rect x="13" y="15" width="6" height="6" fill={color} stroke="#140c06" strokeWidth="1.8" />
-        <rect x="19" y="15" width="6" height="6" fill={color} stroke="#140c06" strokeWidth="1.8" />
-        <rect x="13" y="9" width="6" height="6" fill="#efc373" stroke="#140c06" strokeWidth="1.8" />
+      <svg viewBox="0 0 44 44" className={sizeClass} aria-hidden="true">
+        {/* Stepped Runic Monolith Blocks */}
+        <rect x="8" y="22" width="9" height="9" fill={color} stroke="#140c06" strokeWidth="2" />
+        <rect x="17" y="22" width="9" height="9" fill="#355e87" stroke="#140c06" strokeWidth="2" />
+        <rect x="26" y="22" width="9" height="9" fill={color} stroke="#140c06" strokeWidth="2" />
+        <rect x="17" y="13" width="9" height="9" fill="#efc373" stroke="#140c06" strokeWidth="2" />
+        <rect x="26" y="13" width="9" height="9" fill="#4f82b5" stroke="#140c06" strokeWidth="2" />
       </svg>
     );
   }
 
   if (combatRule === 'siege') {
     return (
-      <svg viewBox="0 0 32 32" className={sizeClass} aria-hidden="true">
-        <rect x="7" y="7" width="18" height="7" fill={color} stroke="#140c06" strokeWidth="1.9" />
+      <svg viewBox="0 0 44 44" className={sizeClass} aria-hidden="true">
+        {/* Battlement Fortress Gate & Falling Crushing Stone */}
         <path
-          d="M16 16 L16 24 M11 20 L16 25 L21 20"
+          d="M9 10 L14 10 L14 14 L19 14 L19 10 L25 10 L25 14 L30 14 L30 10 L35 10 L35 23 L9 23 Z"
+          fill={color}
+          stroke="#140c06"
+          strokeWidth="2.1"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M22 24 L22 34 M16 29 L22 35 L28 29"
           fill="none"
-          stroke="#f3c674"
-          strokeWidth="2.3"
+          stroke="#8c231a"
+          strokeWidth="2.8"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <line x1="6" y1="27" x2="26" y2="27" stroke="#e0665e" strokeWidth="2" strokeLinecap="round" />
+        <line x1="8" y1="38" x2="36" y2="38" stroke="#9c241b" strokeWidth="2.6" strokeLinecap="round" />
       </svg>
     );
   }
 
   return (
-    <svg viewBox="0 0 32 32" className={sizeClass} aria-hidden="true">
-      <path d="M8 24 L23 9 M19 8 L24 8 L24 13" fill="none" stroke={color} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M24 24 L9 9 M13 8 L8 8 L8 13" fill="none" stroke="#f5eedc" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M7 21 L11 25 M25 21 L21 25" stroke="#d8a24a" strokeWidth="2.2" strokeLinecap="round" />
+    <svg viewBox="0 0 44 44" className={sizeClass} aria-hidden="true">
+      {/* Crossed Broadswords & Kite Shield Crest */}
+      <path d="M9 34 L33 10" stroke="#e8e2d2" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M35 34 L11 10" stroke="#e8e2d2" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M9 34 L33 10 M35 34 L11 10" stroke="#140c06" strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M8 29 L14 35 M36 29 L30 35" stroke="#c9933b" strokeWidth="2.8" strokeLinecap="round" />
+      <path
+        d="M15 15 L22 12 L29 15 L28 25 C27 29.5, 22 32.5, 22 32.5 C22 32.5, 17 29.5, 16 25 Z"
+        fill={color}
+        stroke="#140c06"
+        strokeWidth="2.1"
+        strokeLinejoin="round"
+      />
+      <path d="M22 15 L22 29" stroke="#f0d79e" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 };
@@ -344,9 +401,9 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
               </div>
             </div>
 
-            {/* Loose Brass Heart Pin & Coin Token resting below banner */}
-            <div className="mt-3 flex items-center gap-4 px-2 tabular-nums">
-              <div className="flex items-center gap-1.5 rounded-full border border-[#4a321d] bg-[#1a130e]/85 px-2.5 py-1 shadow-[2px_3px_0_rgba(4,4,6,0.85)]">
+            {/* Loose Brass Heart & Coin Ledger Tokens resting below banner (unboxed, zero round pills) */}
+            <div className="mt-3 flex items-center gap-5 px-2 tabular-nums">
+              <div className="flex items-center gap-1.5 border-b border-[#6e4e2e]/55 pb-1">
                 <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" aria-hidden="true">
                   <path
                     d="M10 17.5 C10 17.5 2.5 12.2 2.5 7 C2.5 4.3 4.6 2.5 7 2.5 C8.5 2.5 9.5 3.3 10 4.3 C10.5 3.3 11.5 2.5 13 2.5 C15.4 2.5 17.5 4.3 17.5 7 C17.5 12.2 10 17.5 10 17.5 Z"
@@ -360,10 +417,10 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5 rounded-full border border-[#5e401d] bg-[#1a130e]/85 px-2.5 py-1 shadow-[2px_3px_0_rgba(4,4,6,0.85)]">
+              <div className="flex items-center gap-1.5 border-b border-[#8f5b17]/55 pb-1">
                 <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" aria-hidden="true">
-                  <circle cx="10" cy="10" r="7.5" fill="#e5b357" stroke="#07080c" strokeWidth="1.6" />
-                  <circle cx="10" cy="10" r="3.5" fill="none" stroke="#8f5b17" strokeWidth="1.3" />
+                  <polygon points="10,2 17,6 17,14 10,18 3,14 3,6" fill="#e5b357" stroke="#07080c" strokeWidth="1.6" />
+                  <polygon points="10,6 13.5,10 10,14 6.5,10" fill="#8f5b17" />
                 </svg>
                 <strong data-testid="map-gold" className="text-xs font-bold text-[#f0c46b]">
                   {hud.gold}
@@ -473,7 +530,7 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
 
         {/* CENTERPIECE: Luminous Hand-Inked Cartography Scroll with Walnut Rollers */}
         <div className="flex flex-1 items-center justify-center">
-          <div className="relative flex w-full max-w-[900px] flex-col items-center">
+          <div className="relative flex w-full max-w-[920px] flex-col items-center">
             {/* Top Carved Walnut & Brass Scroll Roller */}
             <div
               aria-hidden="true"
@@ -484,8 +541,8 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
               <span className="h-5 w-4 rounded-sm border-2 border-[#06070b] bg-gradient-to-b from-[#e4b35d] to-[#87581f] shadow-md" />
             </div>
 
-            {/* Warm Luminous Aged-Parchment Body */}
-            <div className="relative -my-0.5 w-full aspect-[800/580] max-h-[calc(100vh-84px)] overflow-hidden border-x-2 border-[#1f1208] bg-[#d6be93] shadow-[0_20px_42px_rgba(0,0,0,0.88)]">
+            {/* Warm Luminous Aged-Parchment Body (tall proportions prevent row crowding on both desktop & mobile) */}
+            <div className="relative -my-0.5 w-full h-[680px] sm:h-[720px] lg:h-[min(calc(100vh-64px),780px)] lg:aspect-[920/760] overflow-hidden border-x-2 border-[#1f1208] bg-[#d6be93] shadow-[0_20px_42px_rgba(0,0,0,0.88)]">
               {!parchmentError ? (
                 <img
                   src={mapParchmentWarm}
@@ -496,7 +553,7 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
                 />
               ) : null}
 
-              {/* Subtle Top/Bottom Roller Curl Shadow + Gentle Warm Edge Vignette (keeps center clean & bright) */}
+              {/* Subtle Top/Bottom Roller Curl Shadow + Gentle Warm Edge Vignette */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0"
@@ -506,7 +563,7 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
                 }}
               />
 
-              {/* 4 Region Margin Calligraphy Stamps */}
+              {/* 4 Region Margin Calligraphy Stamps (clean unboxed brush ink, zero thick left bar) */}
               <div className="pointer-events-none absolute inset-0">
                 {regionBands.map(({ region, topPct, heightPct }) => {
                   const ink = REGION_INK_PALETTE[region.id] ?? {
@@ -518,13 +575,13 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
                     <div
                       key={region.id}
                       style={{ top: `${topPct}%`, height: `${heightPct}%` }}
-                      className="absolute left-0 flex w-[23%] items-center pl-3 sm:pl-4"
+                      className="absolute left-0 flex w-[20%] items-center pl-2.5 sm:pl-4"
                     >
                       <div
-                        className="flex flex-col border-l-3 px-2.5 py-1 shadow-[2px_2px_0_rgba(32,16,6,0.28)]"
+                        className="flex flex-col px-2 py-1"
                         style={{
-                          borderColor: ink.title,
-                          backgroundColor: 'rgba(242, 224, 186, 0.88)',
+                          backgroundColor: 'rgba(242, 224, 186, 0.78)',
+                          borderBottom: `1.5px solid ${ink.line}66`,
                         }}
                       >
                         <span
@@ -548,7 +605,7 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
               {/* Hand-Inked Region Dividers, Compass Rose & Quill Route Paths */}
               <svg
                 viewBox={`0 0 ${MAP_VIEW_WIDTH} ${MAP_VIEW_HEIGHT}`}
-                preserveAspectRatio="xMidYMid meet"
+                preserveAspectRatio="none"
                 className="pointer-events-none absolute inset-0 h-full w-full"
               >
                 {regionBands.map(({ region, dividerAfterY }) => {
@@ -558,18 +615,18 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
                   return (
                     <path
                       key={`div-${region.id}`}
-                      d={`M 26 ${y} Q 220 ${y - 7} 430 ${y + 3} T 774 ${y - 2}`}
+                      d={`M 26 ${y} Q 240 ${y - 7} 480 ${y + 3} T 894 ${y - 2}`}
                       fill="none"
                       stroke={ink}
                       strokeWidth="1.4"
                       strokeDasharray="6 6"
-                      opacity="0.46"
+                      opacity="0.4"
                     />
                   );
                 })}
 
                 {/* Sepia Ink Cartographer's Compass Rose */}
-                <g transform="translate(740, 524)" opacity="0.42">
+                <g transform="translate(856, 702)" opacity="0.4">
                   <circle cx="0" cy="0" r="24" fill="none" stroke="#54381f" strokeWidth="1.3" strokeDasharray="3 3" />
                   <polygon
                     points="0,-22 3.5,-3.5 22,0 3.5,3.5 0,22 -3.5,3.5 -22,0 -3.5,-3.5"
@@ -617,12 +674,12 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
                               ? '#9c241b'
                               : isActiveBranch
                                 ? '#a8281c'
-                                : '#573f28'
+                                : '#63492e'
                           }
-                          strokeWidth={isTraversed ? 3.2 : isActiveBranch ? 2.6 : 1.7}
-                          strokeDasharray={isActiveBranch ? '7 5' : isTraversed ? undefined : '4 5'}
+                          strokeWidth={isTraversed ? 3.4 : isActiveBranch ? 2.7 : 1.35}
+                          strokeDasharray={isActiveBranch ? '7 5' : isTraversed ? undefined : '4 6'}
                           strokeLinecap="round"
-                          opacity={isTraversed || isActiveBranch ? 0.96 : 0.62}
+                          opacity={isTraversed || isActiveBranch ? 0.96 : 0.42}
                         />
                       </g>
                     );
@@ -630,7 +687,7 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
                 })}
               </svg>
 
-              {/* Hand-Inked Enamel & Wax Map Pin Medallions */}
+              {/* Hand-Inked Architectural & Emblem Landmark Nodes (no round pie wrappers) */}
               {expeditionMap.nodes.map((node) => {
                 const pos = nodeCoords.get(node.id);
                 if (!pos) return null;
@@ -641,7 +698,7 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
                 const isSelected = previewNode?.id === node.id;
                 const isBoss = node.type === 'boss';
                 const shortLabel = getShortNodeTag(node);
-                const sizePx = isBoss ? 'h-14 w-14 sm:h-16 sm:w-16' : 'h-10 w-10 sm:h-11 sm:w-11';
+                const iconBoxClass = isBoss ? 'h-14 w-14 sm:h-16 sm:w-16' : 'h-10 w-10 sm:h-11 sm:w-11';
 
                 return (
                   <button
@@ -671,66 +728,73 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
                     }`}
                   >
                     <div
-                      className={`relative flex ${sizePx} items-center justify-center rounded-full border-2 border-[#1c1008] transition-transform duration-150 ${
+                      className={`relative flex ${iconBoxClass} items-center justify-center transition-transform duration-150 ${
                         isSelected
-                          ? 'scale-112'
+                          ? 'scale-115'
                           : isReachable
-                            ? 'group-hover:scale-110'
+                            ? 'group-hover:scale-112'
                             : isCompleted
-                              ? 'opacity-72'
-                              : 'opacity-82 group-hover:opacity-100 group-hover:scale-105'
+                              ? 'opacity-60 saturate-50'
+                              : 'opacity-88 group-hover:opacity-100 group-hover:scale-108'
                       }`}
                       style={{
-                        backgroundColor: isCompleted ? '#4a3a2a' : meta.bg,
-                        boxShadow: isSelected
-                          ? `inset 0 0 0 2px #f7df9c, 0 0 0 3px #9c241b, 0 5px 10px rgba(32,16,6,0.45)`
-                          : isReachable
-                            ? `inset 0 0 0 2px ${meta.color}, 0 4px 8px rgba(32,16,6,0.4)`
-                            : `inset 0 0 0 1.5px ${meta.rim}, 0 2px 5px rgba(32,16,6,0.32)`,
+                        filter: isSelected
+                          ? 'drop-shadow(0 0 6px rgba(168, 40, 28, 0.55)) drop-shadow(0 3px 4px rgba(24, 12, 4, 0.5))'
+                          : 'drop-shadow(0 2px 3px rgba(24, 12, 4, 0.44))',
                       }}
                     >
+                      {/* Hand-brushed vermilion ink ring on reachable landmarks */}
                       {isReachable && (
-                        <span
+                        <svg
+                          viewBox="0 0 56 56"
                           aria-hidden="true"
-                          className="map-node-beacon pointer-events-none absolute -inset-1.5 rounded-full border-2 border-dashed"
-                          style={{ borderColor: '#9c241b' }}
-                        />
+                          className="map-node-beacon pointer-events-none absolute -inset-2 h-[calc(100%+16px)] w-[calc(100%+16px)]"
+                        >
+                          <path
+                            d="M28,4 C42,3 53,13 52,28 C51,43 40,52 27,52 C13,51 4,41 5,27 C6,14 15,5 28,4"
+                            fill="none"
+                            stroke="#9c241b"
+                            strokeWidth="2.4"
+                            strokeDasharray="9 5"
+                            strokeLinecap="round"
+                          />
+                        </svg>
                       )}
 
                       {isSelected && (
                         <>
-                          <span aria-hidden="true" className="pointer-events-none absolute -top-2 -left-2 h-2.5 w-2.5 border-t-2 border-l-2 border-[#7d1c14]" />
-                          <span aria-hidden="true" className="pointer-events-none absolute -top-2 -right-2 h-2.5 w-2.5 border-t-2 border-r-2 border-[#7d1c14]" />
-                          <span aria-hidden="true" className="pointer-events-none absolute -bottom-2 -left-2 h-2.5 w-2.5 border-b-2 border-l-2 border-[#7d1c14]" />
-                          <span aria-hidden="true" className="pointer-events-none absolute -bottom-2 -right-2 h-2.5 w-2.5 border-b-2 border-r-2 border-[#7d1c14]" />
+                          <span aria-hidden="true" className="pointer-events-none absolute -top-1.5 -left-1.5 h-2.5 w-2.5 border-t-2 border-l-2 border-[#8f2119]" />
+                          <span aria-hidden="true" className="pointer-events-none absolute -top-1.5 -right-1.5 h-2.5 w-2.5 border-t-2 border-r-2 border-[#8f2119]" />
+                          <span aria-hidden="true" className="pointer-events-none absolute -bottom-1.5 -left-1.5 h-2.5 w-2.5 border-b-2 border-l-2 border-[#8f2119]" />
+                          <span aria-hidden="true" className="pointer-events-none absolute -bottom-1.5 -right-1.5 h-2.5 w-2.5 border-b-2 border-r-2 border-[#8f2119]" />
                         </>
                       )}
 
                       <HandInkedNodeGlyph
                         type={node.type}
                         combatRule={node.combatRule}
-                        color={isCompleted ? '#b5a38c' : meta.color}
-                        sizeClass={isBoss ? 'h-8 w-8 sm:h-9 sm:w-9' : 'h-5 w-5 sm:h-6 sm:w-6'}
+                        color={isCompleted ? '#9c8b73' : meta.color}
+                        sizeClass={isBoss ? 'h-14 w-14 sm:h-16 sm:w-16' : 'h-10 w-10 sm:h-11 sm:w-11'}
                       />
 
                       {isCompleted && (
                         <span
                           aria-label="已完成"
-                          className="absolute -top-1 -right-1 flex h-4.5 w-4.5 items-center justify-center rounded-full border border-[#1a0d06] bg-[#9c241b] text-[10px] font-bold text-[#faeee6]"
+                          className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center border border-[#1a0d06] bg-[#9c241b] text-[10px] font-bold text-[#faeee6]"
                         >
                           ✓
                         </span>
                       )}
                     </div>
 
-                    {/* Cream Vellum Inked Tag beneath Node Pin */}
+                    {/* Clean Inked Caption tucked cleanly below silhouette (no overlap) */}
                     <span
-                      className={`relative z-10 -mt-1.5 whitespace-nowrap px-1.5 py-[1px] text-[10px] font-bold tracking-wider shadow-[0_1px_2px_rgba(32,16,6,0.32)] ${
+                      className={`relative z-10 mt-0.5 whitespace-nowrap px-1.5 py-[1px] text-[10px] font-bold tracking-wider ${
                         isSelected
-                          ? 'bg-[#8f2119] text-[#fff3de] border border-[#241009]'
+                          ? 'bg-[#8f2119] text-[#fff3de] border border-[#241009] shadow-[0_1px_2px_rgba(32,16,6,0.35)]'
                           : isReachable || isBoss
-                            ? 'bg-[#f4e6ca]/96 text-[#241409] border border-[#6e4b28]/80'
-                            : 'bg-[#ecdab7]/88 text-[#47301b] border border-[#755331]/45 group-hover:bg-[#f4e6ca]'
+                            ? 'text-[#241409] bg-[#f4e6ca]/88 border border-[#6e4b28]/45'
+                            : 'text-[#3e2917] bg-[#eddcc0]/75 group-hover:bg-[#f4e6ca]/95'
                       }`}
                     >
                       {shortLabel}
@@ -800,17 +864,16 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
 
                 <div className="mt-3 flex items-center gap-3">
                   <div
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#1f1208]"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center"
                     style={{
-                      backgroundColor: NODE_META[previewNode.type].bg,
-                      boxShadow: `inset 0 0 0 1.5px ${NODE_META[previewNode.type].color}, 2px 3px 0 rgba(32,16,6,0.45)`,
+                      filter: 'drop-shadow(0 2px 3px rgba(32, 16, 6, 0.38))',
                     }}
                   >
                     <HandInkedNodeGlyph
                       type={previewNode.type}
                       combatRule={previewNode.combatRule}
                       color={NODE_META[previewNode.type].color}
-                      sizeClass="h-6 w-6"
+                      sizeClass="h-11 w-11"
                     />
                   </div>
                   <div className="min-w-0">

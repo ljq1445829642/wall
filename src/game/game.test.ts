@@ -68,6 +68,30 @@ import {
   MAP_VIEW_HEIGHT,
   MAP_VIEW_WIDTH,
 } from './mapLayout';
+import {
+  clampSettings,
+  DEFAULT_SETTINGS,
+  getShakeScale,
+  loadSettings,
+  resetSettings,
+  saveSettings,
+} from './settings';
+import {
+  applyMomentumGain,
+  decayMomentum,
+  evaluateComboMilestone,
+  getMomentumTier,
+} from './feedback';
+import {
+  computeDamageSplatterIntensity,
+  getInkSplatterPalette,
+  shouldTriggerClearSplatter,
+} from './inkSplatter';
+import {
+  COMBO_METER_TIERS,
+  computeComboMeterState,
+  evaluateComboTierTransition,
+} from './comboMeter';
 import { Ball, EnemyEntity, EnemyProjectile, Paddle } from './types';
 
 function createMemoryStorage(): StorageLike {
@@ -765,6 +789,174 @@ test('computeExpeditionNodeCoords separates columns organically and avoids regio
   const path = computeRouteCurvePath(coords.get(firstNode.id)!, coords.get(nextNode.id)!, 42);
   assert.ok(path.startsWith('M ') && path.includes(' Q '));
 });
+
+test('game settings clamp invalid bounds, persist to storage, reset cleanly, and map shake scale', () => {
+  const storage = createMemoryStorage();
+  const initial = loadSettings(storage);
+  assert.deepEqual(initial, DEFAULT_SETTINGS);
+
+  const clamped = clampSettings({
+    quality: 'medium',
+    shadows: false,
+    bloom: false,
+    screenShake: 'reduced',
+    masterVolume: 2.5,
+    muted: true,
+    reverbEnabled: false,
+    paddleSensitivity: 0.2,
+  });
+  assert.equal(clamped.quality, 'medium');
+  assert.equal(clamped.shadows, false);
+  assert.equal(clamped.bloom, false);
+  assert.equal(clamped.screenShake, 'reduced');
+  assert.equal(clamped.masterVolume, 1);
+  assert.equal(clamped.muted, true);
+  assert.equal(clamped.reverbEnabled, false);
+  assert.equal(clamped.paddleSensitivity, 0.7);
+
+  saveSettings(clamped, storage);
+  const reloaded = loadSettings(storage);
+  assert.deepEqual(reloaded, clamped);
+
+  const reset = resetSettings(storage);
+  assert.deepEqual(reset, DEFAULT_SETTINGS);
+
+  assert.equal(getShakeScale('standard'), 1.0);
+  assert.equal(getShakeScale('reduced'), 0.45);
+  assert.equal(getShakeScale('off'), 0);
+});
+
+test('combat momentum tiers, tier-up bonuses, decay hold, and combo milestones reward positive play', () => {
+  assert.equal(getMomentumTier(0).tier, 0);
+  assert.equal(getMomentumTier(25).tier, 1);
+  assert.equal(getMomentumTier(55).tier, 2);
+  assert.equal(getMomentumTier(82).tier, 3);
+
+  const up1 = applyMomentumGain(18, 12); // -> 30 (Tier 0 -> 1)
+  assert.equal(up1.tieredUp, true);
+  assert.equal(up1.nextTier, 1);
+  assert.equal(up1.rewardGold, 12);
+  assert.equal(up1.resetDash, false);
+
+  const up2 = applyMomentumGain(50, 12); // -> 62 (Tier 1 -> 2)
+  assert.equal(up2.tieredUp, true);
+  assert.equal(up2.nextTier, 2);
+  assert.equal(up2.rewardGold, 24);
+  assert.equal(up2.resetDash, true);
+
+  const held = decayMomentum(62, 1.0, 2.0);
+  assert.equal(held.nextMomentum, 62);
+  assert.equal(held.nextHoldTimer, 1.0);
+
+  const decayed = decayMomentum(62, 1.0, 0);
+  assert.ok(decayed.nextMomentum < 62);
+
+  const noMilestone = evaluateComboMilestone(4, 3, 5);
+  assert.equal(noMilestone.triggered, false);
+
+  const combo5 = evaluateComboMilestone(5, 3, 5);
+  assert.equal(combo5.triggered, true);
+  assert.equal(combo5.goldBonus, 14);
+  assert.equal(combo5.healOneLife, false);
+
+  const combo15Wounded = evaluateComboMilestone(15, 3, 5);
+  assert.equal(combo15Wounded.triggered, true);
+  assert.equal(combo15Wounded.healOneLife, true);
+  assert.ok(combo15Wounded.goldBonus >= 24);
+
+  const combo15Full = evaluateComboMilestone(15, 5, 5);
+  assert.equal(combo15Full.triggered, true);
+  assert.equal(combo15Full.healOneLife, false);
+});
+
+test('ink splatter triggers scale with damage severity and difficult clear encounters', () => {
+  const burn = computeDamageSplatterIntensity({ livesRemaining: 4, isBurnTick: true });
+  const hit = computeDamageSplatterIntensity({ livesRemaining: 3 });
+  const lowHpHit = computeDamageSplatterIntensity({ livesRemaining: 1 });
+  const breach = computeDamageSplatterIntensity({ livesRemaining: 0, isBreach: true });
+  assert.ok(burn < hit);
+  assert.ok(hit < lowHpHit);
+  assert.equal(breach, 1.0);
+
+  const easyStage1 = shouldTriggerClearSplatter({
+    isBoss: false,
+    isElite: false,
+    gameMode: 'expedition',
+    stage: 1,
+    isTutorial: false,
+    tutorialStep: 0,
+  });
+  assert.equal(easyStage1.trigger, false);
+
+  const stage3 = shouldTriggerClearSplatter({
+    isBoss: false,
+    isElite: false,
+    gameMode: 'expedition',
+    stage: 3,
+    isTutorial: false,
+    tutorialStep: 0,
+  });
+  const elite = shouldTriggerClearSplatter({
+    isBoss: false,
+    isElite: true,
+    gameMode: 'expedition',
+    stage: 1,
+    isTutorial: false,
+    tutorialStep: 0,
+  });
+  const boss = shouldTriggerClearSplatter({
+    isBoss: true,
+    isElite: false,
+    gameMode: 'expedition',
+    stage: 5,
+    isTutorial: false,
+    tutorialStep: 0,
+  });
+  assert.equal(stage3.trigger, true);
+  assert.equal(elite.trigger, true);
+  assert.equal(boss.trigger, true);
+  assert.ok(boss.intensity > elite.intensity && elite.intensity > stage3.intensity);
+
+  const dmgPalette = getInkSplatterPalette('damage');
+  const clearPalette = getInkSplatterPalette('clear');
+  assert.notEqual(dmgPalette.accent, clearPalette.accent);
+  assert.ok(dmgPalette.durationMs > 500 && clearPalette.durationMs > 500);
+});
+
+test('combo meter fills monotonically with ball rallies, tightens pulse tempo per tier, and triggers burst only on tier-ups', () => {
+  const dormant = computeComboMeterState({ maxBallRally: 0, maxRallyStacks: 6, combo: 0 });
+  assert.equal(dormant.fill, 0);
+  assert.equal(dormant.tier, 0);
+  assert.equal(dormant.meta.pulseDurationMs, 0);
+
+  const primed = computeComboMeterState({ maxBallRally: 0, maxRallyStacks: 6, combo: 3 });
+  assert.ok(primed.fill > 0 && primed.fill < 0.16);
+  assert.equal(primed.tier, 0);
+
+  const tier1 = computeComboMeterState({ maxBallRally: 1, maxRallyStacks: 6, combo: 2 });
+  const tier2 = computeComboMeterState({ maxBallRally: 3, maxRallyStacks: 6, combo: 5 });
+  const tier3 = computeComboMeterState({ maxBallRally: 5, maxRallyStacks: 6, combo: 9 });
+  const maxed = computeComboMeterState({ maxBallRally: 6, maxRallyStacks: 6, combo: 12 });
+
+  assert.equal(tier1.tier, 1);
+  assert.equal(tier2.tier, 2);
+  assert.equal(tier3.tier, 3);
+  assert.equal(maxed.tier, 3);
+  assert.equal(maxed.fill, 1);
+
+  assert.ok(tier1.fill < tier2.fill && tier2.fill < tier3.fill && tier3.fill <= maxed.fill);
+  assert.ok(
+    COMBO_METER_TIERS[1].pulseDurationMs > COMBO_METER_TIERS[2].pulseDurationMs &&
+      COMBO_METER_TIERS[2].pulseDurationMs > COMBO_METER_TIERS[3].pulseDurationMs
+  );
+
+  assert.equal(evaluateComboTierTransition(0, 1), true);
+  assert.equal(evaluateComboTierTransition(1, 2), true);
+  assert.equal(evaluateComboTierTransition(2, 3), true);
+  assert.equal(evaluateComboTierTransition(2, 2), false);
+  assert.equal(evaluateComboTierTransition(3, 0), false);
+});
+
 
 
 

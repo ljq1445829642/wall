@@ -34,6 +34,7 @@ import {
   WORLD_SCALE,
 } from './models3d';
 import { RenderState } from './renderer';
+import { GameSettings } from './settings';
 import { VfxSystem3D } from './vfx3d';
 
 const _dummy = new THREE.Object3D();
@@ -780,6 +781,43 @@ export class ThreeArenaRenderer {
     }
   }
 
+  public applyGraphicsSettings(settings: Pick<GameSettings, 'quality' | 'shadows' | 'bloom'>): void {
+    const w = Math.max(1, this.mountEl.clientWidth);
+    const h = Math.max(1, this.mountEl.clientHeight);
+    if (!this.isSoftwareGl) {
+      const dpr = window.devicePixelRatio || 1;
+      const targetRatio =
+        settings.quality === 'low'
+          ? 1
+          : settings.quality === 'medium'
+            ? Math.min(dpr, 1.35)
+            : Math.min(dpr, 2);
+      this.renderer.setPixelRatio(targetRatio);
+      this.renderer.setSize(w, h, false);
+
+      const shadowsOn = settings.shadows && settings.quality !== 'low';
+      this.renderer.shadowMap.enabled = shadowsOn;
+      this.keyLight.castShadow = shadowsOn;
+      this.renderer.shadowMap.needsUpdate = true;
+
+      if (this.composer) {
+        this.composer.setPixelRatio(targetRatio);
+        this.composer.setSize(w, h);
+      }
+      if (this.bloomPass) {
+        const bloomOn = settings.bloom && settings.quality !== 'low';
+        this.bloomPass.enabled = bloomOn;
+        this.bloomPass.strength = bloomOn ? (settings.quality === 'high' ? 0.11 : 0.075) : 0;
+        this.bloomPass.resolution.set(w, h);
+      }
+    }
+    if (this.dustPoints) {
+      this.dustPoints.visible = settings.quality !== 'low';
+      (this.dustPoints.material as THREE.PointsMaterial).opacity =
+        settings.quality === 'high' ? 0.56 : 0.34;
+    }
+  }
+
   public screenToWorldX(clientX: number, clientY: number): number {
     const rect = this.renderer.domElement.getBoundingClientRect();
     _ndc.x = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
@@ -882,12 +920,29 @@ export class ThreeArenaRenderer {
     }
     dustAttr.needsUpdate = true;
 
-    // 2. Sync Cel-Shaded Warrior Paddle + Bulk + Shield/Sword Swing
+    // 2. Sync Cel-Shaded Warrior Paddle + Breathing + Gait Stride + Cape Sway + Momentum Aura
     const p = state.paddle;
     this.paddleAssembly.group.position.set(toWorldX(p.x), 0, toWorldZ(p.y + p.height * 0.5));
     const widthRatio = (p.width / PADDLE_BASE_WIDTH) * p.squashX;
     this.paddleAssembly.group.scale.set(widthRatio, p.squashY, 1);
     this.paddleAssembly.group.rotation.z = p.dashTimer > 0 ? -p.dashDir * 0.18 : 0;
+
+    const absVx = Math.abs(p.vx);
+    const speedRatio = Math.min(1, absVx / 520);
+    const breathY = Math.sin(state.time * 3.8) * 0.028;
+    const runBobY = speedRatio * Math.abs(Math.sin(state.time * 16)) * 0.045;
+    this.paddleAssembly.warriorBody.position.y = 0.18 + breathY + runBobY;
+    this.paddleAssembly.warriorBody.rotation.z = Math.max(-0.14, Math.min(0.14, -p.vx * 0.00024));
+
+    const strideAmp = speedRatio * 0.44;
+    const strideAngle = Math.sin(state.time * 16) * strideAmp;
+    this.paddleAssembly.legL.rotation.x = strideAngle;
+    this.paddleAssembly.legR.rotation.x = -strideAngle;
+
+    this.paddleAssembly.cape.rotation.x =
+      0.24 + Math.sin(state.time * 4.4) * 0.06 + speedRatio * 0.22;
+    this.paddleAssembly.cape.rotation.z = Math.max(-0.24, Math.min(0.24, -p.vx * 0.00036));
+    this.paddleAssembly.helm.rotation.y = Math.max(-0.24, Math.min(0.24, p.vx * 0.00032));
 
     if (p.wideTimer > 0) {
       this.paddleAssembly.warriorBody.scale.set(1.34, 1.09, 1.4);
@@ -915,8 +970,8 @@ export class ThreeArenaRenderer {
       this.paddleAssembly.swordArm.rotation.y = -0.52 * p.chargeRatio;
       this.paddleAssembly.swordArm.rotation.x = 0.22 * p.chargeRatio;
     } else {
-      this.paddleAssembly.swordArm.rotation.y = 0;
-      this.paddleAssembly.swordArm.rotation.x = 0;
+      this.paddleAssembly.swordArm.rotation.y = Math.sin(state.time * 2.8) * 0.05;
+      this.paddleAssembly.swordArm.rotation.x = Math.cos(state.time * 2.8) * 0.04;
     }
 
     this.paddleAssembly.guardDome.visible = p.blockActive;
@@ -947,6 +1002,7 @@ export class ThreeArenaRenderer {
       this.paddleAssembly.strikeArc.visible = false;
     }
 
+    const mTier = p.momentumTier ?? 0;
     if (p.hitFlash > 0) {
       this.paddleAssembly.coreMat.color.setHex(0xffffff);
       this.paddleAssembly.coreMat.emissive.setHex(0xffffff);
@@ -976,12 +1032,22 @@ export class ThreeArenaRenderer {
       this.paddleAssembly.coreMat.color.setHex(0xf4a840);
       this.paddleAssembly.coreMat.emissive.setHex(0xd97706);
       this.paddleAssembly.heroGroundRingMat.color.setHex(0xf4a840);
+    } else if (mTier >= 2) {
+      const auraColor = mTier >= 3 ? 0xf97316 : 0xfbbf24;
+      this.paddleAssembly.coreMat.color.setHex(heroDef.coreHex);
+      this.paddleAssembly.coreMat.emissive.setHex(auraColor);
+      this.paddleAssembly.heroGroundRingMat.color.setHex(auraColor);
     } else {
       this.paddleAssembly.coreMat.color.setHex(heroDef.coreHex);
       this.paddleAssembly.coreMat.emissive.setHex(heroDef.coreHex);
-      this.paddleAssembly.heroGroundRingMat.color.setHex(heroDef.coreHex);
+      this.paddleAssembly.heroGroundRingMat.color.setHex(mTier === 1 ? 0x6ec49c : heroDef.coreHex);
     }
-    this.paddleAssembly.heroGroundRingMat.opacity = 0.62 + 0.16 * Math.sin(state.time * 4.5);
+    const auraScale = 1 + mTier * 0.08 + 0.04 * Math.sin(state.time * (4.5 + mTier * 2));
+    this.paddleAssembly.heroGroundRing.scale.setScalar(auraScale);
+    this.paddleAssembly.heroGroundRingMat.opacity = Math.min(
+      0.95,
+      0.62 + mTier * 0.1 + 0.16 * Math.sin(state.time * 4.5)
+    );
 
     this.shieldBeamMesh.visible = p.shieldTimer > 0;
     if (p.shieldTimer > 0) {
@@ -989,7 +1055,7 @@ export class ThreeArenaRenderer {
       this.shieldBeamMat.opacity = blink;
     }
 
-    // 3. Sync Bricks (with physical impact jolt recoil)
+    // 3. Sync Bricks (with entrance drop-in + physical impact jolt recoil)
     const activeBrickIds = new Set<number>();
     for (const b of state.bricks) {
       activeBrickIds.add(b.id);
@@ -1012,14 +1078,20 @@ export class ThreeArenaRenderer {
       }
 
       const jolt = b.jolt ?? 0;
+      const spawnT = b.spawnTimer ?? 0;
+      const spawnDropY = spawnT > 0 ? Math.pow(spawnT / 0.36, 2) * 2.1 : 0;
       entry.group.position.set(
         toWorldX(b.x + b.width * 0.5),
-        jolt * 0.35,
+        jolt * 0.35 + spawnDropY,
         toWorldZ(b.y + b.height * 0.5) - jolt * 0.42
       );
 
       if (b.dying) {
         const s = Math.max(0.01, b.deathTimer / 0.14);
+        entry.group.scale.set(s, s, s);
+      } else if (spawnT > 0) {
+        const progress = 1 - Math.min(1, spawnT / 0.36);
+        const s = 0.55 + progress * 0.45;
         entry.group.scale.set(s, s, s);
       } else {
         const hitBump = 1 + jolt * 0.18;
@@ -1081,8 +1153,13 @@ export class ThreeArenaRenderer {
       }
       eMesh.coreMesh.rotation.y = state.time * 3.2 + enemy.id;
 
+      if (eMesh.cannonMesh) {
+        const recoil = eMesh.cannonMesh ? (enemy.recoilTimer ?? 0) : 0;
+        eMesh.cannonMesh.position.z = 0.18 - recoil * 0.45;
+      }
       if (eMesh.wingL && eMesh.wingR) {
-        const flap = Math.sin(state.time * 8 + enemy.id) * 0.28;
+        const wingSpeed = enemy.telegraphTimer > 0 ? 18 : 8;
+        const flap = Math.sin(state.time * wingSpeed + enemy.id) * 0.28;
         eMesh.wingL.rotation.z = flap;
         eMesh.wingR.rotation.z = -flap;
       }

@@ -11,6 +11,7 @@ import {
 } from './components/GameModals';
 import { HudOverlay } from './components/HudOverlay';
 import { RelicScrollBanner } from './components/RelicArtwork';
+import { SettingsModal } from './components/SettingsModal';
 import { TitleOverlay } from './components/TitleOverlay';
 import { INITIAL_LIVES, MAX_LIVES } from './game/constants';
 import { PrismBreakerEngine } from './game/engine';
@@ -21,6 +22,7 @@ import {
 } from './game/leaderboard';
 import { bankRunProgress, loadMetaState, purchaseMetaUpgrade } from './game/meta';
 import { RELIC_MAP } from './game/relics';
+import { GameSettings, loadSettings, resetSettings } from './game/settings';
 import { STATUS_EFFECT_MAP } from './game/statusEffects';
 import {
   AugmentId,
@@ -40,11 +42,13 @@ export default function App() {
 
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>(() => loadLeaderboard());
   const [metaState, setMetaState] = useState<MetaState>(() => loadMetaState());
+  const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
   const [selectedHero, setSelectedHero] = useState<HeroId>('vanguard');
   const [showHeroSelect, setShowHeroSelect] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showArmory, setShowArmory] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [muted, setMuted] = useState(() => loadSettings().muted);
   const prevRelicsRef = useRef<RelicId[]>([]);
   const [relicScrollQueue, setRelicScrollQueue] = useState<RelicId[]>([]);
   const [activeScrollRelic, setActiveScrollRelic] = useState<RelicId | null>(null);
@@ -117,6 +121,17 @@ export default function App() {
     isTutorial: false,
     tutorialStep: 0,
     tutorialLabel: '',
+    momentum: 0,
+    momentumTier: 0,
+    momentumLabel: '蓄势',
+    feedbackFlashSeq: 0,
+    comboMeterFill: 0,
+    comboMeterTier: 0,
+    comboMeterLabel: '蓄势',
+    comboBurstSeq: 0,
+    inkSplatterSeq: 0,
+    inkSplatterKind: 'damage',
+    inkSplatterIntensity: 0,
     statusEffects: [],
     popups: [],
   });
@@ -134,7 +149,10 @@ export default function App() {
       best,
       initialMeta,
       (snapshot) => setHud(snapshot),
-      (isMuted) => setMuted(isMuted),
+      (isMuted) => {
+        setMuted(isMuted);
+        setSettings((prev) => (prev.muted === isMuted ? prev : { ...prev, muted: isMuted }));
+      },
       (runResult) => {
         setMetaState((prev) => {
           const updated = bankRunProgress(prev, {
@@ -150,6 +168,7 @@ export default function App() {
 
     engineRef.current = engine;
     engine.mount();
+    setSettings(engine.getSettings());
 
     const params = new URLSearchParams(window.location.search);
     const modeParam = params.get('mode');
@@ -190,6 +209,24 @@ export default function App() {
           }, 300);
         }
       }
+      const splatterParam = params.get('splatter');
+      if (splatterParam === 'damage' || splatterParam === 'clear') {
+        window.setTimeout(() => {
+          engine.triggerInkSplatter(splatterParam, 0.9);
+        }, 250);
+      }
+      const rallyParam = params.get('rally');
+      if (rallyParam) {
+        const steps = rallyParam
+          .split(',')
+          .map((s) => Number(s.trim()))
+          .filter((n) => Number.isFinite(n) && n >= 0);
+        steps.forEach((n, idx) => {
+          window.setTimeout(() => {
+            engine.setTestRally(n, n * 2);
+          }, 300 + idx * 750);
+        });
+      }
     } else if (params.get('map') === '1') {
       engine.startNewGame(0, false, 'expedition', urlHero);
     }
@@ -203,6 +240,7 @@ export default function App() {
   const handleOpenHeroSelect = useCallback(() => {
     setShowLeaderboard(false);
     setShowArmory(false);
+    setShowSettings(false);
     setShowHeroSelect(true);
   }, []);
 
@@ -215,6 +253,7 @@ export default function App() {
   const handleRestartGame = useCallback(() => {
     setShowLeaderboard(false);
     setShowArmory(false);
+    setShowSettings(false);
     setShowHeroSelect(false);
     const isUrlOverride =
       new URLSearchParams(window.location.search).get('mode') === 'siege' ||
@@ -231,18 +270,31 @@ export default function App() {
   }, []);
 
   const handleResume = useCallback(() => {
+    setShowSettings(false);
     engineRef.current?.resumeGame();
     engineRef.current?.getCanvas().focus();
   }, []);
 
   const handleQuitToTitle = useCallback(() => {
     setShowArmory(false);
+    setShowSettings(false);
     engineRef.current?.returnToTitle();
   }, []);
 
   const handleToggleMute = useCallback(() => {
     engineRef.current?.toggleMute();
   }, []);
+
+  const handleUpdateSettings = useCallback((next: GameSettings) => {
+    const saved = engineRef.current ? engineRef.current.updateSettings(next) : next;
+    setSettings(saved);
+    setMuted(saved.muted);
+  }, []);
+
+  const handleResetSettings = useCallback(() => {
+    const defaults = resetSettings();
+    handleUpdateSettings(defaults);
+  }, [handleUpdateSettings]);
 
   const handleParry = useCallback(() => {
     engineRef.current?.triggerParry();
@@ -257,6 +309,7 @@ export default function App() {
   const handleStartTutorial = useCallback(() => {
     setShowLeaderboard(false);
     setShowArmory(false);
+    setShowSettings(false);
     setShowHeroSelect(false);
     engineRef.current?.startTutorial(true);
   }, []);
@@ -317,18 +370,22 @@ export default function App() {
     [hud.score, hud.stage]
   );
 
-  // Bind Enter / Space on Title screen to open Hero Select when no modal is open
+  // Bind Enter / Space on Title screen to open Hero Select (unless a specific menu item is focused)
   useEffect(() => {
-    if (hud.phase !== 'title' || showLeaderboard || showArmory || showHeroSelect) return;
+    if (hud.phase !== 'title' || showLeaderboard || showArmory || showHeroSelect || showSettings) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Enter' || e.code === 'Space') {
+        const activeEl = document.activeElement as HTMLElement | null;
+        if (activeEl?.dataset?.titleMenuItem === 'true') {
+          return;
+        }
         e.preventDefault();
         handleOpenHeroSelect();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [hud.phase, showLeaderboard, showArmory, showHeroSelect, handleOpenHeroSelect]);
+  }, [hud.phase, showLeaderboard, showArmory, showHeroSelect, showSettings, handleOpenHeroSelect]);
 
   const showCombatHud = hud.phase === 'playing' || hud.phase === 'paused';
 
@@ -374,11 +431,11 @@ export default function App() {
 
       {hud.phase === 'title' && (
         <TitleOverlay
-          bestScore={hud.bestScore}
-          shards={metaState.shards}
           muted={muted}
+          hasModalOpen={showLeaderboard || showArmory || showHeroSelect || showSettings}
           onStart={handleOpenHeroSelect}
           onStartTutorial={handleStartTutorial}
+          onOpenSettings={() => setShowSettings(true)}
           onOpenArmory={() => setShowArmory(true)}
           onOpenLeaderboard={() => setShowLeaderboard(true)}
           onToggleMute={handleToggleMute}
@@ -481,6 +538,7 @@ export default function App() {
         <PauseModal
           hud={hud}
           onResume={handleResume}
+          onOpenSettings={() => setShowSettings(true)}
           onRestart={handleRestartGame}
           onQuitToTitle={handleQuitToTitle}
         />
@@ -494,6 +552,14 @@ export default function App() {
           onOpenArmory={() => setShowArmory(true)}
           onPlayAgain={handleRestartGame}
           onQuitToTitle={handleQuitToTitle}
+        />
+      )}
+      {showSettings && (
+        <SettingsModal
+          settings={settings}
+          onChange={handleUpdateSettings}
+          onReset={handleResetSettings}
+          onClose={() => setShowSettings(false)}
         />
       )}
       {scrollRelicDef && hud.phase !== 'title' && !showCombatHud && (

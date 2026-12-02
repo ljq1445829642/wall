@@ -1,122 +1,177 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
-import titleKeyArt from '../assets/images/title_key_art_1796103256287.jpg';
+import titleRuinBackdrop from '../assets/images/title_ruin_backdrop_1796179672113.jpg';
+import { CrystalAltarCanvas } from './CrystalAltarCanvas';
 
 interface TitleOverlayProps {
-  bestScore: number;
-  shards: number;
   muted: boolean;
+  hasModalOpen?: boolean;
   onStart: () => void;
   onStartTutorial: () => void;
+  onOpenSettings: () => void;
   onOpenArmory: () => void;
   onOpenLeaderboard: () => void;
   onToggleMute: () => void;
 }
 
-const EMBER_MOTES = [
-  { left: '61%', top: '34%', delay: '0s', size: 'h-1.5 w-1.5', color: '#f7c96e' },
-  { left: '68%', top: '52%', delay: '1.1s', size: 'h-1 w-1', color: '#8de2f7' },
-  { left: '76%', top: '40%', delay: '2.2s', size: 'h-1.5 w-1.5', color: '#f29f54' },
-  { left: '57%', top: '63%', delay: '0.6s', size: 'h-1 w-1', color: '#f7c96e' },
-  { left: '72%', top: '27%', delay: '1.7s', size: 'h-1 w-1', color: '#f29f54' },
-];
-
 export const TitleOverlay: React.FC<TitleOverlayProps> = ({
-  bestScore,
-  shards,
   muted,
+  hasModalOpen = false,
   onStart,
   onStartTutorial,
+  onOpenSettings,
   onOpenArmory,
   onOpenLeaderboard,
   onToggleMute,
 }) => {
   const [artFailed, setArtFailed] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [pointerOffset, setPointerOffset] = useState({ x: 0, y: 0 });
+  const [pulseTrigger, setPulseTrigger] = useState(0);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const menuItems = [
+    {
+      id: 'start',
+      label: '开始游戏',
+      isPrimary: true,
+      dataAttr: { 'data-start': 'true' },
+      action: onStart,
+    },
+    {
+      id: 'tutorial',
+      label: '演武试炼',
+      isPrimary: false,
+      dataAttr: { 'data-tutorial-start': 'true' },
+      action: onStartTutorial,
+    },
+    {
+      id: 'settings',
+      label: '游戏设置',
+      isPrimary: false,
+      dataAttr: { 'data-open-settings': 'true' },
+      action: onOpenSettings,
+    },
+    {
+      id: 'armory',
+      label: '锻造工坊',
+      isPrimary: false,
+      dataAttr: {},
+      action: onOpenArmory,
+    },
+    {
+      id: 'leaderboard',
+      label: '荣耀榜单',
+      isPrimary: false,
+      dataAttr: {},
+      action: onOpenLeaderboard,
+    },
+  ];
+
+  // Keyboard vertical navigation (ArrowUp/ArrowDown/W/S)
+  useEffect(() => {
+    if (hasModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        e.preventDefault();
+        setActiveIndex((prev) => {
+          const next = (prev + 1) % menuItems.length;
+          itemRefs.current[next]?.focus();
+          return next;
+        });
+      } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+        e.preventDefault();
+        setActiveIndex((prev) => {
+          const next = (prev - 1 + menuItems.length) % menuItems.length;
+          itemRefs.current[next]?.focus();
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [hasModalOpen, menuItems.length]);
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+    const ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+    setPointerOffset({ x: nx, y: ny });
+  };
 
   return (
-    <div className="fixed inset-0 z-20 overflow-hidden select-none">
-      {/* Full-Bleed Hand-Inked Game Key Illustration */}
-      {!artFailed ? (
-        <img
-          src={titleKeyArt}
-          alt=""
-          aria-hidden="true"
-          referrerPolicy="no-referrer"
-          onError={() => setArtFailed(true)}
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
-        />
-      ) : (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse at 68% 48%, rgba(214, 152, 66, 0.22) 0%, rgba(16, 22, 34, 0.92) 48%, #07080d 100%)',
-          }}
-        />
-      )}
+    <div
+      onPointerMove={handlePointerMove}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        setPulseTrigger((c) => c + 1);
+      }}
+      className="fixed inset-0 z-20 overflow-hidden select-none"
+    >
+      {/* Shared SVG Filters for Hand-Inked Brush Tooth & Paper Texture */}
+      <svg className="pointer-events-none absolute h-0 w-0" aria-hidden="true">
+        <defs>
+          <filter id="titleInkTooth" x="-5%" y="-10%" width="110%" height="120%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="3" seed="11" result="noise" />
+            <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+          <filter id="titlePaperGrain" x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" stitchTiles="stitch" />
+            <feColorMatrix type="saturate" values="0" />
+          </filter>
+        </defs>
+      </svg>
 
-      {/* Atmospheric Dark Ink-Wash Scrim (preserves luminous sanctuary on right, crisp contrast on left) */}
+      {/* Hand-Inked Empty Sanctuary Ruin Backdrop (with gentle mouse parallax) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
+        className="pointer-events-none absolute inset-0 transition-transform duration-300 ease-out"
         style={{
-          background:
-            'linear-gradient(96deg, rgba(6, 7, 12, 0.94) 0%, rgba(8, 10, 16, 0.82) 28%, rgba(8, 10, 16, 0.34) 52%, rgba(6, 7, 12, 0.16) 100%)',
+          transform: `translate3d(${pointerOffset.x * -6}px, ${pointerOffset.y * -4}px, 0) scale(1.02)`,
         }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(ellipse at 67% 46%, transparent 26%, rgba(5, 6, 10, 0.62) 100%)',
-        }}
-      />
-
-      {/* Subtle Floating Starlight Embers over the Sanctuary */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        {EMBER_MOTES.map((mote, i) => (
-          <span
-            key={i}
-            style={{
-              left: mote.left,
-              top: mote.top,
-              backgroundColor: mote.color,
-              animationDelay: mote.delay,
-              boxShadow: `0 0 10px ${mote.color}`,
-            }}
-            className={`ember-mote absolute rounded-full ${mote.size}`}
+      >
+        {!artFailed ? (
+          <img
+            src={titleRuinBackdrop}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            onError={() => setArtFailed(true)}
+            className="h-full w-full object-cover object-[72%_50%] sm:object-center"
           />
-        ))}
+        ) : (
+          <div
+            className="h-full w-full"
+            style={{
+              background:
+                'radial-gradient(ellipse at 71% 45%, rgba(214, 152, 66, 0.22) 0%, rgba(16, 22, 34, 0.92) 48%, #07080d 100%)',
+            }}
+          />
+        )}
       </div>
 
-      {/* Top-Right Diegetic Currency & Sound Medallions (zero website navbar) */}
-      <div className="pointer-events-auto absolute top-6 right-7 z-30 flex items-center gap-3">
-        <div className="game-plaque flex items-center gap-4 px-4 py-2 text-xs tabular-nums">
-          <div className="flex items-center gap-1.5">
-            <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
-              <polygon
-                points="10,1 14,7 19,10 14,13 10,19 6,13 1,10 6,7"
-                fill="#ebb85c"
-                stroke="#07080c"
-                strokeWidth="1.6"
-              />
-            </svg>
-            <span className="text-[#b5ac9a]">星髓</span>
-            <strong data-testid="title-shards" className="font-bold text-[#f2ca77]">
-              {shards.toLocaleString()}
-            </strong>
-          </div>
+      {/* Atmospheric Sumi-Ink Wash Scrim */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(96deg, rgba(8, 9, 14, 0.88) 0%, rgba(10, 12, 18, 0.72) 28%, rgba(10, 12, 18, 0.22) 52%, rgba(6, 7, 12, 0.08) 100%)',
+        }}
+      />
 
-          <span aria-hidden="true" className="h-3.5 w-px bg-[#cf9642]/30" />
+      {/* Live 60FPS 3D Rotating Hand-Inked Crystal Cluster & Orbiting Shards Inside the Arch */}
+      <CrystalAltarCanvas pointerOffset={pointerOffset} pulseTrigger={pulseTrigger} />
 
-          <div className="flex items-center gap-1.5">
-            <span className="text-[#b5ac9a]">最高战绩</span>
-            <strong className="font-bold text-[#f3ecdc]">{bestScore.toLocaleString()}</strong>
-          </div>
-        </div>
+      {/* Tactile Ink-Paper Grain Layer */}
+      <svg
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.055] mix-blend-overlay"
+      >
+        <rect width="100%" height="100%" filter="url(#titlePaperGrain)" />
+      </svg>
 
+      {/* Top-Right Hand-Inked Octagonal Bronze Mute Seal (Calligraphy Font) */}
+      <div className="pointer-events-auto absolute top-6 right-7 z-30 flex items-center title-seal-float">
         <button
           type="button"
           onClick={(e) => {
@@ -124,248 +179,391 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
             onToggleMute();
           }}
           aria-label={muted ? '开启音效' : '静音'}
-          className="game-plaque flex h-9 items-center gap-1.5 px-3 text-xs text-[#e6dfd0] transition-transform hover:-translate-y-0.5 hover:text-white"
+          className="title-seal-btn group relative flex h-10 items-center gap-2 px-4 text-[#efe4cc] transition-transform duration-150 hover:-translate-y-0.5 hover:text-[#fff7e2]"
         >
-          {muted ? (
-            <VolumeX className="h-3.5 w-3.5 text-[#df6c65]" />
-          ) : (
-            <Volume2 className="h-3.5 w-3.5 text-[#7cc9a0]" />
-          )}
-          <span>{muted ? '静音' : '音效'}</span>
+          <svg
+            viewBox="0 0 116 42"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute inset-0 h-full w-full"
+            aria-hidden="true"
+          >
+            <polygon
+              points="8,2 108,2 114,8 114,34 108,40 8,40 2,34 2,8"
+              fill="#141319"
+              fillOpacity="0.92"
+              stroke="#050609"
+              strokeWidth="2.5"
+              filter="url(#titleInkTooth)"
+            />
+            <polygon
+              points="10,4.5 106,4.5 111.5,10 111.5,32 106,37.5 10,37.5 4.5,32 4.5,10"
+              fill="none"
+              stroke="#b78a44"
+              strokeOpacity="0.52"
+              strokeWidth="1"
+            />
+          </svg>
+          <span className="relative z-10 flex items-center gap-2">
+            {muted ? (
+              <VolumeX className="h-3.5 w-3.5 text-[#d4645c]" />
+            ) : (
+              <Volume2 className="h-3.5 w-3.5 text-[#cfa358]" />
+            )}
+            <span className="font-brush whitespace-nowrap text-[17px] leading-none tracking-[0.14em]">
+              {muted ? '静音' : '音效'}
+            </span>
+          </span>
         </button>
       </div>
 
-      {/* Left-Side Game Title Crest & Sculpted Command Stack */}
-      <div className="relative z-20 flex h-full w-full max-w-[500px] flex-col justify-between px-9 py-10 sm:px-14 sm:py-12">
-        {/* Calligraphic Game Emblem */}
-        <div className="pt-2">
+      {/* Left-Side Calligraphic Title Crest & Sculpted Banner Stack */}
+      <div className="relative z-20 flex h-full w-full max-w-[540px] flex-col justify-end gap-4 px-6 pb-8 pt-20 sm:justify-center sm:gap-7 sm:px-14 sm:py-12">
+        {/* Sweeping Heroic Brush Calligraphy Title Crest */}
+        <div className="title-crest-enter relative">
           <svg
-            viewBox="0 0 380 164"
-            className="w-full max-w-[368px] h-auto overflow-visible"
+            viewBox="0 0 430 176"
+            className="h-auto w-full max-w-[408px] overflow-visible"
             role="img"
             aria-label="星陨破阵"
           >
             <defs>
-              <linearGradient id="gameTitleGold" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#fff0c9" />
-                <stop offset="48%" stopColor="#dfa64f" />
-                <stop offset="100%" stopColor="#9c5c26" />
+              <linearGradient id="titleEngravedGold" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#e5b867" />
+                <stop offset="55%" stopColor="#bd873c" />
+                <stop offset="100%" stopColor="#7a5121" />
               </linearGradient>
-              <linearGradient id="gameTitleSeal" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#cc4842" />
-                <stop offset="100%" stopColor="#7f201d" />
+              <linearGradient id="titleCinnabarSeal" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#a4342d" />
+                <stop offset="100%" stopColor="#631714" />
               </linearGradient>
             </defs>
 
-            {/* Crossed Astral Crest & Ink Horizon */}
-            <g opacity="0.94">
+            {/* Subtle Sumi-Ink Brush Wash Backdrop */}
+            <path
+              d="M10 74 Q102 42 224 58 T384 78 Q336 132 198 130 T10 108 Z"
+              fill="#06070a"
+              fillOpacity="0.54"
+              filter="url(#titleInkTooth)"
+            />
+
+            {/* Hand-Inked Astrolabe Crest & Tapered Dry-Brush Stroke */}
+            <g filter="url(#titleInkTooth)">
               <circle
-                cx="34"
-                cy="30"
+                cx="36"
+                cy="31"
                 r="20"
-                fill="none"
-                stroke="#cf9642"
+                fill="#141319"
+                fillOpacity="0.72"
+                stroke="#b5833d"
                 strokeWidth="1.2"
-                strokeDasharray="4 3"
-                opacity="0.6"
+                strokeDasharray="5 3"
               />
               <polygon
-                points="34,10 38,26 54,30 38,34 34,50 30,34 14,30 30,26"
-                fill="url(#gameTitleGold)"
-                stroke="#07080c"
-                strokeWidth="2"
+                points="36,10 40,26 57,31 40,36 36,52 32,36 15,31 32,26"
+                fill="#c99346"
+                stroke="#06070a"
+                strokeWidth="2.2"
                 strokeLinejoin="round"
               />
-              <circle cx="34" cy="30" r="3" fill="#b8423d" stroke="#07080c" strokeWidth="1.2" />
+              <circle cx="36" cy="31" r="3.4" fill="#8f2924" stroke="#06070a" strokeWidth="1.2" />
               <path
-                d="M64 30 Q180 23 348 30"
-                stroke="url(#gameTitleGold)"
-                strokeWidth="1.5"
-                fill="none"
-                opacity="0.82"
+                d="M66 31 C154 25, 260 28, 378 32 C264 32, 154 31, 66 33 Z"
+                fill="url(#titleEngravedGold)"
+                opacity="0.9"
               />
             </g>
 
-            {/* Primary Hand-Inked Title Brushwork */}
+            {/* Artistic Chinese Brush Calligraphy Title */}
             <text
-              x="6"
-              y="112"
-              fill="#f6efe0"
-              stroke="#06070b"
-              strokeWidth="11"
+              x="10"
+              y="120"
+              fill="#f3ead4"
+              stroke="#050609"
+              strokeWidth="13"
               paintOrder="stroke fill"
               style={{
-                fontFamily: '"Ma Shan Zheng", "Noto Serif SC", serif',
-                fontWeight: 700,
-                fontSize: '66px',
-                letterSpacing: '0.1em',
+                fontFamily: '"Zhi Mang Xing", "Ma Shan Zheng", "Long Cang", serif',
+                fontWeight: 400,
+                fontSize: '78px',
+                letterSpacing: '0.08em',
               }}
             >
               星陨破阵
             </text>
 
-            {/* Vermilion Seal Stamp */}
-            <g transform="translate(314, 62) rotate(-3)">
+            {/* Weathered Cinnabar Stamp Seal */}
+            <g transform="translate(348, 60) rotate(-4)" filter="url(#titleInkTooth)">
               <rect
                 x="0"
                 y="0"
-                width="34"
-                height="48"
-                rx="2"
-                fill="url(#gameTitleSeal)"
-                stroke="#07080c"
-                strokeWidth="2.5"
+                width="36"
+                height="52"
+                rx="1.5"
+                fill="url(#titleCinnabarSeal)"
+                stroke="#06070a"
+                strokeWidth="2.4"
               />
               <rect
                 x="3.5"
                 y="3.5"
-                width="27"
-                height="41"
-                rx="1"
+                width="29"
+                height="45"
                 fill="none"
-                stroke="#fae0d2"
+                stroke="#ebd3c3"
                 strokeWidth="0.9"
-                opacity="0.55"
+                opacity="0.45"
               />
               <text
-                x="17"
-                y="22"
+                x="18"
+                y="24"
                 textAnchor="middle"
-                fill="#fff1e8"
-                style={{ fontFamily: '"Noto Serif SC", serif', fontWeight: 900, fontSize: '14px' }}
+                fill="#f6e7d8"
+                style={{ fontFamily: '"Ma Shan Zheng", "Zhi Mang Xing", serif', fontSize: '18px' }}
               >
                 破
               </text>
               <text
-                x="17"
-                y="39"
+                x="18"
+                y="43"
                 textAnchor="middle"
-                fill="#fff1e8"
-                style={{ fontFamily: '"Noto Serif SC", serif', fontWeight: 900, fontSize: '14px' }}
+                fill="#f6e7d8"
+                style={{ fontFamily: '"Ma Shan Zheng", "Zhi Mang Xing", serif', fontSize: '18px' }}
               >
                 阵
               </text>
             </g>
 
-            {/* Tapered Brush Slash */}
-            <path
-              d="M8 131 Q136 122 304 132"
-              stroke="url(#gameTitleGold)"
-              strokeWidth="3"
-              strokeLinecap="round"
-              fill="none"
-            />
-            <path
-              d="M14 139 Q106 135 198 139"
-              stroke="#bf4c45"
+            {/* Organic Tapered Brush Slash & Cinnabar Underline */}
+            <g filter="url(#titleInkTooth)">
+              <path
+                d="M8 140 C118 131, 234 134, 344 142 C232 140, 120 139, 8 144 Z"
+                fill="url(#titleEngravedGold)"
+              />
+              <path
+                d="M18 150 C102 146, 182 147, 244 150 C180 151, 102 150, 18 152 Z"
+                fill="#99342d"
+                opacity="0.92"
+              />
+            </g>
+          </svg>
+        </div>
+
+        {/* Diegetic Vertical Banner Scaffold (All Calligraphy Brush Typography) */}
+        <nav
+          aria-label="游戏主菜单"
+          className="relative flex flex-col items-start gap-2.5 pl-4"
+        >
+          {/* Hand-Inked Vertical Scroll Spine */}
+          <svg
+            viewBox="0 0 18 320"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute top-1 bottom-1 left-0 w-4"
+            aria-hidden="true"
+          >
+            <line
+              x1="9"
+              y1="6"
+              x2="9"
+              y2="314"
+              stroke="#7b5c31"
               strokeWidth="1.6"
-              strokeLinecap="round"
-              fill="none"
-              opacity="0.9"
+              strokeOpacity="0.7"
+              filter="url(#titleInkTooth)"
             />
+            <polygon points="9,0 13,6 9,12 5,6" fill="#c79345" stroke="#06070a" strokeWidth="1.4" />
+            <polygon points="9,308 13,314 9,320 5,314" fill="#c79345" stroke="#06070a" strokeWidth="1.4" />
           </svg>
 
-          <p className="mt-1 pl-1.5 font-display text-xs tracking-[0.34em] text-[#cbbd9f]">
-            陨星遗迹 · 剑阵破劫录
-          </p>
-        </div>
+          {menuItems.map((item, idx) => {
+            const isActive = activeIndex === idx;
+            const staggerStyle = { animationDelay: `${0.08 + idx * 0.065}s` };
 
-        {/* Vertical Game Command Ribbons (Zero Web Borders/Rows/Lucide Lists) */}
-        <div className="my-auto flex flex-col items-start gap-2.5 py-4" role="menu" aria-label="游戏主菜单">
-          {/* Primary Embark Blade Banner */}
-          <div className="mb-3 w-full max-w-[300px] border-2 border-[#06070b] bg-[#06070b] p-[2px] shadow-[5px_6px_0_rgba(4,5,9,0.95)]">
-            <button
-              type="button"
-              data-start="true"
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onStart();
-              }}
-              className="ink-crest-cta group flex w-full items-center justify-between px-7 py-3.5 text-left"
-            >
-              <div className="flex items-center gap-3">
-                <svg viewBox="0 0 24 24" className="h-5 w-5 transition-transform duration-150 group-hover:scale-110" aria-hidden="true">
-                  <path
-                    d="M4 20 L18 6 M14 4 L20 4 L20 10"
-                    fill="none"
-                    stroke="#1c1208"
-                    strokeWidth="2.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+            if (item.isPrimary) {
+              return (
+                <button
+                  key={item.id}
+                  ref={(el) => {
+                    itemRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  data-title-menu-item="true"
+                  {...item.dataAttr}
+                  style={staggerStyle}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  onFocus={() => setActiveIndex(idx)}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    item.action();
+                  }}
+                  className="title-menu-stagger title-primary-banner group relative mb-2 flex h-[58px] w-full max-w-[320px] items-center justify-between overflow-hidden px-7 text-left focus:outline-none"
+                >
+                  {/* Hand-Inked Cinnabar Lacquer & Antique Brass Banner Plate */}
+                  <svg
+                    viewBox="0 0 320 58"
+                    preserveAspectRatio="none"
+                    className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+                    aria-hidden="true"
+                  >
+                    <defs>
+                      <linearGradient id="cinnabarBannerFill" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="#6c1c18" />
+                        <stop offset="52%" stopColor="#892721" />
+                        <stop offset="100%" stopColor="#4f1412" />
+                      </linearGradient>
+                      <pattern id="bannerHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+                        <line x1="0" y1="0" x2="0" y2="8" stroke="#06070a" strokeOpacity="0.22" strokeWidth="1.2" />
+                      </pattern>
+                    </defs>
+
+                    <polygon
+                      points="15,6 310,6 322,31 310,56 15,56 3,31"
+                      fill="#040508"
+                      fillOpacity="0.88"
+                    />
+                    <g filter="url(#titleInkTooth)">
+                      <polygon
+                        points="12,3 306,3 318,29 306,55 12,55 1,29"
+                        fill="url(#cinnabarBannerFill)"
+                        stroke="#06070a"
+                        strokeWidth="2.6"
+                      />
+                      <polygon
+                        points="12,3 306,3 318,29 306,55 12,55 1,29"
+                        fill="url(#bannerHatch)"
+                      />
+                    </g>
+                    <polygon
+                      points="16,7.5 302,7.5 312,29 302,50.5 16,50.5 6.5,29"
+                      fill="none"
+                      stroke={isActive ? '#e8bd6d' : '#b7863f'}
+                      strokeOpacity={isActive ? '0.95' : '0.7'}
+                      strokeWidth="1.35"
+                    />
+                    <circle cx="19" cy="29" r="2.2" fill="#d8a85a" stroke="#06070a" strokeWidth="1" />
+                    <circle cx="299" cy="29" r="2.2" fill="#d8a85a" stroke="#06070a" strokeWidth="1" />
+                  </svg>
+
+                  {/* Subtle Animated Gold Shimmer Sweep */}
+                  <span
+                    aria-hidden="true"
+                    className="title-ribbon-shimmer pointer-events-none absolute inset-y-2 left-0 w-16 bg-gradient-to-r from-transparent via-[#f6d98c]/35 to-transparent"
                   />
-                  <path d="M5 15 L9 19" stroke="#7d231f" strokeWidth="2.6" strokeLinecap="round" />
+
+                  <span className="relative z-10 flex items-center gap-3.5">
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-5 w-5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:scale-110"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M5 19 L18 6 M13 5 L19 5 L19 11"
+                        fill="none"
+                        stroke="#efd49d"
+                        strokeWidth="2.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                      <path d="M5.5 14.5 L9.5 18.5" stroke="#c89242" strokeWidth="2.3" strokeLinecap="round" />
+                    </svg>
+                    <span
+                      className="font-calligraphy text-[31px] leading-none tracking-[0.2em] text-[#f8ecd4]"
+                      style={{ textShadow: '0 2px 4px rgba(5, 6, 9, 0.96)' }}
+                    >
+                      {item.label}
+                    </span>
+                  </span>
+
+                  <span className="relative z-10 flex items-center gap-1.5" aria-hidden="true">
+                    <span
+                      className={`h-2.5 w-2.5 rotate-45 border border-[#06070a] transition-all duration-150 ${
+                        isActive ? 'scale-110 bg-[#f4cb77]' : 'bg-[#c99546]'
+                      }`}
+                    />
+                  </span>
+                </button>
+              );
+            }
+
+            return (
+              <button
+                key={item.id}
+                ref={(el) => {
+                  itemRefs.current[idx] = el;
+                }}
+                type="button"
+                data-title-menu-item="true"
+                {...item.dataAttr}
+                style={staggerStyle}
+                onMouseEnter={() => setActiveIndex(idx)}
+                onFocus={() => setActiveIndex(idx)}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  item.action();
+                }}
+                className={`title-menu-stagger title-slate-item group relative flex h-[46px] w-full max-w-[284px] items-center justify-between px-5 text-left transition-transform duration-150 focus:outline-none ${
+                  isActive ? 'translate-x-2' : 'hover:translate-x-2'
+                }`}
+              >
+                <svg
+                  viewBox="0 0 284 46"
+                  preserveAspectRatio="none"
+                  className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+                  aria-hidden="true"
+                >
+                  <g filter="url(#titleInkTooth)">
+                    <polygon
+                      points="7,2 268,2 280,23 268,44 7,44 1,23"
+                      fill={isActive ? '#1d1921' : '#121218'}
+                      fillOpacity={isActive ? '0.94' : '0.82'}
+                      stroke="#050609"
+                      strokeWidth="2.2"
+                    />
+                  </g>
+                  <polyline
+                    points="10,5.5 265,5.5 275,23 265,40.5 10,40.5"
+                    fill="none"
+                    stroke={isActive ? '#d5a758' : '#736045'}
+                    strokeOpacity={isActive ? '0.86' : '0.42'}
+                    strokeWidth="1"
+                  />
+                  {isActive && (
+                    <polygon points="4,9 8,9 8,37 4,37" fill="#c89342" />
+                  )}
                 </svg>
-                <span className="font-brush text-2xl tracking-[0.22em] text-[#170f06]">
-                  开始远征
+
+                <span className="relative z-10 flex items-center gap-3.5">
+                  <span
+                    aria-hidden="true"
+                    className={`h-2.5 w-2.5 rotate-45 border transition-all duration-150 ${
+                      isActive
+                        ? 'scale-110 border-[#06070a] bg-[#deb05f]'
+                        : 'border-[#9e773e]/75 bg-[#191820] group-hover:bg-[#deb05f]'
+                    }`}
+                  />
+                  <span
+                    className={`font-brush text-[22px] leading-none tracking-[0.2em] transition-colors duration-150 ${
+                      isActive ? 'text-[#fbf0d9]' : 'text-[#e2d6c0] group-hover:text-[#fbf0d9]'
+                    }`}
+                    style={{ textShadow: '0 2px 4px rgba(0, 0, 0, 0.96)' }}
+                  >
+                    {item.label}
+                  </span>
                 </span>
-              </div>
-              <span className="h-2.5 w-2.5 rotate-45 bg-[#7d231f] border border-[#170f06]" aria-hidden="true" />
-            </button>
-          </div>
 
-          <button
-            type="button"
-            data-tutorial-start="true"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onStartTutorial();
-            }}
-            className="game-ribbon-btn group flex w-full max-w-[260px] items-center gap-3.5 px-5 py-2.5 text-left hover:translate-x-2"
-          >
-            <span
-              aria-hidden="true"
-              className="h-2.5 w-2.5 rotate-45 border border-[#cf9642]/75 bg-[#12151f] transition-all duration-150 group-hover:scale-110 group-hover:bg-[#e8b45c]"
-            />
-            <span className="font-display text-lg font-bold tracking-[0.22em] text-[#efe8d9] drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] group-hover:text-[#fff7e4]">
-              教学演练
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onOpenArmory();
-            }}
-            className="game-ribbon-btn group flex w-full max-w-[260px] items-center gap-3.5 px-5 py-2.5 text-left hover:translate-x-2"
-          >
-            <span
-              aria-hidden="true"
-              className="h-2.5 w-2.5 rotate-45 border border-[#cf9642]/75 bg-[#12151f] transition-all duration-150 group-hover:scale-110 group-hover:bg-[#e8b45c]"
-            />
-            <span className="font-display text-lg font-bold tracking-[0.22em] text-[#efe8d9] drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] group-hover:text-[#fff7e4]">
-              锻造工坊
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onOpenLeaderboard();
-            }}
-            className="game-ribbon-btn group flex w-full max-w-[260px] items-center gap-3.5 px-5 py-2.5 text-left hover:translate-x-2"
-          >
-            <span
-              aria-hidden="true"
-              className="h-2.5 w-2.5 rotate-45 border border-[#cf9642]/75 bg-[#12151f] transition-all duration-150 group-hover:scale-110 group-hover:bg-[#e8b45c]"
-            />
-            <span className="font-display text-lg font-bold tracking-[0.22em] text-[#efe8d9] drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)] group-hover:text-[#fff7e4]">
-              荣耀榜单
-            </span>
-          </button>
-        </div>
-
-        {/* Quiet Bottom-Left Control Glyph Strip (zero web footer border) */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pl-1 text-[11px] tracking-wider text-[#cfc6b4]/70">
-          <span>A/D 移步</span>
-          <span className="text-[#cf9642]/50">◆</span>
-          <span>左键 / 空格 挥剑蓄力</span>
-          <span className="text-[#cf9642]/50">◆</span>
-          <span>Shift 盾反</span>
-          <span className="text-[#cf9642]/50">◆</span>
-          <span>W 冲刺</span>
-        </div>
+                <span
+                  aria-hidden="true"
+                  className={`relative z-10 text-xs font-bold tracking-widest text-[#d4a455] transition-all duration-150 ${
+                    isActive
+                      ? 'translate-x-0 opacity-95'
+                      : '-translate-x-2 opacity-0 group-hover:translate-x-0 group-hover:opacity-80'
+                  }`}
+                >
+                  ◆
+                </span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
     </div>
   );

@@ -137,6 +137,11 @@ export class ScreenShakeController {
   private kick: CameraKickState = { x: 0, z: 0, roll: 0, fov: 0 };
   private phase = 0;
   private impulseSign = 1;
+  private intensityScale = 1;
+
+  public setIntensityScale(scale: number): void {
+    this.intensityScale = clamp(Number.isFinite(scale) ? scale : 1, 0, 1.5);
+  }
 
   public reset(): void {
     this.trauma = 0;
@@ -163,15 +168,17 @@ export class ScreenShakeController {
   }
 
   public addTrauma(amount: number): void {
-    if (!Number.isFinite(amount) || amount <= 0) return;
-    this.trauma = clamp(this.trauma + amount, 0, 1);
+    if (!Number.isFinite(amount) || amount <= 0 || this.intensityScale <= 0) return;
+    this.trauma = clamp(this.trauma + amount * this.intensityScale, 0, 1);
   }
 
   public addCameraKick(dx: number, dz: number, roll = 0, fovKick = 0): void {
-    this.kick.x = clamp(this.kick.x + dx, -0.45, 0.45);
-    this.kick.z = clamp(this.kick.z + dz, -0.65, 0.65);
-    this.kick.roll = clamp(this.kick.roll + roll, -0.025, 0.025);
-    this.kick.fov = clamp(this.kick.fov + fovKick, -2.5, 2.5);
+    const s = this.intensityScale;
+    if (s <= 0) return;
+    this.kick.x = clamp(this.kick.x + dx * s, -0.45, 0.45);
+    this.kick.z = clamp(this.kick.z + dz * s, -0.65, 0.65);
+    this.kick.roll = clamp(this.kick.roll + roll * s, -0.025, 0.025);
+    this.kick.fov = clamp(this.kick.fov + fovKick * s, -2.5, 2.5);
   }
 
   public triggerHitShake(options: HitShakeOptions): HitShakeParams {
@@ -200,6 +207,10 @@ export class ScreenShakeController {
   }
 
   public sampleShakeOffset(): ShakeOffset {
+    const s = this.intensityScale;
+    if (s <= 0) {
+      return { x: 0, y: 0, z: 0, roll: 0, fov: 0 };
+    }
     const sq = this.trauma * this.trauma;
     if (sq <= 0.0001) {
       return {

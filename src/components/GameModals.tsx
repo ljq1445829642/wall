@@ -60,6 +60,7 @@ const AugmentRuneGlyph: React.FC<{ rarity: AugmentRarity; color: string }> = ({ 
 interface PauseModalProps {
   hud: HudSnapshot;
   onResume: () => void;
+  onOpenSettings: () => void;
   onRestart: () => void;
   onQuitToTitle: () => void;
 }
@@ -67,6 +68,7 @@ interface PauseModalProps {
 export const PauseModal: React.FC<PauseModalProps> = ({
   hud,
   onResume,
+  onOpenSettings,
   onRestart,
   onQuitToTitle,
 }) => {
@@ -76,7 +78,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="pause-title"
-        className="flex w-full max-w-sm flex-col items-center text-center"
+        className="modal-ink-enter flex w-full max-w-sm flex-col items-center text-center"
       >
         <svg viewBox="0 0 240 24" className="w-48 h-auto mb-2" aria-hidden="true">
           <path d="M8 12 H96 M144 12 H232" stroke="#cf9642" strokeWidth="1.5" opacity="0.7" />
@@ -87,7 +89,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           战局暂歇
         </h2>
         <p className="mt-2 text-xs tracking-wider text-[#bfb5a2] tabular-nums">
-          {hud.isTutorial ? '教学演练' : `${hud.regionName} · 第 ${hud.stage} 层`} · 生命 {hud.lives}
+          {hud.isTutorial ? '演武试炼' : `${hud.regionName} · 第 ${hud.stage} 层`} · 生命 {hud.lives}
         </p>
 
         <div className="mt-8 flex w-full max-w-[260px] flex-col gap-3">
@@ -100,6 +102,15 @@ export const PauseModal: React.FC<PauseModalProps> = ({
               继续征战
             </button>
           </div>
+
+          <button
+            type="button"
+            data-open-settings="true"
+            onClick={onOpenSettings}
+            className="game-plaque w-full py-2.5 font-display text-sm font-bold tracking-[0.2em] text-[#f2ca77] transition-transform hover:-translate-y-0.5 hover:text-white"
+          >
+            游戏设置
+          </button>
 
           <button
             type="button"
@@ -144,7 +155,7 @@ export const AugmentDraftModal: React.FC<AugmentDraftModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="draft-title"
-        className="flex w-full max-w-4xl flex-col items-center"
+        className="modal-ink-enter flex w-full max-w-4xl flex-col items-center"
       >
         {/* Floating Altar Header Banner (no outer modal frame) */}
         <div className="flex flex-col items-center text-center">
@@ -298,7 +309,7 @@ export const HeroSelectModal: React.FC<HeroSelectModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="hero-select-title"
-        className="relative z-10 mx-auto flex min-h-full w-full max-w-6xl flex-col justify-between px-6 py-6 sm:px-10 sm:py-8"
+        className="modal-ink-enter relative z-10 mx-auto flex min-h-full w-full max-w-6xl flex-col justify-between px-6 py-6 sm:px-10 sm:py-8"
       >
         {/* Top Floating Header — Return Stone Plaque + Monumental Title */}
         <div className="flex items-center justify-between gap-4">
@@ -493,7 +504,7 @@ export const ArmoryModal: React.FC<ArmoryModalProps> = ({ meta, onUpgrade, onClo
         role="dialog"
         aria-modal="true"
         aria-labelledby="armory-title"
-        className="relative z-10 mx-auto flex min-h-full w-full max-w-4xl flex-col justify-between px-6 py-7"
+        className="modal-ink-enter relative z-10 mx-auto flex min-h-full w-full max-w-4xl flex-col justify-between px-6 py-7"
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <button
@@ -652,7 +663,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="gameover-title"
-        className="relative z-10 mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center py-4"
+        className="modal-ink-enter relative z-10 mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center py-4"
       >
         {/* Top Monument Seal & Headline */}
         <div className="flex flex-col items-center text-center">
@@ -823,7 +834,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({ entries, onC
         role="dialog"
         aria-modal="true"
         aria-labelledby="leaderboard-title"
-        className="relative z-10 mx-auto flex min-h-full w-full max-w-2xl flex-col justify-between px-6 py-8"
+        className="modal-ink-enter relative z-10 mx-auto flex min-h-full w-full max-w-2xl flex-col justify-between px-6 py-8"
       >
         <div className="flex items-center justify-between gap-4">
           <button

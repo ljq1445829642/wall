@@ -68,6 +68,18 @@ import { RELIC_MAP, rollAvailableRelic } from './relics';
 import { ThreeArenaRenderer } from './renderer3d';
 import { computeRunModifiers, computeRunRankAndBonus, rollAugmentChoices } from './roguelike';
 import { ScreenShakeController } from './screenShake';
+import { GameSettings, getShakeScale, loadSettings, saveSettings } from './settings';
+import { applyMomentumGain, decayMomentum, evaluateComboMilestone, getMomentumTier } from './feedback';
+import {
+  ComboMeterTier,
+  computeComboMeterState,
+  evaluateComboTierTransition,
+} from './comboMeter';
+import {
+  computeDamageSplatterIntensity,
+  InkSplatterKind,
+  shouldTriggerClearSplatter,
+} from './inkSplatter';
 import {
   createBossShieldBricks,
   createEliteChampion,
@@ -187,8 +199,17 @@ export class PrismBreakerEngine {
   private tutorialMoveAccum = 0;
   private tutorialLabel = '';
 
-  // Juice & timers
+  // Juice, settings & positive feedback state
+  private settings: GameSettings = loadSettings();
   private screenShake = new ScreenShakeController();
+  private momentum = 0;
+  private momentumHoldTimer = 0;
+  private feedbackFlashSeq = 0;
+  private comboMeterTier: ComboMeterTier = 0;
+  private comboBurstSeq = 0;
+  private inkSplatterSeq = 0;
+  private inkSplatterKind: InkSplatterKind = 'damage';
+  private inkSplatterIntensity = 0;
   private hitstopTimer = 0;
   private hitFlashScreen = 0;
   private popups: Array<DamagePopup & { age: number; maxAge: number }> = [];
@@ -255,6 +276,7 @@ export class PrismBreakerEngine {
 
     this.renderer = new ThreeArenaRenderer(mountEl);
     this.audio = new ArcadeAudio();
+    this.applySettingsToSystems();
 
     for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
       this.particles.push({
@@ -363,6 +385,7 @@ export class PrismBreakerEngine {
   public mount(): void {
     this.bindEvents();
     this.handleResize();
+    this.applySettingsToSystems();
     this.syncBodyState();
     this.pushHudSnapshot(true);
     this.renderCurrentScene();
@@ -386,6 +409,28 @@ export class PrismBreakerEngine {
 
   public getCanvas(): HTMLCanvasElement {
     return this.renderer.getCanvas();
+  }
+
+  public getSettings(): GameSettings {
+    return { ...this.settings };
+  }
+
+  public updateSettings(next: GameSettings): GameSettings {
+    this.settings = saveSettings(next);
+    this.applySettingsToSystems();
+    this.needsStaticRepaint = true;
+    return { ...this.settings };
+  }
+
+  private applySettingsToSystems(): void {
+    this.audio.applyAudioSettings({
+      masterVolume: this.settings.masterVolume,
+      muted: this.settings.muted,
+      reverbEnabled: this.settings.reverbEnabled,
+    });
+    this.onMuteSync(this.settings.muted);
+    this.renderer.applyGraphicsSettings(this.settings);
+    this.screenShake.setIntensityScale(getShakeScale(this.settings.screenShake));
   }
 
   public updateMetaState(meta: MetaState): void {
@@ -488,6 +533,13 @@ export class PrismBreakerEngine {
     this.runRank = 'C';
     this.outcome = 'none';
     this.screenShake.reset();
+    this.momentum = 0;
+    this.momentumHoldTimer = 0;
+    this.feedbackFlashSeq = 0;
+    this.comboMeterTier = 0;
+    this.comboBurstSeq = 0;
+    this.inkSplatterSeq = 0;
+    this.inkSplatterIntensity = 0;
     this.hitstopTimer = 0;
     this.hitFlashScreen = 0;
     this.popups = [];
@@ -565,6 +617,13 @@ export class PrismBreakerEngine {
     this.runRank = 'A';
     this.outcome = 'none';
     this.screenShake.reset();
+    this.momentum = 0;
+    this.momentumHoldTimer = 0;
+    this.feedbackFlashSeq = 0;
+    this.comboMeterTier = 0;
+    this.comboBurstSeq = 0;
+    this.inkSplatterSeq = 0;
+    this.inkSplatterIntensity = 0;
     this.hitstopTimer = 0;
     this.hitFlashScreen = 0;
     this.popups = [];
@@ -594,8 +653,11 @@ export class PrismBreakerEngine {
 
   private loadTutorialStep(step: number): void {
     this.tutorialStep = step;
+    this.momentum = 0;
+    this.momentumHoldTimer = 0;
     const layout = createTutorialLayout(step, this.nextId);
     this.bricks = layout.bricks;
+    this.assignBrickSpawnTimers(this.bricks);
     this.enemies = layout.enemies;
     this.boss = null;
     this.enemyProjectiles = [];
@@ -808,6 +870,22 @@ export class PrismBreakerEngine {
     this.pushHudSnapshot(true);
   }
 
+  public triggerInkSplatter(kind: InkSplatterKind, intensity = 0.8): void {
+    this.inkSplatterSeq += 1;
+    this.inkSplatterKind = kind;
+    this.inkSplatterIntensity = Math.max(0.45, Math.min(1, intensity));
+    this.pushHudSnapshot(true);
+  }
+
+  public setTestRally(rallyCount: number, comboCount = 0): void {
+    if (this.balls.length > 0) {
+      this.balls[0].rallyCount = Math.max(0, Math.floor(rallyCount));
+    }
+    this.combo = Math.max(0, Math.floor(comboCount));
+    if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+    this.pushHudSnapshot(true);
+  }
+
   public leaveShop(): void {
     if (this.phase !== 'shop') return;
     this.completeCurrentMapNode();
@@ -959,6 +1037,7 @@ export class PrismBreakerEngine {
 
   public toggleMute(): boolean {
     const muted = this.audio.toggleMute();
+    this.settings = saveSettings({ ...this.settings, muted });
     this.onMuteSync(muted);
     return muted;
   }
@@ -996,6 +1075,12 @@ export class PrismBreakerEngine {
     }
   }
 
+  private assignBrickSpawnTimers(bricks: Brick[]): void {
+    bricks.forEach((b, idx) => {
+      b.spawnTimer = 0.22 + (idx % 10) * 0.015;
+    });
+  }
+
   private loadCombatEncounter(
     stageNum: number,
     nodeType: MapNode['type'],
@@ -1003,8 +1088,11 @@ export class PrismBreakerEngine {
     nodeTitle?: string
   ): void {
     this.stage = stageNum;
+    this.momentum = 0;
+    this.momentumHoldTimer = 0;
     const layout = createEncounterLayout(stageNum, this.nextId, nodeType, seed);
     this.bricks = layout.bricks;
+    this.assignBrickSpawnTimers(this.bricks);
     this.enemies = layout.enemies;
     this.boss = layout.boss;
     this.powerUps = [];
@@ -1027,6 +1115,7 @@ export class PrismBreakerEngine {
     this.paddle.isCharging = false;
     this.paddle.chargeRatio = 0;
     this.paddle.lockedChargeRatio = 0;
+    this.paddle.momentumTier = 0;
     this.chargeElapsed = 0;
     this.paddle.shieldTimer = Math.max(this.paddle.shieldTimer, this.modifiers.stageShieldSeconds);
 
@@ -1056,6 +1145,8 @@ export class PrismBreakerEngine {
     this.boss = null;
     this.statusEffects = [];
     this.counterStrikeBonus = 0;
+    this.momentum = 0;
+    this.momentumHoldTimer = 0;
 
     this.paddle.baseWidth = Math.round(PADDLE_BASE_WIDTH * this.modifiers.paddleWidthScale);
     this.paddle.width = this.paddle.baseWidth;
@@ -1071,6 +1162,7 @@ export class PrismBreakerEngine {
     this.paddle.isCharging = false;
     this.paddle.chargeRatio = 0;
     this.paddle.lockedChargeRatio = 0;
+    this.paddle.momentumTier = 0;
     this.chargeElapsed = 0;
     this.paddle.shieldTimer = Math.max(this.paddle.shieldTimer, this.modifiers.stageShieldSeconds);
 
@@ -1085,6 +1177,7 @@ export class PrismBreakerEngine {
     this.bricks = isElite
       ? createEliteSiegeInitialBricks(this.siegeWave, this.nextId)
       : createSiegeInitialBricks(this.siegeWave, this.nextId);
+    this.assignBrickSpawnTimers(this.bricks);
     this.resetPaddleForArcadeMode();
     if (isElite) {
       this.enemies.push(
@@ -1102,6 +1195,7 @@ export class PrismBreakerEngine {
     const leftPiece = spawnSingleRandomTetromino(ARENA_TOP_RAIL + 32, this.siegeWave, this.nextId, Math.random, [0, 5]);
     const rightPiece = spawnSingleRandomTetromino(ARENA_TOP_RAIL + 32, this.siegeWave, this.nextId, Math.random, [6, 11]);
     this.bricks = [...leftPiece.bricks, ...rightPiece.bricks];
+    this.assignBrickSpawnTimers(this.bricks);
     this.resetPaddleForArcadeMode();
     if (isElite) {
       this.enemies.push(
@@ -1545,10 +1639,12 @@ export class PrismBreakerEngine {
     for (const b of this.bricks) {
       b.hitFlash = Math.max(0, b.hitFlash - dt);
       if (b.jolt && b.jolt > 0) b.jolt = Math.max(0, b.jolt - dt * 7.5);
+      if (b.spawnTimer && b.spawnTimer > 0) b.spawnTimer = Math.max(0, b.spawnTimer - dt);
     }
     for (const e of this.enemies) {
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       if (e.jolt && e.jolt > 0) e.jolt = Math.max(0, e.jolt - dt * 7.0);
+      if (e.recoilTimer && e.recoilTimer > 0) e.recoilTimer = Math.max(0, e.recoilTimer - dt);
     }
     if (this.boss) this.boss.hitFlash = Math.max(0, this.boss.hitFlash - dt);
 
@@ -1602,6 +1698,12 @@ export class PrismBreakerEngine {
     const targetWidth = getEffectivePaddleWidth(this.paddle);
     this.paddle.width += (targetWidth - this.paddle.width) * Math.min(1, dt * 14);
 
+    const decayedMomentum = decayMomentum(this.momentum, dt, this.momentumHoldTimer);
+    this.momentum = decayedMomentum.nextMomentum;
+    this.momentumHoldTimer = decayedMomentum.nextHoldTimer;
+    const momentumMeta = getMomentumTier(this.momentum);
+    this.paddle.momentumTier = momentumMeta.tier;
+
     const moveLeft = this.heldKeys.has('ArrowLeft') || this.heldKeys.has('KeyA');
     const moveRight = this.heldKeys.has('ArrowRight') || this.heldKeys.has('KeyD');
     const prevPaddleX = this.paddle.x;
@@ -1609,6 +1711,8 @@ export class PrismBreakerEngine {
     const moveScale =
       this.modifiers.moveSpeedScale *
       statusMoveMult *
+      this.settings.paddleSensitivity *
+      momentumMeta.speedBonus *
       (this.paddle.blockActive && this.paddle.parryTimer <= 0 ? 0.62 : 1);
 
     if (this.paddle.dashTimer > 0) {
@@ -1659,7 +1763,7 @@ export class PrismBreakerEngine {
         SWING_WINDOW_DURATION + this.modifiers.swingWindowBonus
       );
       this.paddle.lockedChargeRatio = 0;
-      this.chargeElapsed = dt * this.modifiers.chargeSpeedScale;
+      this.chargeElapsed = dt * this.modifiers.chargeSpeedScale * momentumMeta.chargeBonus;
       this.paddle.isCharging = true;
       this.paddle.chargeRatio = clamp(this.chargeElapsed / CHARGE_MAX_TIME, 0, 1);
 
@@ -1673,7 +1777,7 @@ export class PrismBreakerEngine {
       }
     } else if (!launchedNow && attackHeld && !this.suppressChargeUntilRelease && !this.balls.some((b) => b.stuckToPaddle)) {
       this.paddle.isCharging = true;
-      this.chargeElapsed += dt * this.modifiers.chargeSpeedScale;
+      this.chargeElapsed += dt * this.modifiers.chargeSpeedScale * momentumMeta.chargeBonus;
       this.paddle.chargeRatio = clamp(this.chargeElapsed / CHARGE_MAX_TIME, 0, 1);
       if (this.paddle.laserTimer > 0 && this.paddle.laserCooldown <= 0) {
         this.fireLasers();
@@ -1830,6 +1934,19 @@ export class PrismBreakerEngine {
     if (stageCleared) {
       this.audio.playStageClear();
       if (this.isTutorial) {
+        const tutClear = shouldTriggerClearSplatter({
+          isBoss: false,
+          isElite: false,
+          gameMode: this.gameMode,
+          stage: this.stage,
+          isTutorial: true,
+          tutorialStep: this.tutorialStep,
+        });
+        if (tutClear.trigger) {
+          this.inkSplatterSeq += 1;
+          this.inkSplatterKind = 'clear';
+          this.inkSplatterIntensity = tutClear.intensity;
+        }
         this.stageAdvancePendingTimer = 0.55;
         this.stageBannerText = this.tutorialStep < 4 ? '演武推进' : '演武通关！收获 +40 星髓';
         this.stageBannerTimer = 0.85;
@@ -1839,6 +1956,20 @@ export class PrismBreakerEngine {
 
       const currentNode = getNodeById(this.expeditionMap, this.expeditionMap?.currentNodeId ?? null);
       const isElite = currentNode?.type === 'elite';
+      const clearSplatter = shouldTriggerClearSplatter({
+        isBoss: Boolean(this.boss),
+        isElite,
+        gameMode: this.gameMode,
+        stage: this.stage,
+        isTutorial: false,
+        tutorialStep: 0,
+      });
+      if (clearSplatter.trigger) {
+        this.inkSplatterSeq += 1;
+        this.inkSplatterKind = 'clear';
+        this.inkSplatterIntensity = clearSplatter.intensity;
+      }
+
       this.awardShards(this.boss ? 45 : isElite ? 28 : 16);
       this.addGold(this.boss ? 90 : isElite ? 65 : 35);
 
@@ -1874,7 +2005,9 @@ export class PrismBreakerEngine {
       }
       if (this.siegeSpawnTimer <= 0 || countRemainingClearableBricks(this.bricks) === 0) {
         if (minTopY > ARENA_TOP_RAIL + 58 || minTopY === 999) {
-          this.bricks.push(...createSiegeRowBricks(ARENA_TOP_RAIL + 24, this.siegeWave, this.nextId));
+          const freshRow = createSiegeRowBricks(ARENA_TOP_RAIL + 24, this.siegeWave, this.nextId);
+          this.assignBrickSpawnTimers(freshRow);
+          this.bricks.push(...freshRow);
           this.siegeSpawnTimer = Math.max(1.8, 3.5 - this.siegeWave * 0.18);
         } else {
           this.siegeSpawnTimer = 0.45;
@@ -1910,6 +2043,7 @@ export class PrismBreakerEngine {
             Math.random,
             range
           );
+          this.assignBrickSpawnTimers(spawned.bricks);
           this.bricks.push(...spawned.bricks);
           this.tetrisSpawnTimer = Math.max(1.4, 2.7 - this.siegeWave * 0.16);
         } else {
@@ -1933,6 +2067,9 @@ export class PrismBreakerEngine {
       this.hitFlashScreen = 0.7;
       this.lives = 0;
       this.combo = 0;
+      this.inkSplatterSeq += 1;
+      this.inkSplatterKind = 'damage';
+      this.inkSplatterIntensity = computeDamageSplatterIntensity({ livesRemaining: 0, isBreach: true });
       this.paddle.laserTimer = 0;
       this.paddle.wideTimer = 0;
       this.showCallout(
@@ -2068,6 +2205,7 @@ export class PrismBreakerEngine {
             this.spawnParticles(ball.x, this.paddle.y, '#fde047', 22, 310);
             this.emitVfx('parry', ball.x, this.paddle.y, '#fde047', 1.3);
             this.addTrauma(0.38);
+            this.grantMomentum(20, ball.x, this.paddle.y);
           } else if (catchRes.mode === 'strike') {
             this.hitstopTimer = Math.max(this.hitstopTimer, 0.024);
             if (this.heroId === 'duelist' && ball.rallyCount >= 3) {
@@ -2087,10 +2225,12 @@ export class PrismBreakerEngine {
             );
             this.emitVfx('slash', ball.x, this.paddle.y - 6, ball.rallyCount >= 3 ? '#e6512e' : '#e09f3e', 2.6);
             this.addTrauma(0.2);
+            this.grantMomentum(12, ball.x, this.paddle.y);
           } else {
             this.showCallout('重盾挡回');
             this.audio.playBlock();
             this.spawnParticles(ball.x, this.paddle.y, '#719ac7', 10, 185);
+            this.grantMomentum(8, ball.x, this.paddle.y);
           }
         } else if (catchRes.mode === 'unswung' && this.unswungCueCooldown <= 0) {
           this.unswungCueCooldown = 1.05;
@@ -2343,6 +2483,11 @@ export class PrismBreakerEngine {
     const cx = brick.x + brick.width * 0.5;
     const cy = brick.y + brick.height * 0.5;
 
+    if (!fromChain) {
+      this.grantMomentum(brick.kind === 'explosive' ? 12 : 6, cx, cy);
+      this.checkAndAwardComboMilestone(cx, cy);
+    }
+
     let triggerVolatile = false;
     if (!fromChain && this.modifiers.volatileInterval > 0) {
       this.volatileCounter += 1;
@@ -2526,6 +2671,7 @@ export class PrismBreakerEngine {
         killed: true,
       });
       this.hitstopTimer = Math.max(this.hitstopTimer, 0.068);
+      this.grantMomentum(18, enemy.x, enemy.y);
 
       if (this.enemiesDefeated % 2 === 0 && this.activeRelics.includes('crimson_chalice')) {
         this.lives = Math.min(this.maxLives, this.lives + 1);
@@ -2543,6 +2689,7 @@ export class PrismBreakerEngine {
         killed: false,
       });
       this.hitstopTimer = Math.max(this.hitstopTimer, isCrit ? 0.048 : 0.032);
+      this.grantMomentum(10, hitX, hitY);
     }
     this.pushHudSnapshot(true);
   }
@@ -2559,6 +2706,7 @@ export class PrismBreakerEngine {
       const action = updateEnemyMovement(e, this.paddle.x, dt, this.modifiers.enemyAttackCadenceScale);
       if (action === 'fire') {
         if (e.kind === 'turret') {
+          e.recoilTimer = 0.22;
           const dx = this.paddle.x - e.x;
           const dy = Math.max(120, this.paddle.y - e.y);
           const mag = Math.hypot(dx, dy) || 1;
@@ -2609,8 +2757,10 @@ export class PrismBreakerEngine {
             this.damageEnemy(e, 2, e.x, e.y);
             e.vy = -380;
             this.parriesCount += 1;
+            this.paddle.dashCooldown = 0;
             this.audio.playParry();
-            this.showCallout('盾反冲锋！');
+            this.showCallout('盾反冲锋 · 冲刺重置！');
+            this.grantMomentum(20, e.x, e.y);
             this.triggerCounterGuardIfOwned();
           } else if (this.paddle.invulnTimer > 0) {
             this.showCallout('极限闪避！');
@@ -2820,6 +2970,7 @@ export class PrismBreakerEngine {
           const remaining = countRemainingClearableBricks(this.bricks);
           if (remaining < 3) {
             const fresh = createBossShieldBricks(this.stage, boss.tier, this.nextId);
+            this.assignBrickSpawnTimers(fresh);
             this.bricks = [...this.bricks, ...fresh];
           }
         }
@@ -2932,12 +3083,21 @@ export class PrismBreakerEngine {
         this.parriesCount += 1;
         this.addScore(150);
         this.combo += 1;
+        if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+        this.paddle.dashCooldown = 0;
+        if (!this.isTutorial) {
+          this.addGold(15);
+          this.spawnPopup(p.x, p.y - 12, '+15G 盾反', '#f2ca77', true);
+        }
         this.audio.playParry();
+        this.audio.playRewardSpark();
         this.spawnParticles(p.x, p.y, '#fde047', 16, 260);
         this.emitVfx('parry', p.x, p.y, '#fde047');
         this.addTrauma(0.22);
         this.hitstopTimer = Math.max(this.hitstopTimer, 0.03);
-        this.showCallout('完美盾反！');
+        this.showCallout(this.isTutorial ? '完美盾反！' : '完美盾反 · +15金币 · 冲刺重置！');
+        this.grantMomentum(24, p.x, p.y);
+        this.checkAndAwardComboMilestone(p.x, p.y);
         if (this.activeRelics.includes('ember_horn')) {
           this.fireLasers();
         }
@@ -3041,6 +3201,7 @@ export class PrismBreakerEngine {
       this.hitstopTimer = 0.09;
       this.hitFlashScreen = 0.65;
       this.enemyProjectiles = [];
+      this.grantMomentum(30, hitX, hitY);
     } else {
       this.audio.playBossHit();
       this.screenShake.triggerHitShake({
@@ -3054,6 +3215,7 @@ export class PrismBreakerEngine {
         killed: false,
       });
       this.hitstopTimer = Math.max(this.hitstopTimer, isCrit ? 0.052 : 0.036);
+      this.grantMomentum(14, hitX, hitY);
     }
 
     this.pushHudSnapshot(true);
@@ -3062,6 +3224,12 @@ export class PrismBreakerEngine {
   private triggerBurnTickDamage(): void {
     if (this.lives <= 0 || this.gameOverDelayTimer > 0) return;
     this.lives -= 1;
+    this.inkSplatterSeq += 1;
+    this.inkSplatterKind = 'damage';
+    this.inkSplatterIntensity = computeDamageSplatterIntensity({
+      livesRemaining: this.lives,
+      isBurnTick: true,
+    });
     this.audio.playLifeLost();
     this.addTrauma(0.28);
     this.hitFlashScreen = 0.25;
@@ -3101,6 +3269,14 @@ export class PrismBreakerEngine {
 
     this.lives -= 1;
     this.combo = 0;
+    this.momentum = 0;
+    this.momentumHoldTimer = 0;
+    this.paddle.momentumTier = 0;
+    this.inkSplatterSeq += 1;
+    this.inkSplatterKind = 'damage';
+    this.inkSplatterIntensity = computeDamageSplatterIntensity({
+      livesRemaining: this.lives,
+    });
     if (isCurse) {
       this.audio.playCurse();
     } else {
@@ -3138,6 +3314,51 @@ export class PrismBreakerEngine {
     }
 
     this.pushHudSnapshot(true);
+  }
+
+  private grantMomentum(amount: number, sourceX?: number, sourceY?: number): void {
+    if (amount <= 0) return;
+    const res = applyMomentumGain(this.momentum, amount);
+    this.momentum = res.nextMomentum;
+    this.momentumHoldTimer = Math.max(this.momentumHoldTimer, 2.8);
+    this.paddle.momentumTier = res.nextTier;
+
+    if (res.tieredUp) {
+      this.feedbackFlashSeq += 1;
+      if (res.rewardGold > 0 && !this.isTutorial) {
+        this.addGold(res.rewardGold);
+      }
+      if (res.resetDash) {
+        this.paddle.dashCooldown = 0;
+      }
+      this.audio.playMilestoneChime(res.nextTier);
+      const bonusParts = [`战意突破 · ${res.tierLabel}`];
+      if (res.rewardGold > 0 && !this.isTutorial) bonusParts.push(`+${res.rewardGold} 金币`);
+      if (res.resetDash) bonusParts.push('冲刺就绪');
+      this.showCallout(bonusParts.join(' · '));
+      this.spawnPopup(
+        sourceX ?? this.paddle.x,
+        sourceY ?? this.paddle.y - 26,
+        `${res.tierLabel}!`,
+        res.tierColor,
+        true
+      );
+      this.spawnParticles(this.paddle.x, this.paddle.y, res.tierColor, 16, 260);
+    }
+  }
+
+  private checkAndAwardComboMilestone(x: number, y: number): void {
+    if (this.isTutorial) return;
+    const reward = evaluateComboMilestone(this.combo, this.lives, this.maxLives);
+    if (!reward.triggered) return;
+    this.addGold(reward.goldBonus);
+    if (reward.healOneLife) {
+      this.lives = Math.min(this.maxLives, this.lives + 1);
+    }
+    this.feedbackFlashSeq += 1;
+    this.audio.playRewardSpark();
+    this.showCallout(reward.label);
+    this.spawnPopup(x, y - 16, `+${reward.goldBonus}G`, '#f2ca77', true);
   }
 
   private addScore(points: number): void {
@@ -3284,8 +3505,22 @@ export class PrismBreakerEngine {
     }
     const statusKey = effectiveStatuses.map((s) => `${s.id}:${s.remaining}:${s.tickTimer}`).join(',');
 
+    const momentumQ = Math.round(this.momentum);
+    const momentumMeta = getMomentumTier(this.momentum);
+
+    const comboMeter = computeComboMeterState({
+      maxBallRally,
+      maxRallyStacks: this.modifiers.maxRallyStacks,
+      combo: this.combo,
+    });
+    if (evaluateComboTierTransition(this.comboMeterTier, comboMeter.tier)) {
+      this.comboBurstSeq += 1;
+    }
+    this.comboMeterTier = comboMeter.tier;
+    const comboFillQ = Number(comboMeter.fill.toFixed(2));
+
     const popupKey = this.popups.map((pop) => `${pop.id}:${Math.round(pop.yPct)}`).join(',');
-    const key = `${this.phase}|${this.heroId}|${this.gameMode}|${this.biomeIndex}|${this.isTutorial}|${this.tutorialStep}|${this.siegeWave}|${this.tetrisClearedCount}|${this.encounterGoalCurrent}|${this.encounterGoalTarget}|${this.lineMarginPx}|${score}|${bestScore}|${this.stage}|${this.lives}|${this.gold}|${this.combo}|${maxBallRally}|${this.parriesCount}|${this.shardsEarned}|${this.scoreBonusShards}|${this.runRank}|${isBoss}|${bossHp}|${isEliteEncounter}|${eliteHp}|${chargeRatioQ}|${this.paddle.isCharging}|${laserQ}|${wideQ}|${shieldQ}|${parryCdQ}|${blockActive}|${dashCdQ}|${ballStuck}|${bannerVisible}|${calloutVisible}|${this.actionCalloutText}|${this.outcome}|${augKey}|${this.activeRelics.join(',')}|${this.activeCurses.join(',')}|${this.draftChoices.length}|${this.activeEvent?.id ?? ''}|${this.activeEvent?.resolvedText ?? ''}|${this.shopItems.map((s) => s.sold).join(',')}|${this.campfireDone}|${statusKey}|${popupKey}`;
+    const key = `${this.phase}|${this.heroId}|${this.gameMode}|${this.biomeIndex}|${this.isTutorial}|${this.tutorialStep}|${this.siegeWave}|${this.tetrisClearedCount}|${this.encounterGoalCurrent}|${this.encounterGoalTarget}|${this.lineMarginPx}|${score}|${bestScore}|${this.stage}|${this.lives}|${this.gold}|${this.combo}|${maxBallRally}|${this.parriesCount}|${this.shardsEarned}|${this.scoreBonusShards}|${this.runRank}|${isBoss}|${bossHp}|${isEliteEncounter}|${eliteHp}|${chargeRatioQ}|${this.paddle.isCharging}|${laserQ}|${wideQ}|${shieldQ}|${parryCdQ}|${blockActive}|${dashCdQ}|${ballStuck}|${bannerVisible}|${calloutVisible}|${this.actionCalloutText}|${this.outcome}|${augKey}|${this.activeRelics.join(',')}|${this.activeCurses.join(',')}|${this.draftChoices.length}|${this.activeEvent?.id ?? ''}|${this.activeEvent?.resolvedText ?? ''}|${this.shopItems.map((s) => s.sold).join(',')}|${this.campfireDone}|${statusKey}|${popupKey}|${momentumQ}|${momentumMeta.tier}|${this.feedbackFlashSeq}|${comboFillQ}|${comboMeter.tier}|${this.comboBurstSeq}|${this.inkSplatterSeq}`;
     if (!force && key === this.lastHudKey) {
       return;
     }
@@ -3314,6 +3549,17 @@ export class PrismBreakerEngine {
       isTutorial: this.isTutorial,
       tutorialStep: this.tutorialStep,
       tutorialLabel: this.tutorialLabel,
+      momentum: momentumQ,
+      momentumTier: momentumMeta.tier,
+      momentumLabel: momentumMeta.label,
+      feedbackFlashSeq: this.feedbackFlashSeq,
+      comboMeterFill: comboMeter.fill,
+      comboMeterTier: comboMeter.tier,
+      comboMeterLabel: comboMeter.meta.label,
+      comboBurstSeq: this.comboBurstSeq,
+      inkSplatterSeq: this.inkSplatterSeq,
+      inkSplatterKind: this.inkSplatterKind,
+      inkSplatterIntensity: this.inkSplatterIntensity,
       statusEffects: effectiveStatuses,
       popups: this.popups.map(({ id, xPct, yPct, text, color, isCrit }) => ({
         id,

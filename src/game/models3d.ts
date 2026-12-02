@@ -537,6 +537,11 @@ export interface PaddleAssembly {
   capeMat: THREE.MeshToonMaterial;
   bronzeMat: THREE.MeshToonMaterial;
   warriorBody: THREE.Group;
+  torso: THREE.Mesh;
+  legL: THREE.Mesh;
+  legR: THREE.Mesh;
+  cape: THREE.Mesh;
+  helm: THREE.Mesh;
   shieldArm: THREE.Group;
   swordArm: THREE.Group;
   guardDome: THREE.Mesh;
@@ -962,6 +967,11 @@ export function createPaddleAssembly(
     capeMat,
     bronzeMat,
     warriorBody,
+    torso,
+    legL,
+    legR,
+    cape,
+    helm,
     shieldArm,
     swordArm,
     guardDome,
@@ -1226,6 +1236,7 @@ export interface EnemyAssembly {
   bodyMat: THREE.MeshToonMaterial;
   coreMesh: THREE.Mesh;
   coreMat: THREE.MeshToonMaterial;
+  cannonMesh?: THREE.Mesh;
   wingL?: THREE.Group;
   wingR?: THREE.Group;
   haloRing?: THREE.Mesh;
@@ -1265,6 +1276,7 @@ export function createEnemyAssembly(
   );
 
   let coreMesh: THREE.Mesh;
+  let cannonMesh: THREE.Mesh | undefined;
   let wingL: THREE.Group | undefined;
   let wingR: THREE.Group | undefined;
   let haloRing: THREE.Mesh | undefined;
@@ -1339,6 +1351,7 @@ export function createEnemyAssembly(
     cannonSnout.rotation.x = Math.PI / 2;
     cannonSnout.position.set(0, 0.58, 0.18);
     addInkOutline(cannonSnout, ink, 1.09);
+    cannonMesh = cannonSnout;
 
     const wingShape = new THREE.Shape();
     wingShape.moveTo(0, 0);
@@ -1582,7 +1595,7 @@ export function createEnemyAssembly(
   shadow.position.y = 0.015;
   group.add(shadow);
 
-  return { group, bodyMat: stoneMat, coreMesh, coreMat, wingL, wingR, haloRing, threatRing, threatRingMat };
+  return { group, bodyMat: stoneMat, coreMesh, coreMat, cannonMesh, wingL, wingR, haloRing, threatRing, threatRingMat };
 }
 
 /**

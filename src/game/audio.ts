@@ -10,6 +10,8 @@ export class ArcadeAudio {
   private reverbBus: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
+  private masterVolume = 0.78;
+  private reverbEnabled = true;
   private unlocked = false;
 
   public isMuted(): boolean {
@@ -19,7 +21,33 @@ export class ArcadeAudio {
   public setMuted(muted: boolean): void {
     this.muted = muted;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.78, this.ctx.currentTime, 0.015);
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : this.masterVolume, this.ctx.currentTime, 0.015);
+    }
+  }
+
+  public setMasterVolume(volume: number): void {
+    this.masterVolume = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.78));
+    if (this.masterGain && this.ctx && !this.muted) {
+      this.masterGain.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.02);
+    }
+  }
+
+  public setReverbEnabled(enabled: boolean): void {
+    this.reverbEnabled = enabled;
+    if (this.reverbBus && this.ctx) {
+      this.reverbBus.gain.setTargetAtTime(enabled ? 0.32 : 0, this.ctx.currentTime, 0.03);
+    }
+  }
+
+  public applyAudioSettings(opts: { masterVolume: number; muted: boolean; reverbEnabled: boolean }): void {
+    this.masterVolume = Math.max(0, Math.min(1, Number.isFinite(opts.masterVolume) ? opts.masterVolume : 0.78));
+    this.muted = opts.muted;
+    this.reverbEnabled = opts.reverbEnabled;
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.masterVolume, this.ctx.currentTime, 0.02);
+    }
+    if (this.reverbBus && this.ctx) {
+      this.reverbBus.gain.setTargetAtTime(this.reverbEnabled ? 0.32 : 0, this.ctx.currentTime, 0.03);
     }
   }
 
@@ -54,7 +82,7 @@ export class ArcadeAudio {
       compressor.release.setValueAtTime(0.16, ctx.currentTime);
 
       const master = ctx.createGain();
-      master.gain.setValueAtTime(this.muted ? 0 : 0.78, ctx.currentTime);
+      master.gain.setValueAtTime(this.muted ? 0 : this.masterVolume, ctx.currentTime);
       master.connect(compressor);
       compressor.connect(ctx.destination);
       this.masterGain = master;
@@ -66,7 +94,7 @@ export class ArcadeAudio {
 
       // Stone sanctuary impulse response reverb (warm darkened cathedral decay)
       const wet = ctx.createGain();
-      wet.gain.setValueAtTime(0.32, ctx.currentTime);
+      wet.gain.setValueAtTime(this.reverbEnabled ? 0.32 : 0, ctx.currentTime);
       const preFilter = ctx.createBiquadFilter();
       preFilter.type = 'lowpass';
       preFilter.frequency.setValueAtTime(2600, ctx.currentTime);
@@ -524,7 +552,7 @@ export class ArcadeAudio {
 
     const notes =
       kind === 'wide'
-        ? [293.66, 369.99, 440.0, 587.33] // Hearty warm D major for Chicken Drumstick
+        ? [293.66, 369.99, 440.0, 587.33] // Warm D major chord for shield expansion
         : kind === 'life'
           ? [392.0, 493.88, 587.33, 783.99] // Radiant G major
           : [440.0, 554.37, 659.25, 880.0];
@@ -714,5 +742,61 @@ export class ArcadeAudio {
     this.routeNode(tollGain, dry, wet, 0.65);
     toll.start(now);
     toll.stop(now + 0.5);
+  }
+
+  /**
+   * Bright celebratory crystal chord when combat momentum tiers up or combo milestone hits.
+   */
+  public playMilestoneChime(tier = 1): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
+    const now = ctx.currentTime;
+    const base = tier >= 3 ? 587.33 : tier === 2 ? 493.88 : 440.0;
+    const notes = [base, base * 1.25, base * 1.5, base * 2.0];
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.042;
+      const osc = ctx.createOscillator();
+      const over = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      over.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      over.frequency.setValueAtTime(freq * 2, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.11, t + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      osc.connect(gain);
+      over.connect(gain);
+      this.routeNode(gain, dry, wet, 0.5);
+      osc.start(t);
+      over.start(t);
+      osc.stop(t + 0.3);
+      over.stop(t + 0.3);
+    });
+  }
+
+  /**
+   * Crisp twin-coin positive feedback spark on parry/gold bonus.
+   */
+  public playRewardSpark(): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
+    const now = ctx.currentTime;
+    [880, 1318.5].forEach((freq, idx) => {
+      const t = now + idx * 0.048;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(0.11, t + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      osc.connect(gain);
+      this.routeNode(gain, dry, wet, 0.38);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    });
   }
 }

@@ -2,7 +2,8 @@
 
 @theme {
   --font-display: "Noto Serif SC", "Chakra Petch", "Noto Sans SC", ui-serif, serif;
-  --font-brush: "Ma Shan Zheng", "Noto Serif SC", "Noto Sans SC", serif;
+  --font-brush: "Ma Shan Zheng", "Zhi Mang Xing", "Noto Serif SC", serif;
+  --font-calligraphy: "Zhi Mang Xing", "Ma Shan Zheng", "Long Cang", "Noto Serif SC", serif;
   --font-sans: "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "Noto Sans SC", ui-monospace, SFMono-Regular, monospace;
 }
@@ -29,6 +30,10 @@
 
 .font-brush {
   font-family: var(--font-brush);
+}
+
+.font-calligraphy {
+  font-family: var(--font-calligraphy);
 }
 
 /* Hand-inked parchment-obsidian game frames — crisp ink edge + warm bronze double-rule */
@@ -194,6 +199,24 @@
 
 .ink-crest-cta:active:not(:disabled) {
   transform: translateY(1px);
+}
+
+.title-primary-banner {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), filter 140ms ease;
+}
+
+.title-primary-banner:hover:not(:disabled),
+.title-primary-banner:focus-visible:not(:disabled) {
+  transform: translateX(4px) translateY(-1px);
+  filter: brightness(1.09);
+}
+
+.title-primary-banner:active:not(:disabled) {
+  transform: translateX(2px) translateY(1px);
+}
+
+.title-slate-item:active:not(:disabled) {
+  transform: translateX(6px) translateY(1px);
 }
 
 @keyframes emberFloatSlow {
@@ -542,6 +565,347 @@
 .status-icon-stunned {
   transform-origin: center;
   animation: statusStunRattle 0.42s ease-in-out infinite;
+}
+
+@keyframes titleArtDrift {
+  0%,
+  100% {
+    transform: scale(1.025) translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: scale(1.045) translate3d(-6px, -4px, 0);
+  }
+}
+
+.title-art-drift {
+  animation: titleArtDrift 20s ease-in-out infinite;
+}
+
+@keyframes titleCrestReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.95);
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+.title-crest-enter {
+  animation: titleCrestReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes titleBannerSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.title-menu-stagger {
+  animation: titleBannerSlideIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes titleRibbonShimmer {
+  0% {
+    transform: translateX(-120%) skewX(-22deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.45;
+  }
+  55% {
+    transform: translateX(260%) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(260%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.title-ribbon-shimmer {
+  animation: titleRibbonShimmer 4.8s ease-in-out infinite;
+}
+
+@keyframes titleSealFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+.title-seal-float {
+  animation: titleSealFloat 3.6s ease-in-out infinite;
+}
+
+@keyframes modalInkEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-ink-enter {
+  animation: modalInkEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes taskStepEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.94);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(1px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.task-step-enter {
+  animation: taskStepEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes taskDiamondPulse {
+  0%,
+  100% {
+    transform: rotate(45deg) scale(1);
+    box-shadow: 0 0 0 0 rgba(232, 180, 92, 0.55);
+  }
+  50% {
+    transform: rotate(45deg) scale(1.24);
+    box-shadow: 0 0 0 4px rgba(232, 180, 92, 0);
+  }
+}
+
+.task-active-pulse {
+  animation: taskDiamondPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes stageBannerSweep {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.92);
+    letter-spacing: 0.34em;
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    letter-spacing: 0.2em;
+  }
+}
+
+.stage-banner-anim {
+  animation: stageBannerSweep 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes calloutPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.86);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(-1px) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.callout-pop-anim {
+  animation: calloutPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes momentumTierBurst {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  32% {
+    transform: scale(1.16);
+    filter: brightness(1.45);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+.momentum-tier-burst {
+  animation: momentumTierBurst 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes inkSplatterDamage {
+  0% {
+    opacity: 0;
+    transform: scale(1.07);
+  }
+  10% {
+    opacity: var(--splatter-opacity, 0.78);
+    transform: scale(1);
+  }
+  38% {
+    opacity: calc(var(--splatter-opacity, 0.78) * 0.72);
+    transform: scale(1.005);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
+
+@keyframes inkSplatterClear {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  14% {
+    opacity: var(--splatter-opacity, 0.74);
+    transform: scale(1);
+  }
+  52% {
+    opacity: calc(var(--splatter-opacity, 0.74) * 0.8);
+    transform: scale(1.01);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+
+.ink-splatter-damage {
+  animation: inkSplatterDamage 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ink-splatter-clear {
+  animation: inkSplatterClear 1.06s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes comboPulseBeat {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.combo-pulse-t1 {
+  animation: comboPulseBeat 1.2s ease-in-out infinite;
+}
+
+.combo-pulse-t2 {
+  animation: comboPulseBeat 0.82s ease-in-out infinite;
+}
+
+.combo-pulse-t3 {
+  animation: comboPulseBeat 0.54s ease-in-out infinite;
+}
+
+@keyframes comboTierBurst {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  28% {
+    transform: scale(1.14);
+    filter: brightness(1.42);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+.combo-tier-burst {
+  animation: comboTierBurst 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes comboBurstRing {
+  0% {
+    opacity: 0.92;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.36);
+  }
+}
+
+.combo-burst-ring {
+  animation: comboBurstRing 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes comboBurstSpark {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(45deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--spark-tx, 48px), var(--spark-ty, -24px), 0) rotate(135deg) scale(0.35);
+  }
+}
+
+.combo-burst-spark {
+  animation: comboBurstSpark 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.game-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  background: #473321;
+  border: 1.5px solid #1b120b;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+
+.game-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  background: radial-gradient(circle at 35% 35%, #f5d288 0%, #c88d3a 65%, #8a5a1b 100%);
+  border: 2px solid #1a110a;
+  box-shadow: 0 2px 0 #1a110a;
+  cursor: pointer;
+}
+
+.game-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 0;
+  background: radial-gradient(circle at 35% 35%, #f5d288 0%, #c88d3a 65%, #8a5a1b 100%);
+  border: 2px solid #1a110a;
+  box-shadow: 0 2px 0 #1a110a;
+  cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {

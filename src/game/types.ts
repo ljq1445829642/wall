@@ -282,6 +282,7 @@ export interface Paddle {
   isCharging: boolean;
   chargeRatio: number;
   lockedChargeRatio: number;
+  momentumTier?: number;
 }
 
 export interface Ball {
@@ -315,6 +316,7 @@ export interface Brick {
   points: number;
   hitFlash: number;
   jolt?: number;
+  spawnTimer?: number;
   vx: number;
   minX: number;
   maxX: number;
@@ -340,6 +342,7 @@ export interface EnemyEntity {
   maxHp: number;
   hitFlash: number;
   jolt?: number;
+  recoilTimer?: number;
   attackTimer: number;
   telegraphTimer: number;
   targetX: number;
@@ -494,6 +497,17 @@ export interface HudSnapshot {
   isTutorial: boolean;
   tutorialStep: number;
   tutorialLabel: string;
+  momentum: number;
+  momentumTier: 0 | 1 | 2 | 3;
+  momentumLabel: string;
+  feedbackFlashSeq: number;
+  comboMeterFill: number;
+  comboMeterTier: 0 | 1 | 2 | 3;
+  comboMeterLabel: string;
+  comboBurstSeq: number;
+  inkSplatterSeq: number;
+  inkSplatterKind: 'damage' | 'clear';
+  inkSplatterIntensity: number;
   statusEffects: ActiveStatusEffect[];
   popups: DamagePopup[];
 }
