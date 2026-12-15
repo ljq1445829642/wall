@@ -3,25 +3,36 @@ import { Volume2, VolumeX } from 'lucide-react';
 import titleRuinBackdrop from '../assets/images/title_ruin_backdrop_1796179672113.jpg';
 import { CrystalAltarCanvas } from './CrystalAltarCanvas';
 
+import { formatFloorLabel, t } from '../game/i18n';
+import { ActiveRunSave, getSavedRunSummary } from '../game/runSave';
+import { AppLanguage } from '../game/settings';
+
 interface TitleOverlayProps {
   muted: boolean;
+  language?: AppLanguage;
   hasModalOpen?: boolean;
+  savedRun?: ActiveRunSave | null;
+  onContinueRun?: () => void;
   onStart: () => void;
   onStartTutorial: () => void;
+  onOpenCodex: () => void;
   onOpenSettings: () => void;
   onOpenArmory: () => void;
-  onOpenLeaderboard: () => void;
+  onOpenLeaderboard?: () => void;
   onToggleMute: () => void;
 }
 
 export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   muted,
+  language = 'zh',
   hasModalOpen = false,
+  savedRun = null,
+  onContinueRun,
   onStart,
   onStartTutorial,
+  onOpenCodex,
   onOpenSettings,
   onOpenArmory,
-  onOpenLeaderboard,
   onToggleMute,
 }) => {
   const [artFailed, setArtFailed] = useState(false);
@@ -29,42 +40,62 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
   const [pointerOffset, setPointerOffset] = useState({ x: 0, y: 0 });
   const [pulseTrigger, setPulseTrigger] = useState(0);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const savedSummary = savedRun ? getSavedRunSummary(savedRun) : null;
 
-  const menuItems = [
+  const menuItems: Array<{
+    id: string;
+    label: string;
+    badge?: string;
+    isPrimary: boolean;
+    dataAttr: Record<string, string>;
+    action: () => void;
+  }> = [
+    ...(savedRun && savedSummary && onContinueRun
+      ? [
+          {
+            id: 'continue',
+            label: t(language, 'continueRun'),
+            badge: `${formatFloorLabel(language, savedSummary.stage)} · ${savedSummary.heroName}`,
+            isPrimary: true,
+            dataAttr: { 'data-continue-run': 'true' },
+            action: onContinueRun,
+          },
+        ]
+      : []),
     {
       id: 'start',
-      label: '开始游戏',
-      isPrimary: true,
+      label: savedRun ? t(language, 'newRun') : t(language, 'startGame'),
+      isPrimary: !savedRun,
       dataAttr: { 'data-start': 'true' },
       action: onStart,
     },
     {
       id: 'tutorial',
-      label: '演武试炼',
+      label: t(language, 'tutorialMode'),
       isPrimary: false,
       dataAttr: { 'data-tutorial-start': 'true' },
       action: onStartTutorial,
     },
     {
-      id: 'settings',
-      label: '游戏设置',
+      id: 'codex',
+      label: t(language, 'codexTitle'),
       isPrimary: false,
-      dataAttr: { 'data-open-settings': 'true' },
-      action: onOpenSettings,
+      dataAttr: { 'data-open-codex': 'true' },
+      action: onOpenCodex,
     },
     {
       id: 'armory',
-      label: '锻造工坊',
+      label: t(language, 'armoryTitle'),
       isPrimary: false,
       dataAttr: {},
       action: onOpenArmory,
     },
     {
-      id: 'leaderboard',
-      label: '荣耀榜单',
+      id: 'settings',
+      label: t(language, 'settingsTitle'),
       isPrimary: false,
-      dataAttr: {},
-      action: onOpenLeaderboard,
+      dataAttr: { 'data-open-settings': 'true' },
+      action: onOpenSettings,
     },
   ];
 
@@ -149,13 +180,13 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
         )}
       </div>
 
-      {/* Atmospheric Sumi-Ink Wash Scrim */}
+      {/* Atmospheric Warm Slate-Ink Scrim */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'linear-gradient(96deg, rgba(8, 9, 14, 0.88) 0%, rgba(10, 12, 18, 0.72) 28%, rgba(10, 12, 18, 0.22) 52%, rgba(6, 7, 12, 0.08) 100%)',
+            'linear-gradient(96deg, rgba(18, 22, 34, 0.86) 0%, rgba(20, 25, 38, 0.68) 28%, rgba(20, 25, 38, 0.22) 52%, rgba(16, 20, 30, 0.08) 100%)',
         }}
       />
 
@@ -171,14 +202,14 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
       </svg>
 
       {/* Top-Right Hand-Inked Octagonal Bronze Mute Seal (Calligraphy Font) */}
-      <div className="pointer-events-auto absolute top-6 right-7 z-30 flex items-center title-seal-float">
+      <div className="pointer-events-auto absolute top-6 right-7 2xl:top-8 2xl:right-10 z-30 flex items-center title-seal-float">
         <button
           type="button"
           onClick={(e) => {
             e.currentTarget.blur();
             onToggleMute();
           }}
-          aria-label={muted ? '开启音效' : '静音'}
+          aria-label={language === 'en' ? (muted ? 'Unmute Audio' : 'Mute Audio') : (muted ? '开启音效' : '静音')}
           className="title-seal-btn group relative flex h-10 items-center gap-2 px-4 text-[#efe4cc] transition-transform duration-150 hover:-translate-y-0.5 hover:text-[#fff7e2]"
         >
           <svg
@@ -189,18 +220,18 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
           >
             <polygon
               points="8,2 108,2 114,8 114,34 108,40 8,40 2,34 2,8"
-              fill="#141319"
-              fillOpacity="0.92"
-              stroke="#050609"
-              strokeWidth="2.5"
+              fill="#22293d"
+              fillOpacity="0.94"
+              stroke="#4d351b"
+              strokeWidth="2.4"
               filter="url(#titleInkTooth)"
             />
             <polygon
               points="10,4.5 106,4.5 111.5,10 111.5,32 106,37.5 10,37.5 4.5,32 4.5,10"
               fill="none"
-              stroke="#b78a44"
-              strokeOpacity="0.52"
-              strokeWidth="1"
+              stroke="#c9984b"
+              strokeOpacity="0.62"
+              strokeWidth="1.1"
             />
           </svg>
           <span className="relative z-10 flex items-center gap-2">
@@ -210,14 +241,14 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
               <Volume2 className="h-3.5 w-3.5 text-[#cfa358]" />
             )}
             <span className="font-brush whitespace-nowrap text-[17px] leading-none tracking-[0.14em]">
-              {muted ? '静音' : '音效'}
+              {muted ? t(language, 'soundMuted') : t(language, 'soundOn')}
             </span>
           </span>
         </button>
       </div>
 
       {/* Left-Side Calligraphic Title Crest & Sculpted Banner Stack */}
-      <div className="relative z-20 flex h-full w-full max-w-[540px] flex-col justify-end gap-4 px-6 pb-8 pt-20 sm:justify-center sm:gap-7 sm:px-14 sm:py-12">
+      <div className="relative z-20 flex h-full w-full max-w-[540px] 2xl:max-w-[640px] flex-col justify-end gap-4 px-6 pb-8 pt-20 sm:justify-center sm:gap-7 sm:px-14 2xl:px-24 sm:py-12">
         {/* Sweeping Heroic Brush Calligraphy Title Crest */}
         <div className="title-crest-enter relative">
           <svg
@@ -282,7 +313,7 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
               strokeWidth="13"
               paintOrder="stroke fill"
               style={{
-                fontFamily: '"Zhi Mang Xing", "Ma Shan Zheng", "Long Cang", serif',
+                fontFamily: '"Ma Shan Zheng", "Noto Serif SC", serif',
                 fontWeight: 400,
                 fontSize: '78px',
                 letterSpacing: '0.08em',
@@ -346,12 +377,17 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
               />
             </g>
           </svg>
+          {language === 'en' && (
+            <div className="mt-1 pl-2 font-display text-xs font-bold tracking-[0.34em] text-[#e5be73]">
+              PRISM BREAKER · STARFALL CITADEL
+            </div>
+          )}
         </div>
 
         {/* Diegetic Vertical Banner Scaffold (All Calligraphy Brush Typography) */}
         <nav
           aria-label="游戏主菜单"
-          className="relative flex flex-col items-start gap-2.5 pl-4"
+          className="relative flex flex-col items-start gap-2 pl-4"
         >
           {/* Hand-Inked Vertical Scroll Spine */}
           <svg
@@ -465,11 +501,18 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
                       />
                       <path d="M5.5 14.5 L9.5 18.5" stroke="#c89242" strokeWidth="2.3" strokeLinecap="round" />
                     </svg>
-                    <span
-                      className="font-calligraphy text-[31px] leading-none tracking-[0.2em] text-[#f8ecd4]"
-                      style={{ textShadow: '0 2px 4px rgba(5, 6, 9, 0.96)' }}
-                    >
-                      {item.label}
+                    <span className="flex flex-col leading-none">
+                      <span
+                        className="font-calligraphy text-[29px] leading-none tracking-[0.18em] text-[#f8ecd4]"
+                        style={{ textShadow: '0 2px 4px rgba(5, 6, 9, 0.96)' }}
+                      >
+                        {item.label}
+                      </span>
+                      {item.badge && (
+                        <span className="mt-0.5 text-[11px] font-medium tracking-wider text-[#f3d49b]/90">
+                          {item.badge}
+                        </span>
+                      )}
                     </span>
                   </span>
 
@@ -513,18 +556,18 @@ export const TitleOverlay: React.FC<TitleOverlayProps> = ({
                   <g filter="url(#titleInkTooth)">
                     <polygon
                       points="7,2 268,2 280,23 268,44 7,44 1,23"
-                      fill={isActive ? '#1d1921' : '#121218'}
-                      fillOpacity={isActive ? '0.94' : '0.82'}
-                      stroke="#050609"
+                      fill={isActive ? '#2c273b' : '#1f2538'}
+                      fillOpacity={isActive ? '0.96' : '0.88'}
+                      stroke="#4a351c"
                       strokeWidth="2.2"
                     />
                   </g>
                   <polyline
                     points="10,5.5 265,5.5 275,23 265,40.5 10,40.5"
                     fill="none"
-                    stroke={isActive ? '#d5a758' : '#736045'}
-                    strokeOpacity={isActive ? '0.86' : '0.42'}
-                    strokeWidth="1"
+                    stroke={isActive ? '#e3b664' : '#8c6f46'}
+                    strokeOpacity={isActive ? '0.9' : '0.52'}
+                    strokeWidth="1.1"
                   />
                   {isActive && (
                     <polygon points="4,9 8,9 8,37 4,37" fill="#c89342" />

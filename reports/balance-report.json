@@ -1,0 +1,6859 @@
+{
+  "generatedAt": "2026-12-14T08:23:20.726Z",
+  "rerunCommand": "npm run sim -- --calibrate 0 --validate 2000 --reuse-calibration reports/calibration-metrics.json --ascension all --hero all --bot all --out reports",
+  "splitPolicy": {
+    "calibrationSeeds": "1..8000",
+    "heldOutSeeds": "100001..102000",
+    "calibrationRuns": 8000,
+    "heldOutRuns": 2000,
+    "note": "Main tables report exclusively the held-out validation seed set; calibration set is used only to compute reference Wilson 95% CIs."
+  },
+  "heldOutMetrics": {
+    "totalRuns": 2000,
+    "overallCI": {
+      "wins": 130,
+      "n": 2000,
+      "rate": 0.065,
+      "lower": 0.055,
+      "upper": 0.0767
+    },
+    "byBot": {
+      "random": {
+        "wins": 0,
+        "n": 342,
+        "rate": 0,
+        "lower": 0,
+        "upper": 0.0111,
+        "avgDurationSec": 33.39,
+        "avgFloor": 1.58
+      },
+      "greedy": {
+        "wins": 0,
+        "n": 684,
+        "rate": 0,
+        "lower": 0,
+        "upper": 0.0056,
+        "avgDurationSec": 22.25,
+        "avgFloor": 1.01
+      },
+      "good": {
+        "wins": 130,
+        "n": 974,
+        "rate": 0.1335,
+        "lower": 0.1135,
+        "upper": 0.1563,
+        "avgDurationSec": 146.18,
+        "avgFloor": 3.29
+      }
+    },
+    "heroByCalamity": [
+      {
+        "heroId": "vanguard",
+        "heroName": "凯恩",
+        "calamityLevel": 0,
+        "ci": {
+          "wins": 8,
+          "n": 112,
+          "rate": 0.0714,
+          "lower": 0.0366,
+          "upper": 0.1346
+        },
+        "avgFloorReached": 2.44,
+        "avgDurationSec": 89.2,
+        "avgScore": 16702
+      },
+      {
+        "heroId": "vanguard",
+        "heroName": "凯恩",
+        "calamityLevel": 1,
+        "ci": {
+          "wins": 9,
+          "n": 111,
+          "rate": 0.0811,
+          "lower": 0.0432,
+          "upper": 0.1469
+        },
+        "avgFloorReached": 2.69,
+        "avgDurationSec": 90.16,
+        "avgScore": 18014
+      },
+      {
+        "heroId": "vanguard",
+        "heroName": "凯恩",
+        "calamityLevel": 2,
+        "ci": {
+          "wins": 7,
+          "n": 111,
+          "rate": 0.0631,
+          "lower": 0.0309,
+          "upper": 0.1245
+        },
+        "avgFloorReached": 2.2,
+        "avgDurationSec": 81.37,
+        "avgScore": 13717
+      },
+      {
+        "heroId": "vanguard",
+        "heroName": "凯恩",
+        "calamityLevel": 3,
+        "ci": {
+          "wins": 1,
+          "n": 111,
+          "rate": 0.009,
+          "lower": 0.0016,
+          "upper": 0.0493
+        },
+        "avgFloorReached": 1.95,
+        "avgDurationSec": 71.81,
+        "avgScore": 11430
+      },
+      {
+        "heroId": "vanguard",
+        "heroName": "凯恩",
+        "calamityLevel": 4,
+        "ci": {
+          "wins": 0,
+          "n": 111,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.0335
+        },
+        "avgFloorReached": 1.68,
+        "avgDurationSec": 58.26,
+        "avgScore": 7641
+      },
+      {
+        "heroId": "vanguard",
+        "heroName": "凯恩",
+        "calamityLevel": 5,
+        "ci": {
+          "wins": 3,
+          "n": 111,
+          "rate": 0.027,
+          "lower": 0.0092,
+          "upper": 0.0765
+        },
+        "avgFloorReached": 1.69,
+        "avgDurationSec": 66.56,
+        "avgScore": 9973
+      },
+      {
+        "heroId": "duelist",
+        "heroName": "薇拉",
+        "calamityLevel": 0,
+        "ci": {
+          "wins": 11,
+          "n": 112,
+          "rate": 0.0982,
+          "lower": 0.0557,
+          "upper": 0.1673
+        },
+        "avgFloorReached": 2.56,
+        "avgDurationSec": 103,
+        "avgScore": 16457
+      },
+      {
+        "heroId": "duelist",
+        "heroName": "薇拉",
+        "calamityLevel": 1,
+        "ci": {
+          "wins": 11,
+          "n": 111,
+          "rate": 0.0991,
+          "lower": 0.0562,
+          "upper": 0.1688
+        },
+        "avgFloorReached": 2.32,
+        "avgDurationSec": 97.41,
+        "avgScore": 15661
+      },
+      {
+        "heroId": "duelist",
+        "heroName": "薇拉",
+        "calamityLevel": 2,
+        "ci": {
+          "wins": 8,
+          "n": 111,
+          "rate": 0.0721,
+          "lower": 0.037,
+          "upper": 0.1358
+        },
+        "avgFloorReached": 2.19,
+        "avgDurationSec": 98.91,
+        "avgScore": 15203
+      },
+      {
+        "heroId": "duelist",
+        "heroName": "薇拉",
+        "calamityLevel": 3,
+        "ci": {
+          "wins": 1,
+          "n": 111,
+          "rate": 0.009,
+          "lower": 0.0016,
+          "upper": 0.0493
+        },
+        "avgFloorReached": 1.86,
+        "avgDurationSec": 70.08,
+        "avgScore": 8978
+      },
+      {
+        "heroId": "duelist",
+        "heroName": "薇拉",
+        "calamityLevel": 4,
+        "ci": {
+          "wins": 5,
+          "n": 111,
+          "rate": 0.045,
+          "lower": 0.0194,
+          "upper": 0.1011
+        },
+        "avgFloorReached": 1.63,
+        "avgDurationSec": 66.54,
+        "avgScore": 8421
+      },
+      {
+        "heroId": "duelist",
+        "heroName": "薇拉",
+        "calamityLevel": 5,
+        "ci": {
+          "wins": 1,
+          "n": 111,
+          "rate": 0.009,
+          "lower": 0.0016,
+          "upper": 0.0493
+        },
+        "avgFloorReached": 1.73,
+        "avgDurationSec": 62.17,
+        "avgScore": 7459
+      },
+      {
+        "heroId": "arcanist",
+        "heroName": "莱昂",
+        "calamityLevel": 0,
+        "ci": {
+          "wins": 20,
+          "n": 111,
+          "rate": 0.1802,
+          "lower": 0.1198,
+          "upper": 0.262
+        },
+        "avgFloorReached": 3.03,
+        "avgDurationSec": 121.73,
+        "avgScore": 22177
+      },
+      {
+        "heroId": "arcanist",
+        "heroName": "莱昂",
+        "calamityLevel": 1,
+        "ci": {
+          "wins": 19,
+          "n": 111,
+          "rate": 0.1712,
+          "lower": 0.1124,
+          "upper": 0.2519
+        },
+        "avgFloorReached": 3.14,
+        "avgDurationSec": 105.96,
+        "avgScore": 23948
+      },
+      {
+        "heroId": "arcanist",
+        "heroName": "莱昂",
+        "calamityLevel": 2,
+        "ci": {
+          "wins": 15,
+          "n": 111,
+          "rate": 0.1351,
+          "lower": 0.0836,
+          "upper": 0.211
+        },
+        "avgFloorReached": 2.85,
+        "avgDurationSec": 110.02,
+        "avgScore": 21671
+      },
+      {
+        "heroId": "arcanist",
+        "heroName": "莱昂",
+        "calamityLevel": 3,
+        "ci": {
+          "wins": 7,
+          "n": 111,
+          "rate": 0.0631,
+          "lower": 0.0309,
+          "upper": 0.1245
+        },
+        "avgFloorReached": 2.34,
+        "avgDurationSec": 84.61,
+        "avgScore": 15436
+      },
+      {
+        "heroId": "arcanist",
+        "heroName": "莱昂",
+        "calamityLevel": 4,
+        "ci": {
+          "wins": 3,
+          "n": 111,
+          "rate": 0.027,
+          "lower": 0.0092,
+          "upper": 0.0765
+        },
+        "avgFloorReached": 1.99,
+        "avgDurationSec": 81.03,
+        "avgScore": 11368
+      },
+      {
+        "heroId": "arcanist",
+        "heroName": "莱昂",
+        "calamityLevel": 5,
+        "ci": {
+          "wins": 1,
+          "n": 111,
+          "rate": 0.009,
+          "lower": 0.0016,
+          "upper": 0.0493
+        },
+        "avgFloorReached": 1.64,
+        "avgDurationSec": 62.06,
+        "avgScore": 8017
+      }
+    ],
+    "augments": [
+      {
+        "id": "magnetic_rails",
+        "name": "磁石护臂",
+        "rarity": "white",
+        "offeredTotal": 502,
+        "offeredRuns": 355,
+        "offerRate": 0.0876,
+        "pickedTotal": 99,
+        "pickedRuns": 95,
+        "pickRateWhenOffered": 0.1972,
+        "pickedCI": {
+          "wins": 37,
+          "n": 95,
+          "rate": 0.3895,
+          "lower": 0.2975,
+          "upper": 0.49
+        },
+        "notPickedOfferedCI": {
+          "wins": 57,
+          "n": 260,
+          "rate": 0.2192,
+          "lower": 0.1732,
+          "upper": 0.2734
+        },
+        "winRateDeltaVsOverall": 0.3245,
+        "winRateDeltaWhenOffered": 0.1703,
+        "lv3PickedCI": {
+          "wins": 3,
+          "n": 14,
+          "rate": 0.2143,
+          "lower": 0.0757,
+          "upper": 0.4759
+        }
+      },
+      {
+        "id": "repair_core",
+        "name": "余烬愈伤",
+        "rarity": "white",
+        "offeredTotal": 497,
+        "offeredRuns": 360,
+        "offerRate": 0.0867,
+        "pickedTotal": 176,
+        "pickedRuns": 160,
+        "pickRateWhenOffered": 0.3541,
+        "pickedCI": {
+          "wins": 38,
+          "n": 160,
+          "rate": 0.2375,
+          "lower": 0.1782,
+          "upper": 0.3091
+        },
+        "notPickedOfferedCI": {
+          "wins": 55,
+          "n": 200,
+          "rate": 0.275,
+          "lower": 0.2178,
+          "upper": 0.3407
+        },
+        "winRateDeltaVsOverall": 0.1725,
+        "winRateDeltaWhenOffered": -0.0375,
+        "lv3PickedCI": {
+          "wins": 5,
+          "n": 23,
+          "rate": 0.2174,
+          "lower": 0.0966,
+          "upper": 0.419
+        }
+      },
+      {
+        "id": "hyper_velocity",
+        "name": "破风疾行",
+        "rarity": "white",
+        "offeredTotal": 510,
+        "offeredRuns": 365,
+        "offerRate": 0.089,
+        "pickedTotal": 143,
+        "pickedRuns": 136,
+        "pickRateWhenOffered": 0.2804,
+        "pickedCI": {
+          "wins": 54,
+          "n": 136,
+          "rate": 0.3971,
+          "lower": 0.3187,
+          "upper": 0.481
+        },
+        "notPickedOfferedCI": {
+          "wins": 41,
+          "n": 229,
+          "rate": 0.179,
+          "lower": 0.1348,
+          "upper": 0.2339
+        },
+        "winRateDeltaVsOverall": 0.3321,
+        "winRateDeltaWhenOffered": 0.2181,
+        "lv3PickedCI": {
+          "wins": 2,
+          "n": 13,
+          "rate": 0.1538,
+          "lower": 0.0433,
+          "upper": 0.4223
+        }
+      },
+      {
+        "id": "ricochet_overdrive",
+        "name": "连击共鸣",
+        "rarity": "white",
+        "offeredTotal": 489,
+        "offeredRuns": 367,
+        "offerRate": 0.0853,
+        "pickedTotal": 62,
+        "pickedRuns": 60,
+        "pickRateWhenOffered": 0.1268,
+        "pickedCI": {
+          "wins": 19,
+          "n": 60,
+          "rate": 0.3167,
+          "lower": 0.2131,
+          "upper": 0.4423
+        },
+        "notPickedOfferedCI": {
+          "wins": 79,
+          "n": 307,
+          "rate": 0.2573,
+          "lower": 0.2116,
+          "upper": 0.309
+        },
+        "winRateDeltaVsOverall": 0.2517,
+        "winRateDeltaWhenOffered": 0.0594,
+        "lv3PickedCI": {
+          "wins": 2,
+          "n": 9,
+          "rate": 0.2222,
+          "lower": 0.0632,
+          "upper": 0.5474
+        }
+      },
+      {
+        "id": "aegis_recharge",
+        "name": "玄岩底盾",
+        "rarity": "white",
+        "offeredTotal": 539,
+        "offeredRuns": 382,
+        "offerRate": 0.0941,
+        "pickedTotal": 61,
+        "pickedRuns": 59,
+        "pickRateWhenOffered": 0.1132,
+        "pickedCI": {
+          "wins": 29,
+          "n": 59,
+          "rate": 0.4915,
+          "lower": 0.3684,
+          "upper": 0.6156
+        },
+        "notPickedOfferedCI": {
+          "wins": 75,
+          "n": 323,
+          "rate": 0.2322,
+          "lower": 0.1895,
+          "upper": 0.2812
+        },
+        "winRateDeltaVsOverall": 0.4265,
+        "winRateDeltaWhenOffered": 0.2593,
+        "lv3PickedCI": {
+          "wins": 3,
+          "n": 10,
+          "rate": 0.3,
+          "lower": 0.1078,
+          "upper": 0.6032
+        }
+      },
+      {
+        "id": "swift_charge",
+        "name": "凝神蓄力",
+        "rarity": "green",
+        "offeredTotal": 362,
+        "offeredRuns": 284,
+        "offerRate": 0.0632,
+        "pickedTotal": 178,
+        "pickedRuns": 155,
+        "pickRateWhenOffered": 0.4917,
+        "pickedCI": {
+          "wins": 46,
+          "n": 155,
+          "rate": 0.2968,
+          "lower": 0.2305,
+          "upper": 0.3729
+        },
+        "notPickedOfferedCI": {
+          "wins": 35,
+          "n": 129,
+          "rate": 0.2713,
+          "lower": 0.202,
+          "upper": 0.3538
+        },
+        "winRateDeltaVsOverall": 0.2318,
+        "winRateDeltaWhenOffered": 0.0255,
+        "lv3PickedCI": {
+          "wins": 3,
+          "n": 22,
+          "rate": 0.1364,
+          "lower": 0.0475,
+          "upper": 0.3333
+        }
+      },
+      {
+        "id": "iron_bastion",
+        "name": "铁壁架势",
+        "rarity": "green",
+        "offeredTotal": 410,
+        "offeredRuns": 312,
+        "offerRate": 0.0716,
+        "pickedTotal": 71,
+        "pickedRuns": 67,
+        "pickRateWhenOffered": 0.1732,
+        "pickedCI": {
+          "wins": 30,
+          "n": 67,
+          "rate": 0.4478,
+          "lower": 0.3348,
+          "upper": 0.5664
+        },
+        "notPickedOfferedCI": {
+          "wins": 50,
+          "n": 245,
+          "rate": 0.2041,
+          "lower": 0.1584,
+          "upper": 0.2589
+        },
+        "winRateDeltaVsOverall": 0.3828,
+        "winRateDeltaWhenOffered": 0.2437,
+        "lv3PickedCI": {
+          "wins": 2,
+          "n": 9,
+          "rate": 0.2222,
+          "lower": 0.0632,
+          "upper": 0.5474
+        }
+      },
+      {
+        "id": "plasma_capacitor",
+        "name": "连弩精通",
+        "rarity": "green",
+        "offeredTotal": 391,
+        "offeredRuns": 303,
+        "offerRate": 0.0682,
+        "pickedTotal": 182,
+        "pickedRuns": 158,
+        "pickRateWhenOffered": 0.4655,
+        "pickedCI": {
+          "wins": 51,
+          "n": 158,
+          "rate": 0.3228,
+          "lower": 0.2548,
+          "upper": 0.3991
+        },
+        "notPickedOfferedCI": {
+          "wins": 37,
+          "n": 145,
+          "rate": 0.2552,
+          "lower": 0.1912,
+          "upper": 0.3318
+        },
+        "winRateDeltaVsOverall": 0.2578,
+        "winRateDeltaWhenOffered": 0.0676,
+        "lv3PickedCI": {
+          "wins": 6,
+          "n": 24,
+          "rate": 0.25,
+          "lower": 0.12,
+          "upper": 0.449
+        }
+      },
+      {
+        "id": "momentum_master",
+        "name": "乘风蓄势",
+        "rarity": "green",
+        "offeredTotal": 406,
+        "offeredRuns": 314,
+        "offerRate": 0.0709,
+        "pickedTotal": 138,
+        "pickedRuns": 126,
+        "pickRateWhenOffered": 0.3399,
+        "pickedCI": {
+          "wins": 52,
+          "n": 126,
+          "rate": 0.4127,
+          "lower": 0.3306,
+          "upper": 0.5
+        },
+        "notPickedOfferedCI": {
+          "wins": 46,
+          "n": 188,
+          "rate": 0.2447,
+          "lower": 0.1887,
+          "upper": 0.3108
+        },
+        "winRateDeltaVsOverall": 0.3477,
+        "winRateDeltaWhenOffered": 0.168,
+        "lv3PickedCI": {
+          "wins": 3,
+          "n": 24,
+          "rate": 0.125,
+          "lower": 0.0434,
+          "upper": 0.31
+        }
+      },
+      {
+        "id": "crit_prism",
+        "name": "破甲暴击",
+        "rarity": "blue",
+        "offeredTotal": 313,
+        "offeredRuns": 239,
+        "offerRate": 0.0546,
+        "pickedTotal": 229,
+        "pickedRuns": 180,
+        "pickRateWhenOffered": 0.7316,
+        "pickedCI": {
+          "wins": 63,
+          "n": 180,
+          "rate": 0.35,
+          "lower": 0.2841,
+          "upper": 0.4222
+        },
+        "notPickedOfferedCI": {
+          "wins": 18,
+          "n": 59,
+          "rate": 0.3051,
+          "lower": 0.2025,
+          "upper": 0.4315
+        },
+        "winRateDeltaVsOverall": 0.285,
+        "winRateDeltaWhenOffered": 0.0449,
+        "lv3PickedCI": {
+          "wins": 4,
+          "n": 21,
+          "rate": 0.1905,
+          "lower": 0.0767,
+          "upper": 0.4
+        }
+      },
+      {
+        "id": "volatile_shards",
+        "name": "爆裂符文",
+        "rarity": "blue",
+        "offeredTotal": 304,
+        "offeredRuns": 240,
+        "offerRate": 0.0531,
+        "pickedTotal": 183,
+        "pickedRuns": 156,
+        "pickRateWhenOffered": 0.602,
+        "pickedCI": {
+          "wins": 54,
+          "n": 156,
+          "rate": 0.3462,
+          "lower": 0.276,
+          "upper": 0.4237
+        },
+        "notPickedOfferedCI": {
+          "wins": 30,
+          "n": 84,
+          "rate": 0.3571,
+          "lower": 0.263,
+          "upper": 0.4638
+        },
+        "winRateDeltaVsOverall": 0.2812,
+        "winRateDeltaWhenOffered": -0.0109,
+        "lv3PickedCI": {
+          "wins": 3,
+          "n": 25,
+          "rate": 0.12,
+          "lower": 0.0417,
+          "upper": 0.2996
+        }
+      },
+      {
+        "id": "counter_guard",
+        "name": "反击重盾",
+        "rarity": "blue",
+        "offeredTotal": 265,
+        "offeredRuns": 233,
+        "offerRate": 0.0462,
+        "pickedTotal": 133,
+        "pickedRuns": 133,
+        "pickRateWhenOffered": 0.5019,
+        "pickedCI": {
+          "wins": 43,
+          "n": 133,
+          "rate": 0.3233,
+          "lower": 0.2497,
+          "upper": 0.4068
+        },
+        "notPickedOfferedCI": {
+          "wins": 34,
+          "n": 100,
+          "rate": 0.34,
+          "lower": 0.2546,
+          "upper": 0.4372
+        },
+        "winRateDeltaVsOverall": 0.2583,
+        "winRateDeltaWhenOffered": -0.0167,
+        "lv3PickedCI": {
+          "wins": 2,
+          "n": 19,
+          "rate": 0.1053,
+          "lower": 0.0294,
+          "upper": 0.3139
+        }
+      },
+      {
+        "id": "twin_split",
+        "name": "分星双影",
+        "rarity": "blue",
+        "offeredTotal": 317,
+        "offeredRuns": 231,
+        "offerRate": 0.0553,
+        "pickedTotal": 247,
+        "pickedRuns": 192,
+        "pickRateWhenOffered": 0.7792,
+        "pickedCI": {
+          "wins": 79,
+          "n": 192,
+          "rate": 0.4115,
+          "lower": 0.3443,
+          "upper": 0.4821
+        },
+        "notPickedOfferedCI": {
+          "wins": 4,
+          "n": 39,
+          "rate": 0.1026,
+          "lower": 0.0406,
+          "upper": 0.2358
+        },
+        "winRateDeltaVsOverall": 0.3465,
+        "winRateDeltaWhenOffered": 0.3089,
+        "lv3PickedCI": {
+          "wins": 4,
+          "n": 23,
+          "rate": 0.1739,
+          "lower": 0.0698,
+          "upper": 0.3714
+        }
+      },
+      {
+        "id": "crimson_cleave",
+        "name": "红莲剑意",
+        "rarity": "red",
+        "offeredTotal": 140,
+        "offeredRuns": 138,
+        "offerRate": 0.0244,
+        "pickedTotal": 127,
+        "pickedRuns": 127,
+        "pickRateWhenOffered": 0.9071,
+        "pickedCI": {
+          "wins": 51,
+          "n": 127,
+          "rate": 0.4016,
+          "lower": 0.3204,
+          "upper": 0.4885
+        },
+        "notPickedOfferedCI": {
+          "wins": 3,
+          "n": 11,
+          "rate": 0.2727,
+          "lower": 0.0975,
+          "upper": 0.5656
+        },
+        "winRateDeltaVsOverall": 0.3366,
+        "winRateDeltaWhenOffered": 0.1289,
+        "lv3PickedCI": {
+          "wins": 2,
+          "n": 18,
+          "rate": 0.1111,
+          "lower": 0.031,
+          "upper": 0.328
+        }
+      },
+      {
+        "id": "pierce_matrix",
+        "name": "穿星之锋",
+        "rarity": "red",
+        "offeredTotal": 147,
+        "offeredRuns": 147,
+        "offerRate": 0.0257,
+        "pickedTotal": 140,
+        "pickedRuns": 140,
+        "pickRateWhenOffered": 0.9524,
+        "pickedCI": {
+          "wins": 51,
+          "n": 140,
+          "rate": 0.3643,
+          "lower": 0.2892,
+          "upper": 0.4466
+        },
+        "notPickedOfferedCI": {
+          "wins": 0,
+          "n": 7,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.3543
+        },
+        "winRateDeltaVsOverall": 0.2993,
+        "winRateDeltaWhenOffered": 0.3643,
+        "lv3PickedCI": {
+          "wins": 2,
+          "n": 14,
+          "rate": 0.1429,
+          "lower": 0.0401,
+          "upper": 0.3994
+        }
+      },
+      {
+        "id": "thorns_bulwark",
+        "name": "荆棘战甲",
+        "rarity": "red",
+        "offeredTotal": 138,
+        "offeredRuns": 121,
+        "offerRate": 0.0241,
+        "pickedTotal": 40,
+        "pickedRuns": 38,
+        "pickRateWhenOffered": 0.2899,
+        "pickedCI": {
+          "wins": 12,
+          "n": 38,
+          "rate": 0.3158,
+          "lower": 0.1908,
+          "upper": 0.4746
+        },
+        "notPickedOfferedCI": {
+          "wins": 31,
+          "n": 83,
+          "rate": 0.3735,
+          "lower": 0.2772,
+          "upper": 0.481
+        },
+        "winRateDeltaVsOverall": 0.2508,
+        "winRateDeltaWhenOffered": -0.0577,
+        "lv3PickedCI": {
+          "wins": 0,
+          "n": 9,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.2991
+        }
+      }
+    ],
+    "relics": [
+      {
+        "id": "ember_horn",
+        "name": "炎魔犄角",
+        "rarity": "rare",
+        "offeredTotal": 151,
+        "offeredRuns": 150,
+        "offerRate": 0.075,
+        "pickedTotal": 146,
+        "pickedRuns": 146,
+        "pickRateWhenOffered": 0.9669,
+        "pickedCI": {
+          "wins": 76,
+          "n": 146,
+          "rate": 0.5205,
+          "lower": 0.44,
+          "upper": 0.6
+        },
+        "notPickedOfferedCI": {
+          "wins": 0,
+          "n": 4,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.4899
+        },
+        "winRateDeltaVsOverall": 0.4555,
+        "winRateDeltaWhenOffered": 0.5205,
+        "lv3PickedCI": {
+          "wins": 4,
+          "n": 20,
+          "rate": 0.2,
+          "lower": 0.0807,
+          "upper": 0.416
+        }
+      },
+      {
+        "id": "bronze_mirror",
+        "name": "古铜镇镜",
+        "rarity": "common",
+        "offeredTotal": 5,
+        "offeredRuns": 5,
+        "offerRate": 0.0025,
+        "pickedTotal": 5,
+        "pickedRuns": 5,
+        "pickRateWhenOffered": 1,
+        "pickedCI": {
+          "wins": 1,
+          "n": 5,
+          "rate": 0.2,
+          "lower": 0.0362,
+          "upper": 0.6245
+        },
+        "notPickedOfferedCI": {
+          "wins": 0,
+          "n": 0,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0
+        },
+        "winRateDeltaVsOverall": 0.135,
+        "winRateDeltaWhenOffered": 0,
+        "lv3PickedCI": {
+          "wins": 0,
+          "n": 0,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0
+        }
+      },
+      {
+        "id": "star_compass",
+        "name": "星陨罗盘",
+        "rarity": "common",
+        "offeredTotal": 0,
+        "offeredRuns": 0,
+        "offerRate": 0,
+        "pickedTotal": 0,
+        "pickedRuns": 0,
+        "pickRateWhenOffered": 0,
+        "pickedCI": {
+          "wins": 0,
+          "n": 0,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0
+        },
+        "notPickedOfferedCI": {
+          "wins": 0,
+          "n": 0,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0
+        },
+        "winRateDeltaVsOverall": 0,
+        "winRateDeltaWhenOffered": 0,
+        "lv3PickedCI": {
+          "wins": 0,
+          "n": 0,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0
+        }
+      },
+      {
+        "id": "shatter_maul",
+        "name": "碎岩重锤",
+        "rarity": "rare",
+        "offeredTotal": 120,
+        "offeredRuns": 120,
+        "offerRate": 0.06,
+        "pickedTotal": 119,
+        "pickedRuns": 119,
+        "pickRateWhenOffered": 0.9917,
+        "pickedCI": {
+          "wins": 66,
+          "n": 119,
+          "rate": 0.5546,
+          "lower": 0.465,
+          "upper": 0.6408
+        },
+        "notPickedOfferedCI": {
+          "wins": 0,
+          "n": 1,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.7935
+        },
+        "winRateDeltaVsOverall": 0.4896,
+        "winRateDeltaWhenOffered": 0.5546,
+        "lv3PickedCI": {
+          "wins": 4,
+          "n": 15,
+          "rate": 0.2667,
+          "lower": 0.109,
+          "upper": 0.5195
+        }
+      },
+      {
+        "id": "crimson_chalice",
+        "name": "嗜血圣杯",
+        "rarity": "rare",
+        "offeredTotal": 133,
+        "offeredRuns": 133,
+        "offerRate": 0.0665,
+        "pickedTotal": 132,
+        "pickedRuns": 132,
+        "pickRateWhenOffered": 0.9925,
+        "pickedCI": {
+          "wins": 73,
+          "n": 132,
+          "rate": 0.553,
+          "lower": 0.4679,
+          "upper": 0.6352
+        },
+        "notPickedOfferedCI": {
+          "wins": 0,
+          "n": 1,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.7935
+        },
+        "winRateDeltaVsOverall": 0.488,
+        "winRateDeltaWhenOffered": 0.553,
+        "lv3PickedCI": {
+          "wins": 5,
+          "n": 17,
+          "rate": 0.2941,
+          "lower": 0.1328,
+          "upper": 0.5313
+        }
+      },
+      {
+        "id": "twin_satellites",
+        "name": "双星契约",
+        "rarity": "boss",
+        "offeredTotal": 7,
+        "offeredRuns": 7,
+        "offerRate": 0.0035,
+        "pickedTotal": 7,
+        "pickedRuns": 7,
+        "pickRateWhenOffered": 1,
+        "pickedCI": {
+          "wins": 3,
+          "n": 7,
+          "rate": 0.4286,
+          "lower": 0.1582,
+          "upper": 0.7495
+        },
+        "notPickedOfferedCI": {
+          "wins": 0,
+          "n": 0,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0
+        },
+        "winRateDeltaVsOverall": 0.3636,
+        "winRateDeltaWhenOffered": 0,
+        "lv3PickedCI": {
+          "wins": 0,
+          "n": 3,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.5615
+        }
+      },
+      {
+        "id": "thunder_prism",
+        "name": "雷鸣棱镜",
+        "rarity": "rare",
+        "offeredTotal": 143,
+        "offeredRuns": 143,
+        "offerRate": 0.0715,
+        "pickedTotal": 140,
+        "pickedRuns": 140,
+        "pickRateWhenOffered": 0.979,
+        "pickedCI": {
+          "wins": 72,
+          "n": 140,
+          "rate": 0.5143,
+          "lower": 0.4322,
+          "upper": 0.5956
+        },
+        "notPickedOfferedCI": {
+          "wins": 0,
+          "n": 3,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.5615
+        },
+        "winRateDeltaVsOverall": 0.4493,
+        "winRateDeltaWhenOffered": 0.5143,
+        "lv3PickedCI": {
+          "wins": 3,
+          "n": 18,
+          "rate": 0.1667,
+          "lower": 0.0584,
+          "upper": 0.3922
+        }
+      },
+      {
+        "id": "guild_seal",
+        "name": "行商印玺",
+        "rarity": "common",
+        "offeredTotal": 2,
+        "offeredRuns": 2,
+        "offerRate": 0.001,
+        "pickedTotal": 2,
+        "pickedRuns": 2,
+        "pickRateWhenOffered": 1,
+        "pickedCI": {
+          "wins": 1,
+          "n": 2,
+          "rate": 0.5,
+          "lower": 0.0945,
+          "upper": 0.9055
+        },
+        "notPickedOfferedCI": {
+          "wins": 0,
+          "n": 0,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0
+        },
+        "winRateDeltaVsOverall": 0.435,
+        "winRateDeltaWhenOffered": 0,
+        "lv3PickedCI": {
+          "wins": 0,
+          "n": 0,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0
+        }
+      },
+      {
+        "id": "undying_sigil",
+        "name": "不屈残契",
+        "rarity": "boss",
+        "offeredTotal": 3,
+        "offeredRuns": 3,
+        "offerRate": 0.0015,
+        "pickedTotal": 3,
+        "pickedRuns": 3,
+        "pickRateWhenOffered": 1,
+        "pickedCI": {
+          "wins": 0,
+          "n": 3,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.5615
+        },
+        "notPickedOfferedCI": {
+          "wins": 0,
+          "n": 0,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0
+        },
+        "winRateDeltaVsOverall": -0.065,
+        "winRateDeltaWhenOffered": 0,
+        "lv3PickedCI": {
+          "wins": 0,
+          "n": 1,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.7935
+        }
+      },
+      {
+        "id": "arcane_cell",
+        "name": "聚能秘匣",
+        "rarity": "common",
+        "offeredTotal": 0,
+        "offeredRuns": 0,
+        "offerRate": 0,
+        "pickedTotal": 0,
+        "pickedRuns": 0,
+        "pickRateWhenOffered": 0,
+        "pickedCI": {
+          "wins": 0,
+          "n": 0,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0
+        },
+        "notPickedOfferedCI": {
+          "wins": 0,
+          "n": 0,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0
+        },
+        "winRateDeltaVsOverall": 0,
+        "winRateDeltaWhenOffered": 0,
+        "lv3PickedCI": {
+          "wins": 0,
+          "n": 0,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0
+        }
+      }
+    ],
+    "curses": [
+      {
+        "id": "lead_boots",
+        "name": "铅铸重靴",
+        "appliedRuns": 892,
+        "appliedRate": 0.446,
+        "withCurseCI": {
+          "wins": 35,
+          "n": 892,
+          "rate": 0.0392,
+          "lower": 0.0283,
+          "upper": 0.0541
+        },
+        "winRateDeltaVsOverall": -0.0258,
+        "lv3WithCurseCI": {
+          "wins": 4,
+          "n": 167,
+          "rate": 0.024,
+          "lower": 0.0094,
+          "upper": 0.06
+        }
+      },
+      {
+        "id": "fragile_armor",
+        "name": "碎甲裂痕",
+        "appliedRuns": 938,
+        "appliedRate": 0.469,
+        "withCurseCI": {
+          "wins": 59,
+          "n": 938,
+          "rate": 0.0629,
+          "lower": 0.0491,
+          "upper": 0.0803
+        },
+        "winRateDeltaVsOverall": -0.0021,
+        "lv3WithCurseCI": {
+          "wins": 3,
+          "n": 165,
+          "rate": 0.0182,
+          "lower": 0.0062,
+          "upper": 0.0521
+        }
+      },
+      {
+        "id": "frenzy_enemies",
+        "name": "渊墟狂躁",
+        "appliedRuns": 947,
+        "appliedRate": 0.4735,
+        "withCurseCI": {
+          "wins": 49,
+          "n": 947,
+          "rate": 0.0517,
+          "lower": 0.0394,
+          "upper": 0.0677
+        },
+        "winRateDeltaVsOverall": -0.0133,
+        "lv3WithCurseCI": {
+          "wins": 3,
+          "n": 169,
+          "rate": 0.0178,
+          "lower": 0.0061,
+          "upper": 0.0509
+        }
+      },
+      {
+        "id": "greedy_tax",
+        "name": "贪婪蚀金",
+        "appliedRuns": 898,
+        "appliedRate": 0.449,
+        "withCurseCI": {
+          "wins": 58,
+          "n": 898,
+          "rate": 0.0646,
+          "lower": 0.0503,
+          "upper": 0.0826
+        },
+        "winRateDeltaVsOverall": -0.0004,
+        "lv3WithCurseCI": {
+          "wins": 6,
+          "n": 156,
+          "rate": 0.0385,
+          "lower": 0.0177,
+          "upper": 0.0814
+        }
+      },
+      {
+        "id": "heavy_atmosphere",
+        "name": "迟滞力场",
+        "appliedRuns": 913,
+        "appliedRate": 0.4565,
+        "withCurseCI": {
+          "wins": 33,
+          "n": 913,
+          "rate": 0.0361,
+          "lower": 0.0259,
+          "upper": 0.0503
+        },
+        "winRateDeltaVsOverall": -0.0289,
+        "lv3WithCurseCI": {
+          "wins": 2,
+          "n": 152,
+          "rate": 0.0132,
+          "lower": 0.0036,
+          "upper": 0.0467
+        }
+      }
+    ],
+    "loadoutEntropy": {
+      "entropyBits": 3.8618,
+      "maxEntropyBits": 4,
+      "evenness": 0.9655,
+      "totalMass": 2209,
+      "distribution": [
+        {
+          "id": "twin_split",
+          "name": "分星双影",
+          "picks": 247,
+          "sharePct": 11.18
+        },
+        {
+          "id": "crit_prism",
+          "name": "破甲暴击",
+          "picks": 229,
+          "sharePct": 10.37
+        },
+        {
+          "id": "volatile_shards",
+          "name": "爆裂符文",
+          "picks": 183,
+          "sharePct": 8.28
+        },
+        {
+          "id": "plasma_capacitor",
+          "name": "连弩精通",
+          "picks": 182,
+          "sharePct": 8.24
+        },
+        {
+          "id": "swift_charge",
+          "name": "凝神蓄力",
+          "picks": 178,
+          "sharePct": 8.06
+        },
+        {
+          "id": "repair_core",
+          "name": "余烬愈伤",
+          "picks": 176,
+          "sharePct": 7.97
+        },
+        {
+          "id": "hyper_velocity",
+          "name": "破风疾行",
+          "picks": 143,
+          "sharePct": 6.47
+        },
+        {
+          "id": "pierce_matrix",
+          "name": "穿星之锋",
+          "picks": 140,
+          "sharePct": 6.34
+        },
+        {
+          "id": "momentum_master",
+          "name": "乘风蓄势",
+          "picks": 138,
+          "sharePct": 6.25
+        },
+        {
+          "id": "counter_guard",
+          "name": "反击重盾",
+          "picks": 133,
+          "sharePct": 6.02
+        },
+        {
+          "id": "crimson_cleave",
+          "name": "红莲剑意",
+          "picks": 127,
+          "sharePct": 5.75
+        },
+        {
+          "id": "magnetic_rails",
+          "name": "磁石护臂",
+          "picks": 99,
+          "sharePct": 4.48
+        },
+        {
+          "id": "iron_bastion",
+          "name": "铁壁架势",
+          "picks": 71,
+          "sharePct": 3.21
+        },
+        {
+          "id": "ricochet_overdrive",
+          "name": "连击共鸣",
+          "picks": 62,
+          "sharePct": 2.81
+        },
+        {
+          "id": "aegis_recharge",
+          "name": "玄岩底盾",
+          "picks": 61,
+          "sharePct": 2.76
+        },
+        {
+          "id": "thorns_bulwark",
+          "name": "荆棘战甲",
+          "picks": 40,
+          "sharePct": 1.81
+        }
+      ]
+    },
+    "floorMortalityCurve": [
+      {
+        "floor": 1,
+        "entries": 2000,
+        "clears": 710,
+        "deaths": 1290,
+        "floorMortalityRate": 0.645,
+        "deathCauses": {
+          "breach_crushed": 13,
+          "dasher": 95,
+          "ball_miss": 532,
+          "burn": 341,
+          "projectile": 296,
+          "breach_death_line": 13
+        }
+      },
+      {
+        "floor": 2,
+        "entries": 677,
+        "clears": 447,
+        "deaths": 230,
+        "floorMortalityRate": 0.3397,
+        "deathCauses": {
+          "ball_miss": 172,
+          "burn": 15,
+          "dasher": 28,
+          "projectile": 14,
+          "breach_death_line": 1
+        }
+      },
+      {
+        "floor": 3,
+        "entries": 404,
+        "clears": 265,
+        "deaths": 139,
+        "floorMortalityRate": 0.3441,
+        "deathCauses": {
+          "ball_miss": 93,
+          "dasher": 16,
+          "breach_death_line": 11,
+          "projectile": 11,
+          "breach_crushed": 3,
+          "burn": 5
+        }
+      },
+      {
+        "floor": 4,
+        "entries": 28,
+        "clears": 21,
+        "deaths": 7,
+        "floorMortalityRate": 0.25,
+        "deathCauses": {
+          "ball_miss": 5,
+          "burn": 1,
+          "breach_death_line": 1
+        }
+      },
+      {
+        "floor": 5,
+        "entries": 293,
+        "clears": 205,
+        "deaths": 88,
+        "floorMortalityRate": 0.3003,
+        "deathCauses": {
+          "burn": 8,
+          "ball_miss": 55,
+          "breach_death_line": 8,
+          "dasher": 6,
+          "projectile": 9,
+          "breach_crushed": 2
+        }
+      },
+      {
+        "floor": 6,
+        "entries": 100,
+        "clears": 74,
+        "deaths": 26,
+        "floorMortalityRate": 0.26,
+        "deathCauses": {
+          "ball_miss": 18,
+          "breach_death_line": 4,
+          "dasher": 2,
+          "burn": 2
+        }
+      },
+      {
+        "floor": 7,
+        "entries": 0,
+        "clears": 0,
+        "deaths": 0,
+        "floorMortalityRate": 0,
+        "deathCauses": {}
+      },
+      {
+        "floor": 8,
+        "entries": 182,
+        "clears": 111,
+        "deaths": 71,
+        "floorMortalityRate": 0.3901,
+        "deathCauses": {
+          "ball_miss": 42,
+          "burn": 18,
+          "projectile": 11
+        }
+      }
+    ],
+    "combatRuleStats": [
+      {
+        "combatRule": "standard",
+        "entries": 2498,
+        "clears": 944,
+        "deaths": 1554,
+        "mortalityRate": 0.6221,
+        "avgDurationSec": 49.17
+      },
+      {
+        "combatRule": "siege",
+        "entries": 547,
+        "clears": 443,
+        "deaths": 104,
+        "mortalityRate": 0.1901,
+        "avgDurationSec": 15.06
+      },
+      {
+        "combatRule": "tetris",
+        "entries": 457,
+        "clears": 335,
+        "deaths": 122,
+        "mortalityRate": 0.267,
+        "avgDurationSec": 24.78
+      },
+      {
+        "combatRule": "boss",
+        "entries": 182,
+        "clears": 111,
+        "deaths": 71,
+        "mortalityRate": 0.3901,
+        "avgDurationSec": 99.92
+      }
+    ],
+    "durationSecDistribution": {
+      "min": 5.23,
+      "p10": 15.8,
+      "p25": 20.15,
+      "p50": 39.33,
+      "p75": 112.33,
+      "p90": 214.1,
+      "p99": 525.67,
+      "max": 600,
+      "mean": 84.5
+    },
+    "damageAttribution": [
+      {
+        "source": "explosive_chain",
+        "totalDamage": 86715,
+        "sharePct": 26.8
+      },
+      {
+        "source": "ball_charged",
+        "totalDamage": 79926,
+        "sharePct": 24.71
+      },
+      {
+        "source": "ball_passive",
+        "totalDamage": 64687,
+        "sharePct": 20
+      },
+      {
+        "source": "arcane_volley",
+        "totalDamage": 27452,
+        "sharePct": 8.49
+      },
+      {
+        "source": "laser_crossbow",
+        "totalDamage": 23514,
+        "sharePct": 7.27
+      },
+      {
+        "source": "parry_deflect",
+        "totalDamage": 22528,
+        "sharePct": 6.96
+      },
+      {
+        "source": "ball_strike",
+        "totalDamage": 14479,
+        "sharePct": 4.48
+      },
+      {
+        "source": "melee_cleave",
+        "totalDamage": 2570,
+        "sharePct": 0.79
+      },
+      {
+        "source": "relic_lightning",
+        "totalDamage": 1635,
+        "sharePct": 0.51
+      }
+    ]
+  },
+  "heldOutByBot": {
+    "random": {
+      "totalRuns": 342,
+      "overallCI": {
+        "wins": 0,
+        "n": 342,
+        "rate": 0,
+        "lower": 0,
+        "upper": 0.0111
+      },
+      "byBot": {
+        "random": {
+          "wins": 0,
+          "n": 342,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.0111,
+          "avgDurationSec": 33.39,
+          "avgFloor": 1.58
+        }
+      },
+      "heroByCalamity": [
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 0,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.84,
+          "avgDurationSec": 40.43,
+          "avgScore": 4847
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 1,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.53,
+          "avgDurationSec": 33.65,
+          "avgScore": 4742
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 2,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.79,
+          "avgDurationSec": 38.3,
+          "avgScore": 5743
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 3,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.47,
+          "avgDurationSec": 32,
+          "avgScore": 2387
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 4,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.68,
+          "avgDurationSec": 30.24,
+          "avgScore": 3379
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 5,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.53,
+          "avgDurationSec": 34.8,
+          "avgScore": 4608
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 0,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.47,
+          "avgDurationSec": 28.89,
+          "avgScore": 2250
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 1,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.32,
+          "avgDurationSec": 27.53,
+          "avgScore": 3657
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 2,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.47,
+          "avgDurationSec": 27.14,
+          "avgScore": 2451
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 3,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.16,
+          "avgDurationSec": 24.38,
+          "avgScore": 1717
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 4,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.53,
+          "avgDurationSec": 27.62,
+          "avgScore": 3164
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 5,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.47,
+          "avgDurationSec": 29.61,
+          "avgScore": 2907
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 0,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.68,
+          "avgDurationSec": 42.01,
+          "avgScore": 4734
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 1,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.95,
+          "avgDurationSec": 43.6,
+          "avgScore": 6902
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 2,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.84,
+          "avgDurationSec": 35.46,
+          "avgScore": 4201
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 3,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.95,
+          "avgDurationSec": 34,
+          "avgScore": 3716
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 4,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.53,
+          "avgDurationSec": 38.2,
+          "avgScore": 4472
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 5,
+          "ci": {
+            "wins": 0,
+            "n": 19,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1682
+          },
+          "avgFloorReached": 1.26,
+          "avgDurationSec": 33.06,
+          "avgScore": 2509
+        }
+      ],
+      "augments": [
+        {
+          "id": "magnetic_rails",
+          "name": "磁石护臂",
+          "rarity": "white",
+          "offeredTotal": 35,
+          "offeredRuns": 34,
+          "offerRate": 0.0986,
+          "pickedTotal": 10,
+          "pickedRuns": 10,
+          "pickRateWhenOffered": 0.2857,
+          "pickedCI": {
+            "wins": 0,
+            "n": 10,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.2775
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 24,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.138
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          }
+        },
+        {
+          "id": "repair_core",
+          "name": "余烬愈伤",
+          "rarity": "white",
+          "offeredTotal": 32,
+          "offeredRuns": 28,
+          "offerRate": 0.0901,
+          "pickedTotal": 10,
+          "pickedRuns": 10,
+          "pickRateWhenOffered": 0.3125,
+          "pickedCI": {
+            "wins": 0,
+            "n": 10,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.2775
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 18,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1759
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          }
+        },
+        {
+          "id": "hyper_velocity",
+          "name": "破风疾行",
+          "rarity": "white",
+          "offeredTotal": 33,
+          "offeredRuns": 31,
+          "offerRate": 0.093,
+          "pickedTotal": 16,
+          "pickedRuns": 16,
+          "pickRateWhenOffered": 0.4848,
+          "pickedCI": {
+            "wins": 0,
+            "n": 16,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1936
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 15,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.2039
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "ricochet_overdrive",
+          "name": "连击共鸣",
+          "rarity": "white",
+          "offeredTotal": 48,
+          "offeredRuns": 44,
+          "offerRate": 0.1352,
+          "pickedTotal": 18,
+          "pickedRuns": 18,
+          "pickRateWhenOffered": 0.375,
+          "pickedCI": {
+            "wins": 0,
+            "n": 18,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1759
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 26,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1287
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          }
+        },
+        {
+          "id": "aegis_recharge",
+          "name": "玄岩底盾",
+          "rarity": "white",
+          "offeredTotal": 30,
+          "offeredRuns": 27,
+          "offerRate": 0.0845,
+          "pickedTotal": 6,
+          "pickedRuns": 6,
+          "pickRateWhenOffered": 0.2,
+          "pickedCI": {
+            "wins": 0,
+            "n": 6,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.3903
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 21,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1546
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          }
+        },
+        {
+          "id": "swift_charge",
+          "name": "凝神蓄力",
+          "rarity": "green",
+          "offeredTotal": 26,
+          "offeredRuns": 25,
+          "offerRate": 0.0732,
+          "pickedTotal": 5,
+          "pickedRuns": 4,
+          "pickRateWhenOffered": 0.1923,
+          "pickedCI": {
+            "wins": 0,
+            "n": 4,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.4899
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 21,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1546
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          }
+        },
+        {
+          "id": "iron_bastion",
+          "name": "铁壁架势",
+          "rarity": "green",
+          "offeredTotal": 33,
+          "offeredRuns": 32,
+          "offerRate": 0.093,
+          "pickedTotal": 8,
+          "pickedRuns": 8,
+          "pickRateWhenOffered": 0.2424,
+          "pickedCI": {
+            "wins": 0,
+            "n": 8,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.3244
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 24,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.138
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          }
+        },
+        {
+          "id": "plasma_capacitor",
+          "name": "连弩精通",
+          "rarity": "green",
+          "offeredTotal": 18,
+          "offeredRuns": 18,
+          "offerRate": 0.0507,
+          "pickedTotal": 8,
+          "pickedRuns": 8,
+          "pickRateWhenOffered": 0.4444,
+          "pickedCI": {
+            "wins": 0,
+            "n": 8,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.3244
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 10,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.2775
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          }
+        },
+        {
+          "id": "momentum_master",
+          "name": "乘风蓄势",
+          "rarity": "green",
+          "offeredTotal": 23,
+          "offeredRuns": 23,
+          "offerRate": 0.0648,
+          "pickedTotal": 9,
+          "pickedRuns": 9,
+          "pickRateWhenOffered": 0.3913,
+          "pickedCI": {
+            "wins": 0,
+            "n": 9,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.2991
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 14,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.2153
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 3,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.5615
+          }
+        },
+        {
+          "id": "crit_prism",
+          "name": "破甲暴击",
+          "rarity": "blue",
+          "offeredTotal": 17,
+          "offeredRuns": 16,
+          "offerRate": 0.0479,
+          "pickedTotal": 5,
+          "pickedRuns": 4,
+          "pickRateWhenOffered": 0.2941,
+          "pickedCI": {
+            "wins": 0,
+            "n": 4,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.4899
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 12,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.2425
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "volatile_shards",
+          "name": "爆裂符文",
+          "rarity": "blue",
+          "offeredTotal": 15,
+          "offeredRuns": 15,
+          "offerRate": 0.0423,
+          "pickedTotal": 5,
+          "pickedRuns": 5,
+          "pickRateWhenOffered": 0.3333,
+          "pickedCI": {
+            "wins": 0,
+            "n": 5,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.4345
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 10,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.2775
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          }
+        },
+        {
+          "id": "counter_guard",
+          "name": "反击重盾",
+          "rarity": "blue",
+          "offeredTotal": 19,
+          "offeredRuns": 17,
+          "offerRate": 0.0535,
+          "pickedTotal": 8,
+          "pickedRuns": 8,
+          "pickRateWhenOffered": 0.4211,
+          "pickedCI": {
+            "wins": 0,
+            "n": 8,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.3244
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 9,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.2991
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          }
+        },
+        {
+          "id": "twin_split",
+          "name": "分星双影",
+          "rarity": "blue",
+          "offeredTotal": 12,
+          "offeredRuns": 12,
+          "offerRate": 0.0338,
+          "pickedTotal": 5,
+          "pickedRuns": 5,
+          "pickRateWhenOffered": 0.4167,
+          "pickedCI": {
+            "wins": 0,
+            "n": 5,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.4345
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 7,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.3543
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          }
+        },
+        {
+          "id": "crimson_cleave",
+          "name": "红莲剑意",
+          "rarity": "red",
+          "offeredTotal": 4,
+          "offeredRuns": 4,
+          "offerRate": 0.0113,
+          "pickedTotal": 1,
+          "pickedRuns": 1,
+          "pickRateWhenOffered": 0.25,
+          "pickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 3,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.5615
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "pierce_matrix",
+          "name": "穿星之锋",
+          "rarity": "red",
+          "offeredTotal": 6,
+          "offeredRuns": 6,
+          "offerRate": 0.0169,
+          "pickedTotal": 1,
+          "pickedRuns": 1,
+          "pickRateWhenOffered": 0.1667,
+          "pickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 5,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.4345
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "thorns_bulwark",
+          "name": "荆棘战甲",
+          "rarity": "red",
+          "offeredTotal": 4,
+          "offeredRuns": 4,
+          "offerRate": 0.0113,
+          "pickedTotal": 3,
+          "pickedRuns": 3,
+          "pickRateWhenOffered": 0.75,
+          "pickedCI": {
+            "wins": 0,
+            "n": 3,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.5615
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        }
+      ],
+      "relics": [
+        {
+          "id": "ember_horn",
+          "name": "炎魔犄角",
+          "rarity": "rare",
+          "offeredTotal": 8,
+          "offeredRuns": 7,
+          "offerRate": 0.0205,
+          "pickedTotal": 3,
+          "pickedRuns": 3,
+          "pickRateWhenOffered": 0.375,
+          "pickedCI": {
+            "wins": 0,
+            "n": 3,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.5615
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 4,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.4899
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "bronze_mirror",
+          "name": "古铜镇镜",
+          "rarity": "common",
+          "offeredTotal": 2,
+          "offeredRuns": 2,
+          "offerRate": 0.0058,
+          "pickedTotal": 2,
+          "pickedRuns": 2,
+          "pickRateWhenOffered": 1,
+          "pickedCI": {
+            "wins": 0,
+            "n": 2,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.6576
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "star_compass",
+          "name": "星陨罗盘",
+          "rarity": "common",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "shatter_maul",
+          "name": "碎岩重锤",
+          "rarity": "rare",
+          "offeredTotal": 4,
+          "offeredRuns": 4,
+          "offerRate": 0.0117,
+          "pickedTotal": 3,
+          "pickedRuns": 3,
+          "pickRateWhenOffered": 0.75,
+          "pickedCI": {
+            "wins": 0,
+            "n": 3,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.5615
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "crimson_chalice",
+          "name": "嗜血圣杯",
+          "rarity": "rare",
+          "offeredTotal": 4,
+          "offeredRuns": 4,
+          "offerRate": 0.0117,
+          "pickedTotal": 3,
+          "pickedRuns": 3,
+          "pickRateWhenOffered": 0.75,
+          "pickedCI": {
+            "wins": 0,
+            "n": 3,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.5615
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          }
+        },
+        {
+          "id": "twin_satellites",
+          "name": "双星契约",
+          "rarity": "boss",
+          "offeredTotal": 3,
+          "offeredRuns": 3,
+          "offerRate": 0.0088,
+          "pickedTotal": 3,
+          "pickedRuns": 3,
+          "pickRateWhenOffered": 1,
+          "pickedCI": {
+            "wins": 0,
+            "n": 3,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.5615
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 2,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.6576
+          }
+        },
+        {
+          "id": "thunder_prism",
+          "name": "雷鸣棱镜",
+          "rarity": "rare",
+          "offeredTotal": 7,
+          "offeredRuns": 7,
+          "offerRate": 0.0205,
+          "pickedTotal": 4,
+          "pickedRuns": 4,
+          "pickRateWhenOffered": 0.5714,
+          "pickedCI": {
+            "wins": 0,
+            "n": 4,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.4899
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 3,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.5615
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          }
+        },
+        {
+          "id": "guild_seal",
+          "name": "行商印玺",
+          "rarity": "common",
+          "offeredTotal": 1,
+          "offeredRuns": 1,
+          "offerRate": 0.0029,
+          "pickedTotal": 1,
+          "pickedRuns": 1,
+          "pickRateWhenOffered": 1,
+          "pickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "undying_sigil",
+          "name": "不屈残契",
+          "rarity": "boss",
+          "offeredTotal": 3,
+          "offeredRuns": 3,
+          "offerRate": 0.0088,
+          "pickedTotal": 3,
+          "pickedRuns": 3,
+          "pickRateWhenOffered": 1,
+          "pickedCI": {
+            "wins": 0,
+            "n": 3,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.5615
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          }
+        },
+        {
+          "id": "arcane_cell",
+          "name": "聚能秘匣",
+          "rarity": "common",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        }
+      ],
+      "curses": [
+        {
+          "id": "lead_boots",
+          "name": "铅铸重靴",
+          "appliedRuns": 249,
+          "appliedRate": 0.7281,
+          "withCurseCI": {
+            "wins": 0,
+            "n": 249,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0152
+          },
+          "winRateDeltaVsOverall": 0,
+          "lv3WithCurseCI": {
+            "wins": 0,
+            "n": 42,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0838
+          }
+        },
+        {
+          "id": "fragile_armor",
+          "name": "碎甲裂痕",
+          "appliedRuns": 254,
+          "appliedRate": 0.7427,
+          "withCurseCI": {
+            "wins": 0,
+            "n": 254,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0149
+          },
+          "winRateDeltaVsOverall": 0,
+          "lv3WithCurseCI": {
+            "wins": 0,
+            "n": 45,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0787
+          }
+        },
+        {
+          "id": "frenzy_enemies",
+          "name": "渊墟狂躁",
+          "appliedRuns": 273,
+          "appliedRate": 0.7982,
+          "withCurseCI": {
+            "wins": 0,
+            "n": 273,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0139
+          },
+          "winRateDeltaVsOverall": 0,
+          "lv3WithCurseCI": {
+            "wins": 0,
+            "n": 47,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0756
+          }
+        },
+        {
+          "id": "greedy_tax",
+          "name": "贪婪蚀金",
+          "appliedRuns": 265,
+          "appliedRate": 0.7749,
+          "withCurseCI": {
+            "wins": 0,
+            "n": 265,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0143
+          },
+          "winRateDeltaVsOverall": 0,
+          "lv3WithCurseCI": {
+            "wins": 0,
+            "n": 41,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0857
+          }
+        },
+        {
+          "id": "heavy_atmosphere",
+          "name": "迟滞力场",
+          "appliedRuns": 257,
+          "appliedRate": 0.7515,
+          "withCurseCI": {
+            "wins": 0,
+            "n": 257,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0147
+          },
+          "winRateDeltaVsOverall": 0,
+          "lv3WithCurseCI": {
+            "wins": 0,
+            "n": 39,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0897
+          }
+        }
+      ],
+      "loadoutEntropy": {
+        "entropyBits": 3.7239,
+        "maxEntropyBits": 4,
+        "evenness": 0.931,
+        "totalMass": 118,
+        "distribution": [
+          {
+            "id": "ricochet_overdrive",
+            "name": "连击共鸣",
+            "picks": 18,
+            "sharePct": 15.25
+          },
+          {
+            "id": "hyper_velocity",
+            "name": "破风疾行",
+            "picks": 16,
+            "sharePct": 13.56
+          },
+          {
+            "id": "magnetic_rails",
+            "name": "磁石护臂",
+            "picks": 10,
+            "sharePct": 8.47
+          },
+          {
+            "id": "repair_core",
+            "name": "余烬愈伤",
+            "picks": 10,
+            "sharePct": 8.47
+          },
+          {
+            "id": "momentum_master",
+            "name": "乘风蓄势",
+            "picks": 9,
+            "sharePct": 7.63
+          },
+          {
+            "id": "iron_bastion",
+            "name": "铁壁架势",
+            "picks": 8,
+            "sharePct": 6.78
+          },
+          {
+            "id": "plasma_capacitor",
+            "name": "连弩精通",
+            "picks": 8,
+            "sharePct": 6.78
+          },
+          {
+            "id": "counter_guard",
+            "name": "反击重盾",
+            "picks": 8,
+            "sharePct": 6.78
+          },
+          {
+            "id": "aegis_recharge",
+            "name": "玄岩底盾",
+            "picks": 6,
+            "sharePct": 5.08
+          },
+          {
+            "id": "swift_charge",
+            "name": "凝神蓄力",
+            "picks": 5,
+            "sharePct": 4.24
+          },
+          {
+            "id": "crit_prism",
+            "name": "破甲暴击",
+            "picks": 5,
+            "sharePct": 4.24
+          },
+          {
+            "id": "volatile_shards",
+            "name": "爆裂符文",
+            "picks": 5,
+            "sharePct": 4.24
+          },
+          {
+            "id": "twin_split",
+            "name": "分星双影",
+            "picks": 5,
+            "sharePct": 4.24
+          },
+          {
+            "id": "thorns_bulwark",
+            "name": "荆棘战甲",
+            "picks": 3,
+            "sharePct": 2.54
+          },
+          {
+            "id": "crimson_cleave",
+            "name": "红莲剑意",
+            "picks": 1,
+            "sharePct": 0.85
+          },
+          {
+            "id": "pierce_matrix",
+            "name": "穿星之锋",
+            "picks": 1,
+            "sharePct": 0.85
+          }
+        ]
+      },
+      "floorMortalityCurve": [
+        {
+          "floor": 1,
+          "entries": 342,
+          "clears": 88,
+          "deaths": 254,
+          "floorMortalityRate": 0.7427,
+          "deathCauses": {
+            "breach_crushed": 13,
+            "dasher": 14,
+            "ball_miss": 186,
+            "burn": 22,
+            "breach_death_line": 13,
+            "projectile": 6
+          }
+        },
+        {
+          "floor": 2,
+          "entries": 55,
+          "clears": 13,
+          "deaths": 42,
+          "floorMortalityRate": 0.7636,
+          "deathCauses": {
+            "ball_miss": 39,
+            "dasher": 3
+          }
+        },
+        {
+          "floor": 3,
+          "entries": 27,
+          "clears": 2,
+          "deaths": 25,
+          "floorMortalityRate": 0.9259,
+          "deathCauses": {
+            "ball_miss": 21,
+            "projectile": 2,
+            "burn": 1,
+            "breach_crushed": 1
+          }
+        },
+        {
+          "floor": 4,
+          "entries": 5,
+          "clears": 0,
+          "deaths": 5,
+          "floorMortalityRate": 1,
+          "deathCauses": {
+            "ball_miss": 4,
+            "breach_death_line": 1
+          }
+        },
+        {
+          "floor": 5,
+          "entries": 9,
+          "clears": 3,
+          "deaths": 6,
+          "floorMortalityRate": 0.6667,
+          "deathCauses": {
+            "burn": 1,
+            "ball_miss": 5
+          }
+        },
+        {
+          "floor": 6,
+          "entries": 1,
+          "clears": 0,
+          "deaths": 1,
+          "floorMortalityRate": 1,
+          "deathCauses": {
+            "ball_miss": 1
+          }
+        },
+        {
+          "floor": 7,
+          "entries": 0,
+          "clears": 0,
+          "deaths": 0,
+          "floorMortalityRate": 0,
+          "deathCauses": {}
+        },
+        {
+          "floor": 8,
+          "entries": 9,
+          "clears": 0,
+          "deaths": 9,
+          "floorMortalityRate": 1,
+          "deathCauses": {
+            "projectile": 4,
+            "ball_miss": 4,
+            "burn": 1
+          }
+        }
+      ],
+      "combatRuleStats": [
+        {
+          "combatRule": "standard",
+          "entries": 148,
+          "clears": 0,
+          "deaths": 148,
+          "mortalityRate": 1,
+          "avgDurationSec": 24.69
+        },
+        {
+          "combatRule": "siege",
+          "entries": 146,
+          "clears": 45,
+          "deaths": 101,
+          "mortalityRate": 0.6918,
+          "avgDurationSec": 22.47
+        },
+        {
+          "combatRule": "tetris",
+          "entries": 145,
+          "clears": 61,
+          "deaths": 84,
+          "mortalityRate": 0.5793,
+          "avgDurationSec": 29.23
+        },
+        {
+          "combatRule": "boss",
+          "entries": 9,
+          "clears": 0,
+          "deaths": 9,
+          "mortalityRate": 1,
+          "avgDurationSec": 27.26
+        }
+      ],
+      "durationSecDistribution": {
+        "min": 5.23,
+        "p10": 18.32,
+        "p25": 23.15,
+        "p50": 28.7,
+        "p75": 38.32,
+        "p90": 54.73,
+        "p99": 84.48,
+        "max": 155.37,
+        "mean": 33.39
+      },
+      "damageAttribution": [
+        {
+          "source": "ball_passive",
+          "totalDamage": 2897,
+          "sharePct": 38.77
+        },
+        {
+          "source": "explosive_chain",
+          "totalDamage": 2380,
+          "sharePct": 31.85
+        },
+        {
+          "source": "melee_cleave",
+          "totalDamage": 639,
+          "sharePct": 8.55
+        },
+        {
+          "source": "laser_crossbow",
+          "totalDamage": 579,
+          "sharePct": 7.75
+        },
+        {
+          "source": "ball_strike",
+          "totalDamage": 344,
+          "sharePct": 4.6
+        },
+        {
+          "source": "arcane_volley",
+          "totalDamage": 286,
+          "sharePct": 3.83
+        },
+        {
+          "source": "ball_charged",
+          "totalDamage": 228,
+          "sharePct": 3.05
+        },
+        {
+          "source": "parry_deflect",
+          "totalDamage": 113,
+          "sharePct": 1.51
+        },
+        {
+          "source": "relic_lightning",
+          "totalDamage": 6,
+          "sharePct": 0.08
+        }
+      ]
+    },
+    "greedy": {
+      "totalRuns": 684,
+      "overallCI": {
+        "wins": 0,
+        "n": 684,
+        "rate": 0,
+        "lower": 0,
+        "upper": 0.0056
+      },
+      "byBot": {
+        "greedy": {
+          "wins": 0,
+          "n": 684,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.0056,
+          "avgDurationSec": 22.25,
+          "avgFloor": 1.01
+        }
+      },
+      "heroByCalamity": [
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 0,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 21.8,
+          "avgScore": 773
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 1,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 20.1,
+          "avgScore": 638
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 2,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 22.15,
+          "avgScore": 813
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 3,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 18.42,
+          "avgScore": 488
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 4,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 18.21,
+          "avgScore": 663
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 5,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 17.26,
+          "avgScore": 579
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 0,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1.08,
+          "avgDurationSec": 33.33,
+          "avgScore": 1740
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 1,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 22.76,
+          "avgScore": 863
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 2,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 23.52,
+          "avgScore": 1078
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 3,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 19.08,
+          "avgScore": 669
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 4,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 18.85,
+          "avgScore": 424
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 5,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 16.24,
+          "avgScore": 282
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 0,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 26.58,
+          "avgScore": 828
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 1,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1.03,
+          "avgDurationSec": 29.54,
+          "avgScore": 1120
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 2,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 25.95,
+          "avgScore": 836
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 3,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 24.62,
+          "avgScore": 781
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 4,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 20.48,
+          "avgScore": 543
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 5,
+          "ci": {
+            "wins": 0,
+            "n": 38,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0918
+          },
+          "avgFloorReached": 1,
+          "avgDurationSec": 21.56,
+          "avgScore": 491
+        }
+      ],
+      "augments": [
+        {
+          "id": "magnetic_rails",
+          "name": "磁石护臂",
+          "rarity": "white",
+          "offeredTotal": 1,
+          "offeredRuns": 1,
+          "offerRate": 0.0833,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "repair_core",
+          "name": "余烬愈伤",
+          "rarity": "white",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "hyper_velocity",
+          "name": "破风疾行",
+          "rarity": "white",
+          "offeredTotal": 1,
+          "offeredRuns": 1,
+          "offerRate": 0.0833,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "ricochet_overdrive",
+          "name": "连击共鸣",
+          "rarity": "white",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "aegis_recharge",
+          "name": "玄岩底盾",
+          "rarity": "white",
+          "offeredTotal": 3,
+          "offeredRuns": 2,
+          "offerRate": 0.25,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 2,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.6576
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "swift_charge",
+          "name": "凝神蓄力",
+          "rarity": "green",
+          "offeredTotal": 1,
+          "offeredRuns": 1,
+          "offerRate": 0.0833,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "iron_bastion",
+          "name": "铁壁架势",
+          "rarity": "green",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "plasma_capacitor",
+          "name": "连弩精通",
+          "rarity": "green",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "momentum_master",
+          "name": "乘风蓄势",
+          "rarity": "green",
+          "offeredTotal": 1,
+          "offeredRuns": 1,
+          "offerRate": 0.0833,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "crit_prism",
+          "name": "破甲暴击",
+          "rarity": "blue",
+          "offeredTotal": 1,
+          "offeredRuns": 1,
+          "offerRate": 0.0833,
+          "pickedTotal": 1,
+          "pickedRuns": 1,
+          "pickRateWhenOffered": 1,
+          "pickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "volatile_shards",
+          "name": "爆裂符文",
+          "rarity": "blue",
+          "offeredTotal": 1,
+          "offeredRuns": 1,
+          "offerRate": 0.0833,
+          "pickedTotal": 1,
+          "pickedRuns": 1,
+          "pickRateWhenOffered": 1,
+          "pickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "counter_guard",
+          "name": "反击重盾",
+          "rarity": "blue",
+          "offeredTotal": 2,
+          "offeredRuns": 2,
+          "offerRate": 0.1667,
+          "pickedTotal": 1,
+          "pickedRuns": 1,
+          "pickRateWhenOffered": 0.5,
+          "pickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "twin_split",
+          "name": "分星双影",
+          "rarity": "blue",
+          "offeredTotal": 1,
+          "offeredRuns": 1,
+          "offerRate": 0.0833,
+          "pickedTotal": 1,
+          "pickedRuns": 1,
+          "pickRateWhenOffered": 1,
+          "pickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "crimson_cleave",
+          "name": "红莲剑意",
+          "rarity": "red",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "pierce_matrix",
+          "name": "穿星之锋",
+          "rarity": "red",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "thorns_bulwark",
+          "name": "荆棘战甲",
+          "rarity": "red",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        }
+      ],
+      "relics": [
+        {
+          "id": "ember_horn",
+          "name": "炎魔犄角",
+          "rarity": "rare",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "bronze_mirror",
+          "name": "古铜镇镜",
+          "rarity": "common",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "star_compass",
+          "name": "星陨罗盘",
+          "rarity": "common",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "shatter_maul",
+          "name": "碎岩重锤",
+          "rarity": "rare",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "crimson_chalice",
+          "name": "嗜血圣杯",
+          "rarity": "rare",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "twin_satellites",
+          "name": "双星契约",
+          "rarity": "boss",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "thunder_prism",
+          "name": "雷鸣棱镜",
+          "rarity": "rare",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "guild_seal",
+          "name": "行商印玺",
+          "rarity": "common",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "undying_sigil",
+          "name": "不屈残契",
+          "rarity": "boss",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "arcane_cell",
+          "name": "聚能秘匣",
+          "rarity": "common",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        }
+      ],
+      "curses": [
+        {
+          "id": "lead_boots",
+          "name": "铅铸重靴",
+          "appliedRuns": 79,
+          "appliedRate": 0.1155,
+          "withCurseCI": {
+            "wins": 0,
+            "n": 79,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0464
+          },
+          "winRateDeltaVsOverall": 0,
+          "lv3WithCurseCI": {
+            "wins": 0,
+            "n": 24,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.138
+          }
+        },
+        {
+          "id": "fragile_armor",
+          "name": "碎甲裂痕",
+          "appliedRuns": 85,
+          "appliedRate": 0.1243,
+          "withCurseCI": {
+            "wins": 0,
+            "n": 85,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0432
+          },
+          "winRateDeltaVsOverall": 0,
+          "lv3WithCurseCI": {
+            "wins": 0,
+            "n": 15,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.2039
+          }
+        },
+        {
+          "id": "frenzy_enemies",
+          "name": "渊墟狂躁",
+          "appliedRuns": 79,
+          "appliedRate": 0.1155,
+          "withCurseCI": {
+            "wins": 0,
+            "n": 79,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0464
+          },
+          "winRateDeltaVsOverall": 0,
+          "lv3WithCurseCI": {
+            "wins": 0,
+            "n": 18,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.1759
+          }
+        },
+        {
+          "id": "greedy_tax",
+          "name": "贪婪蚀金",
+          "appliedRuns": 78,
+          "appliedRate": 0.114,
+          "withCurseCI": {
+            "wins": 0,
+            "n": 78,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0469
+          },
+          "winRateDeltaVsOverall": 0,
+          "lv3WithCurseCI": {
+            "wins": 0,
+            "n": 14,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.2153
+          }
+        },
+        {
+          "id": "heavy_atmosphere",
+          "name": "迟滞力场",
+          "appliedRuns": 82,
+          "appliedRate": 0.1199,
+          "withCurseCI": {
+            "wins": 0,
+            "n": 82,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0448
+          },
+          "winRateDeltaVsOverall": 0,
+          "lv3WithCurseCI": {
+            "wins": 0,
+            "n": 10,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.2775
+          }
+        }
+      ],
+      "loadoutEntropy": {
+        "entropyBits": 2,
+        "maxEntropyBits": 4,
+        "evenness": 0.5,
+        "totalMass": 4,
+        "distribution": [
+          {
+            "id": "crit_prism",
+            "name": "破甲暴击",
+            "picks": 1,
+            "sharePct": 25
+          },
+          {
+            "id": "volatile_shards",
+            "name": "爆裂符文",
+            "picks": 1,
+            "sharePct": 25
+          },
+          {
+            "id": "counter_guard",
+            "name": "反击重盾",
+            "picks": 1,
+            "sharePct": 25
+          },
+          {
+            "id": "twin_split",
+            "name": "分星双影",
+            "picks": 1,
+            "sharePct": 25
+          },
+          {
+            "id": "magnetic_rails",
+            "name": "磁石护臂",
+            "picks": 0,
+            "sharePct": 0
+          },
+          {
+            "id": "repair_core",
+            "name": "余烬愈伤",
+            "picks": 0,
+            "sharePct": 0
+          },
+          {
+            "id": "hyper_velocity",
+            "name": "破风疾行",
+            "picks": 0,
+            "sharePct": 0
+          },
+          {
+            "id": "ricochet_overdrive",
+            "name": "连击共鸣",
+            "picks": 0,
+            "sharePct": 0
+          },
+          {
+            "id": "aegis_recharge",
+            "name": "玄岩底盾",
+            "picks": 0,
+            "sharePct": 0
+          },
+          {
+            "id": "swift_charge",
+            "name": "凝神蓄力",
+            "picks": 0,
+            "sharePct": 0
+          },
+          {
+            "id": "iron_bastion",
+            "name": "铁壁架势",
+            "picks": 0,
+            "sharePct": 0
+          },
+          {
+            "id": "plasma_capacitor",
+            "name": "连弩精通",
+            "picks": 0,
+            "sharePct": 0
+          },
+          {
+            "id": "momentum_master",
+            "name": "乘风蓄势",
+            "picks": 0,
+            "sharePct": 0
+          },
+          {
+            "id": "crimson_cleave",
+            "name": "红莲剑意",
+            "picks": 0,
+            "sharePct": 0
+          },
+          {
+            "id": "pierce_matrix",
+            "name": "穿星之锋",
+            "picks": 0,
+            "sharePct": 0
+          },
+          {
+            "id": "thorns_bulwark",
+            "name": "荆棘战甲",
+            "picks": 0,
+            "sharePct": 0
+          }
+        ]
+      },
+      "floorMortalityCurve": [
+        {
+          "floor": 1,
+          "entries": 684,
+          "clears": 3,
+          "deaths": 681,
+          "floorMortalityRate": 0.9956,
+          "deathCauses": {
+            "ball_miss": 116,
+            "projectile": 278,
+            "burn": 247,
+            "dasher": 40
+          }
+        },
+        {
+          "floor": 2,
+          "entries": 3,
+          "clears": 1,
+          "deaths": 2,
+          "floorMortalityRate": 0.6667,
+          "deathCauses": {
+            "ball_miss": 1,
+            "projectile": 1
+          }
+        },
+        {
+          "floor": 3,
+          "entries": 1,
+          "clears": 0,
+          "deaths": 1,
+          "floorMortalityRate": 1,
+          "deathCauses": {
+            "projectile": 1
+          }
+        },
+        {
+          "floor": 4,
+          "entries": 0,
+          "clears": 0,
+          "deaths": 0,
+          "floorMortalityRate": 0,
+          "deathCauses": {}
+        },
+        {
+          "floor": 5,
+          "entries": 0,
+          "clears": 0,
+          "deaths": 0,
+          "floorMortalityRate": 0,
+          "deathCauses": {}
+        },
+        {
+          "floor": 6,
+          "entries": 0,
+          "clears": 0,
+          "deaths": 0,
+          "floorMortalityRate": 0,
+          "deathCauses": {}
+        },
+        {
+          "floor": 7,
+          "entries": 0,
+          "clears": 0,
+          "deaths": 0,
+          "floorMortalityRate": 0,
+          "deathCauses": {}
+        },
+        {
+          "floor": 8,
+          "entries": 0,
+          "clears": 0,
+          "deaths": 0,
+          "floorMortalityRate": 0,
+          "deathCauses": {}
+        }
+      ],
+      "combatRuleStats": [
+        {
+          "combatRule": "standard",
+          "entries": 686,
+          "clears": 3,
+          "deaths": 683,
+          "mortalityRate": 0.9956,
+          "avgDurationSec": 22.12
+        },
+        {
+          "combatRule": "siege",
+          "entries": 1,
+          "clears": 1,
+          "deaths": 0,
+          "mortalityRate": 0,
+          "avgDurationSec": 17.73
+        },
+        {
+          "combatRule": "tetris",
+          "entries": 1,
+          "clears": 0,
+          "deaths": 1,
+          "mortalityRate": 1,
+          "avgDurationSec": 26.93
+        }
+      ],
+      "durationSecDistribution": {
+        "min": 8.3,
+        "p10": 13.57,
+        "p25": 16.13,
+        "p50": 18.88,
+        "p75": 23.6,
+        "p90": 33.6,
+        "p99": 76.82,
+        "max": 135.62,
+        "mean": 22.25
+      },
+      "damageAttribution": [
+        {
+          "source": "ball_strike",
+          "totalDamage": 6505,
+          "sharePct": 57.3
+        },
+        {
+          "source": "ball_passive",
+          "totalDamage": 3722,
+          "sharePct": 32.78
+        },
+        {
+          "source": "explosive_chain",
+          "totalDamage": 624,
+          "sharePct": 5.5
+        },
+        {
+          "source": "laser_crossbow",
+          "totalDamage": 460,
+          "sharePct": 4.05
+        },
+        {
+          "source": "melee_cleave",
+          "totalDamage": 42,
+          "sharePct": 0.37
+        },
+        {
+          "source": "ball_charged",
+          "totalDamage": 0,
+          "sharePct": 0
+        },
+        {
+          "source": "parry_deflect",
+          "totalDamage": 0,
+          "sharePct": 0
+        },
+        {
+          "source": "arcane_volley",
+          "totalDamage": 0,
+          "sharePct": 0
+        },
+        {
+          "source": "relic_lightning",
+          "totalDamage": 0,
+          "sharePct": 0
+        }
+      ]
+    },
+    "good": {
+      "totalRuns": 974,
+      "overallCI": {
+        "wins": 130,
+        "n": 974,
+        "rate": 0.1335,
+        "lower": 0.1135,
+        "upper": 0.1563
+      },
+      "byBot": {
+        "good": {
+          "wins": 130,
+          "n": 974,
+          "rate": 0.1335,
+          "lower": 0.1135,
+          "upper": 0.1563,
+          "avgDurationSec": 146.18,
+          "avgFloor": 3.29
+        }
+      },
+      "heroByCalamity": [
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 0,
+          "ci": {
+            "wins": 8,
+            "n": 55,
+            "rate": 0.1455,
+            "lower": 0.0756,
+            "upper": 0.2616
+          },
+          "avgFloorReached": 3.64,
+          "avgDurationSec": 152.61,
+          "avgScore": 31802
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 1,
+          "ci": {
+            "wins": 9,
+            "n": 54,
+            "rate": 0.1667,
+            "lower": 0.0902,
+            "upper": 0.2874
+          },
+          "avgFloorReached": 4.3,
+          "avgDurationSec": 159.33,
+          "avgScore": 34912
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 2,
+          "ci": {
+            "wins": 7,
+            "n": 54,
+            "rate": 0.1296,
+            "lower": 0.0642,
+            "upper": 0.2442
+          },
+          "avgFloorReached": 3.19,
+          "avgDurationSec": 138.21,
+          "avgScore": 25603
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 3,
+          "ci": {
+            "wins": 1,
+            "n": 54,
+            "rate": 0.0185,
+            "lower": 0.0033,
+            "upper": 0.0977
+          },
+          "avgFloorReached": 2.78,
+          "avgDurationSec": 123.4,
+          "avgScore": 22312
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 4,
+          "ci": {
+            "wins": 0,
+            "n": 54,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.0664
+          },
+          "avgFloorReached": 2.15,
+          "avgDurationSec": 96.31,
+          "avgScore": 14051
+        },
+        {
+          "heroId": "vanguard",
+          "heroName": "凯恩",
+          "calamityLevel": 5,
+          "ci": {
+            "wins": 3,
+            "n": 54,
+            "rate": 0.0556,
+            "lower": 0.0191,
+            "upper": 0.1511
+          },
+          "avgFloorReached": 2.24,
+          "avgDurationSec": 112.43,
+          "avgScore": 18471
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 0,
+          "ci": {
+            "wins": 11,
+            "n": 55,
+            "rate": 0.2,
+            "lower": 0.1155,
+            "upper": 0.3236
+          },
+          "avgFloorReached": 3.96,
+          "avgDurationSec": 176.73,
+          "avgScore": 31533
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 1,
+          "ci": {
+            "wins": 11,
+            "n": 54,
+            "rate": 0.2037,
+            "lower": 0.1177,
+            "upper": 0.329
+          },
+          "avgFloorReached": 3.59,
+          "avgDurationSec": 174.53,
+          "avgScore": 30297
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 2,
+          "ci": {
+            "wins": 8,
+            "n": 54,
+            "rate": 0.1481,
+            "lower": 0.077,
+            "upper": 0.266
+          },
+          "avgFloorReached": 3.28,
+          "avgDurationSec": 177.21,
+          "avgScore": 29630
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 3,
+          "ci": {
+            "wins": 1,
+            "n": 54,
+            "rate": 0.0185,
+            "lower": 0.0033,
+            "upper": 0.0977
+          },
+          "avgFloorReached": 2.72,
+          "avgDurationSec": 122.04,
+          "avgScore": 17380
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 4,
+          "ci": {
+            "wins": 5,
+            "n": 54,
+            "rate": 0.0926,
+            "lower": 0.0402,
+            "upper": 0.1991
+          },
+          "avgFloorReached": 2.11,
+          "avgDurationSec": 113.8,
+          "avgScore": 15898
+        },
+        {
+          "heroId": "duelist",
+          "heroName": "薇拉",
+          "calamityLevel": 5,
+          "ci": {
+            "wins": 1,
+            "n": 54,
+            "rate": 0.0185,
+            "lower": 0.0033,
+            "upper": 0.0977
+          },
+          "avgFloorReached": 2.33,
+          "avgDurationSec": 105.94,
+          "avgScore": 14111
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 0,
+          "ci": {
+            "wins": 20,
+            "n": 54,
+            "rate": 0.3704,
+            "lower": 0.2542,
+            "upper": 0.5037
+          },
+          "avgFloorReached": 4.93,
+          "avgDurationSec": 216.73,
+          "avgScore": 43337
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 1,
+          "ci": {
+            "wins": 19,
+            "n": 54,
+            "rate": 0.3519,
+            "lower": 0.2382,
+            "upper": 0.4852
+          },
+          "avgFloorReached": 5.04,
+          "avgDurationSec": 181.68,
+          "avgScore": 46009
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 2,
+          "ci": {
+            "wins": 15,
+            "n": 54,
+            "rate": 0.2778,
+            "lower": 0.1762,
+            "upper": 0.4089
+          },
+          "avgFloorReached": 4.5,
+          "avgDurationSec": 195.41,
+          "avgScore": 42480
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 3,
+          "ci": {
+            "wins": 7,
+            "n": 54,
+            "rate": 0.1296,
+            "lower": 0.0642,
+            "upper": 0.2442
+          },
+          "avgFloorReached": 3.43,
+          "avgDurationSec": 144.63,
+          "avgScore": 29874
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 4,
+          "ci": {
+            "wins": 3,
+            "n": 54,
+            "rate": 0.0556,
+            "lower": 0.0191,
+            "upper": 0.1511
+          },
+          "avgFloorReached": 2.85,
+          "avgDurationSec": 138.71,
+          "avgScore": 21412
+        },
+        {
+          "heroId": "arcanist",
+          "heroName": "莱昂",
+          "calamityLevel": 5,
+          "ci": {
+            "wins": 1,
+            "n": 54,
+            "rate": 0.0185,
+            "lower": 0.0033,
+            "upper": 0.0977
+          },
+          "avgFloorReached": 2.22,
+          "avgDurationSec": 100.77,
+          "avgScore": 15251
+        }
+      ],
+      "augments": [
+        {
+          "id": "magnetic_rails",
+          "name": "磁石护臂",
+          "rarity": "white",
+          "offeredTotal": 466,
+          "offeredRuns": 320,
+          "offerRate": 0.0869,
+          "pickedTotal": 89,
+          "pickedRuns": 85,
+          "pickRateWhenOffered": 0.191,
+          "pickedCI": {
+            "wins": 37,
+            "n": 85,
+            "rate": 0.4353,
+            "lower": 0.335,
+            "upper": 0.5412
+          },
+          "notPickedOfferedCI": {
+            "wins": 57,
+            "n": 235,
+            "rate": 0.2426,
+            "lower": 0.1922,
+            "upper": 0.3012
+          },
+          "winRateDeltaVsOverall": 0.3018,
+          "winRateDeltaWhenOffered": 0.1927,
+          "lv3PickedCI": {
+            "wins": 3,
+            "n": 13,
+            "rate": 0.2308,
+            "lower": 0.0818,
+            "upper": 0.5026
+          }
+        },
+        {
+          "id": "repair_core",
+          "name": "余烬愈伤",
+          "rarity": "white",
+          "offeredTotal": 465,
+          "offeredRuns": 332,
+          "offerRate": 0.0867,
+          "pickedTotal": 166,
+          "pickedRuns": 150,
+          "pickRateWhenOffered": 0.357,
+          "pickedCI": {
+            "wins": 38,
+            "n": 150,
+            "rate": 0.2533,
+            "lower": 0.1905,
+            "upper": 0.3285
+          },
+          "notPickedOfferedCI": {
+            "wins": 55,
+            "n": 182,
+            "rate": 0.3022,
+            "lower": 0.2401,
+            "upper": 0.3724
+          },
+          "winRateDeltaVsOverall": 0.1198,
+          "winRateDeltaWhenOffered": -0.0489,
+          "lv3PickedCI": {
+            "wins": 5,
+            "n": 22,
+            "rate": 0.2273,
+            "lower": 0.1012,
+            "upper": 0.4344
+          }
+        },
+        {
+          "id": "hyper_velocity",
+          "name": "破风疾行",
+          "rarity": "white",
+          "offeredTotal": 476,
+          "offeredRuns": 333,
+          "offerRate": 0.0888,
+          "pickedTotal": 127,
+          "pickedRuns": 120,
+          "pickRateWhenOffered": 0.2668,
+          "pickedCI": {
+            "wins": 54,
+            "n": 120,
+            "rate": 0.45,
+            "lower": 0.3639,
+            "upper": 0.5392
+          },
+          "notPickedOfferedCI": {
+            "wins": 41,
+            "n": 213,
+            "rate": 0.1925,
+            "lower": 0.1452,
+            "upper": 0.2507
+          },
+          "winRateDeltaVsOverall": 0.3165,
+          "winRateDeltaWhenOffered": 0.2575,
+          "lv3PickedCI": {
+            "wins": 2,
+            "n": 13,
+            "rate": 0.1538,
+            "lower": 0.0433,
+            "upper": 0.4223
+          }
+        },
+        {
+          "id": "ricochet_overdrive",
+          "name": "连击共鸣",
+          "rarity": "white",
+          "offeredTotal": 441,
+          "offeredRuns": 323,
+          "offerRate": 0.0822,
+          "pickedTotal": 44,
+          "pickedRuns": 42,
+          "pickRateWhenOffered": 0.0998,
+          "pickedCI": {
+            "wins": 19,
+            "n": 42,
+            "rate": 0.4524,
+            "lower": 0.3122,
+            "upper": 0.6005
+          },
+          "notPickedOfferedCI": {
+            "wins": 79,
+            "n": 281,
+            "rate": 0.2811,
+            "lower": 0.2318,
+            "upper": 0.3364
+          },
+          "winRateDeltaVsOverall": 0.3189,
+          "winRateDeltaWhenOffered": 0.1713,
+          "lv3PickedCI": {
+            "wins": 2,
+            "n": 8,
+            "rate": 0.25,
+            "lower": 0.0715,
+            "upper": 0.5907
+          }
+        },
+        {
+          "id": "aegis_recharge",
+          "name": "玄岩底盾",
+          "rarity": "white",
+          "offeredTotal": 506,
+          "offeredRuns": 353,
+          "offerRate": 0.0944,
+          "pickedTotal": 55,
+          "pickedRuns": 53,
+          "pickRateWhenOffered": 0.1087,
+          "pickedCI": {
+            "wins": 29,
+            "n": 53,
+            "rate": 0.5472,
+            "lower": 0.4145,
+            "upper": 0.6734
+          },
+          "notPickedOfferedCI": {
+            "wins": 75,
+            "n": 300,
+            "rate": 0.25,
+            "lower": 0.2044,
+            "upper": 0.302
+          },
+          "winRateDeltaVsOverall": 0.4137,
+          "winRateDeltaWhenOffered": 0.2972,
+          "lv3PickedCI": {
+            "wins": 3,
+            "n": 9,
+            "rate": 0.3333,
+            "lower": 0.1206,
+            "upper": 0.6458
+          }
+        },
+        {
+          "id": "swift_charge",
+          "name": "凝神蓄力",
+          "rarity": "green",
+          "offeredTotal": 335,
+          "offeredRuns": 258,
+          "offerRate": 0.0625,
+          "pickedTotal": 173,
+          "pickedRuns": 151,
+          "pickRateWhenOffered": 0.5164,
+          "pickedCI": {
+            "wins": 46,
+            "n": 151,
+            "rate": 0.3046,
+            "lower": 0.2368,
+            "upper": 0.3821
+          },
+          "notPickedOfferedCI": {
+            "wins": 35,
+            "n": 107,
+            "rate": 0.3271,
+            "lower": 0.2455,
+            "upper": 0.4206
+          },
+          "winRateDeltaVsOverall": 0.1711,
+          "winRateDeltaWhenOffered": -0.0225,
+          "lv3PickedCI": {
+            "wins": 3,
+            "n": 21,
+            "rate": 0.1429,
+            "lower": 0.0498,
+            "upper": 0.3464
+          }
+        },
+        {
+          "id": "iron_bastion",
+          "name": "铁壁架势",
+          "rarity": "green",
+          "offeredTotal": 377,
+          "offeredRuns": 280,
+          "offerRate": 0.0703,
+          "pickedTotal": 63,
+          "pickedRuns": 59,
+          "pickRateWhenOffered": 0.1671,
+          "pickedCI": {
+            "wins": 30,
+            "n": 59,
+            "rate": 0.5085,
+            "lower": 0.3844,
+            "upper": 0.6316
+          },
+          "notPickedOfferedCI": {
+            "wins": 50,
+            "n": 221,
+            "rate": 0.2262,
+            "lower": 0.176,
+            "upper": 0.2858
+          },
+          "winRateDeltaVsOverall": 0.375,
+          "winRateDeltaWhenOffered": 0.2823,
+          "lv3PickedCI": {
+            "wins": 2,
+            "n": 8,
+            "rate": 0.25,
+            "lower": 0.0715,
+            "upper": 0.5907
+          }
+        },
+        {
+          "id": "plasma_capacitor",
+          "name": "连弩精通",
+          "rarity": "green",
+          "offeredTotal": 373,
+          "offeredRuns": 285,
+          "offerRate": 0.0696,
+          "pickedTotal": 174,
+          "pickedRuns": 150,
+          "pickRateWhenOffered": 0.4665,
+          "pickedCI": {
+            "wins": 51,
+            "n": 150,
+            "rate": 0.34,
+            "lower": 0.269,
+            "upper": 0.419
+          },
+          "notPickedOfferedCI": {
+            "wins": 37,
+            "n": 135,
+            "rate": 0.2741,
+            "lower": 0.2059,
+            "upper": 0.3548
+          },
+          "winRateDeltaVsOverall": 0.2065,
+          "winRateDeltaWhenOffered": 0.0659,
+          "lv3PickedCI": {
+            "wins": 6,
+            "n": 23,
+            "rate": 0.2609,
+            "lower": 0.1255,
+            "upper": 0.4647
+          }
+        },
+        {
+          "id": "momentum_master",
+          "name": "乘风蓄势",
+          "rarity": "green",
+          "offeredTotal": 382,
+          "offeredRuns": 290,
+          "offerRate": 0.0712,
+          "pickedTotal": 129,
+          "pickedRuns": 117,
+          "pickRateWhenOffered": 0.3377,
+          "pickedCI": {
+            "wins": 52,
+            "n": 117,
+            "rate": 0.4444,
+            "lower": 0.3576,
+            "upper": 0.5348
+          },
+          "notPickedOfferedCI": {
+            "wins": 46,
+            "n": 173,
+            "rate": 0.2659,
+            "lower": 0.2057,
+            "upper": 0.3363
+          },
+          "winRateDeltaVsOverall": 0.3109,
+          "winRateDeltaWhenOffered": 0.1785,
+          "lv3PickedCI": {
+            "wins": 3,
+            "n": 21,
+            "rate": 0.1429,
+            "lower": 0.0498,
+            "upper": 0.3464
+          }
+        },
+        {
+          "id": "crit_prism",
+          "name": "破甲暴击",
+          "rarity": "blue",
+          "offeredTotal": 295,
+          "offeredRuns": 222,
+          "offerRate": 0.055,
+          "pickedTotal": 223,
+          "pickedRuns": 175,
+          "pickRateWhenOffered": 0.7559,
+          "pickedCI": {
+            "wins": 63,
+            "n": 175,
+            "rate": 0.36,
+            "lower": 0.2926,
+            "upper": 0.4334
+          },
+          "notPickedOfferedCI": {
+            "wins": 18,
+            "n": 47,
+            "rate": 0.383,
+            "lower": 0.2579,
+            "upper": 0.5257
+          },
+          "winRateDeltaVsOverall": 0.2265,
+          "winRateDeltaWhenOffered": -0.023,
+          "lv3PickedCI": {
+            "wins": 4,
+            "n": 21,
+            "rate": 0.1905,
+            "lower": 0.0767,
+            "upper": 0.4
+          }
+        },
+        {
+          "id": "volatile_shards",
+          "name": "爆裂符文",
+          "rarity": "blue",
+          "offeredTotal": 288,
+          "offeredRuns": 224,
+          "offerRate": 0.0537,
+          "pickedTotal": 177,
+          "pickedRuns": 150,
+          "pickRateWhenOffered": 0.6146,
+          "pickedCI": {
+            "wins": 54,
+            "n": 150,
+            "rate": 0.36,
+            "lower": 0.2876,
+            "upper": 0.4394
+          },
+          "notPickedOfferedCI": {
+            "wins": 30,
+            "n": 74,
+            "rate": 0.4054,
+            "lower": 0.3009,
+            "upper": 0.5192
+          },
+          "winRateDeltaVsOverall": 0.2265,
+          "winRateDeltaWhenOffered": -0.0454,
+          "lv3PickedCI": {
+            "wins": 3,
+            "n": 24,
+            "rate": 0.125,
+            "lower": 0.0434,
+            "upper": 0.31
+          }
+        },
+        {
+          "id": "counter_guard",
+          "name": "反击重盾",
+          "rarity": "blue",
+          "offeredTotal": 244,
+          "offeredRuns": 214,
+          "offerRate": 0.0455,
+          "pickedTotal": 124,
+          "pickedRuns": 124,
+          "pickRateWhenOffered": 0.5082,
+          "pickedCI": {
+            "wins": 43,
+            "n": 124,
+            "rate": 0.3468,
+            "lower": 0.2687,
+            "upper": 0.434
+          },
+          "notPickedOfferedCI": {
+            "wins": 34,
+            "n": 90,
+            "rate": 0.3778,
+            "lower": 0.2846,
+            "upper": 0.481
+          },
+          "winRateDeltaVsOverall": 0.2133,
+          "winRateDeltaWhenOffered": -0.031,
+          "lv3PickedCI": {
+            "wins": 2,
+            "n": 18,
+            "rate": 0.1111,
+            "lower": 0.031,
+            "upper": 0.328
+          }
+        },
+        {
+          "id": "twin_split",
+          "name": "分星双影",
+          "rarity": "blue",
+          "offeredTotal": 304,
+          "offeredRuns": 218,
+          "offerRate": 0.0567,
+          "pickedTotal": 241,
+          "pickedRuns": 186,
+          "pickRateWhenOffered": 0.7928,
+          "pickedCI": {
+            "wins": 79,
+            "n": 186,
+            "rate": 0.4247,
+            "lower": 0.3559,
+            "upper": 0.4966
+          },
+          "notPickedOfferedCI": {
+            "wins": 4,
+            "n": 32,
+            "rate": 0.125,
+            "lower": 0.0497,
+            "upper": 0.2807
+          },
+          "winRateDeltaVsOverall": 0.2912,
+          "winRateDeltaWhenOffered": 0.2997,
+          "lv3PickedCI": {
+            "wins": 4,
+            "n": 22,
+            "rate": 0.1818,
+            "lower": 0.0731,
+            "upper": 0.3852
+          }
+        },
+        {
+          "id": "crimson_cleave",
+          "name": "红莲剑意",
+          "rarity": "red",
+          "offeredTotal": 136,
+          "offeredRuns": 134,
+          "offerRate": 0.0254,
+          "pickedTotal": 126,
+          "pickedRuns": 126,
+          "pickRateWhenOffered": 0.9265,
+          "pickedCI": {
+            "wins": 51,
+            "n": 126,
+            "rate": 0.4048,
+            "lower": 0.3231,
+            "upper": 0.4921
+          },
+          "notPickedOfferedCI": {
+            "wins": 3,
+            "n": 8,
+            "rate": 0.375,
+            "lower": 0.1368,
+            "upper": 0.6943
+          },
+          "winRateDeltaVsOverall": 0.2713,
+          "winRateDeltaWhenOffered": 0.0298,
+          "lv3PickedCI": {
+            "wins": 2,
+            "n": 18,
+            "rate": 0.1111,
+            "lower": 0.031,
+            "upper": 0.328
+          }
+        },
+        {
+          "id": "pierce_matrix",
+          "name": "穿星之锋",
+          "rarity": "red",
+          "offeredTotal": 141,
+          "offeredRuns": 141,
+          "offerRate": 0.0263,
+          "pickedTotal": 139,
+          "pickedRuns": 139,
+          "pickRateWhenOffered": 0.9858,
+          "pickedCI": {
+            "wins": 51,
+            "n": 139,
+            "rate": 0.3669,
+            "lower": 0.2914,
+            "upper": 0.4496
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 2,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.6576
+          },
+          "winRateDeltaVsOverall": 0.2334,
+          "winRateDeltaWhenOffered": 0.3669,
+          "lv3PickedCI": {
+            "wins": 2,
+            "n": 14,
+            "rate": 0.1429,
+            "lower": 0.0401,
+            "upper": 0.3994
+          }
+        },
+        {
+          "id": "thorns_bulwark",
+          "name": "荆棘战甲",
+          "rarity": "red",
+          "offeredTotal": 134,
+          "offeredRuns": 117,
+          "offerRate": 0.025,
+          "pickedTotal": 37,
+          "pickedRuns": 35,
+          "pickRateWhenOffered": 0.2761,
+          "pickedCI": {
+            "wins": 12,
+            "n": 35,
+            "rate": 0.3429,
+            "lower": 0.2083,
+            "upper": 0.5085
+          },
+          "notPickedOfferedCI": {
+            "wins": 31,
+            "n": 82,
+            "rate": 0.378,
+            "lower": 0.2808,
+            "upper": 0.4862
+          },
+          "winRateDeltaVsOverall": 0.2094,
+          "winRateDeltaWhenOffered": -0.0351,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 9,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.2991
+          }
+        }
+      ],
+      "relics": [
+        {
+          "id": "ember_horn",
+          "name": "炎魔犄角",
+          "rarity": "rare",
+          "offeredTotal": 143,
+          "offeredRuns": 143,
+          "offerRate": 0.1468,
+          "pickedTotal": 143,
+          "pickedRuns": 143,
+          "pickRateWhenOffered": 1,
+          "pickedCI": {
+            "wins": 76,
+            "n": 143,
+            "rate": 0.5315,
+            "lower": 0.4499,
+            "upper": 0.6114
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0.398,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 4,
+            "n": 20,
+            "rate": 0.2,
+            "lower": 0.0807,
+            "upper": 0.416
+          }
+        },
+        {
+          "id": "bronze_mirror",
+          "name": "古铜镇镜",
+          "rarity": "common",
+          "offeredTotal": 3,
+          "offeredRuns": 3,
+          "offerRate": 0.0031,
+          "pickedTotal": 3,
+          "pickedRuns": 3,
+          "pickRateWhenOffered": 1,
+          "pickedCI": {
+            "wins": 1,
+            "n": 3,
+            "rate": 0.3333,
+            "lower": 0.0615,
+            "upper": 0.7923
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0.1998,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "star_compass",
+          "name": "星陨罗盘",
+          "rarity": "common",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "shatter_maul",
+          "name": "碎岩重锤",
+          "rarity": "rare",
+          "offeredTotal": 116,
+          "offeredRuns": 116,
+          "offerRate": 0.1191,
+          "pickedTotal": 116,
+          "pickedRuns": 116,
+          "pickRateWhenOffered": 1,
+          "pickedCI": {
+            "wins": 66,
+            "n": 116,
+            "rate": 0.569,
+            "lower": 0.4781,
+            "upper": 0.6554
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0.4355,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 4,
+            "n": 15,
+            "rate": 0.2667,
+            "lower": 0.109,
+            "upper": 0.5195
+          }
+        },
+        {
+          "id": "crimson_chalice",
+          "name": "嗜血圣杯",
+          "rarity": "rare",
+          "offeredTotal": 129,
+          "offeredRuns": 129,
+          "offerRate": 0.1324,
+          "pickedTotal": 129,
+          "pickedRuns": 129,
+          "pickRateWhenOffered": 1,
+          "pickedCI": {
+            "wins": 73,
+            "n": 129,
+            "rate": 0.5659,
+            "lower": 0.4797,
+            "upper": 0.6483
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0.4324,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 5,
+            "n": 16,
+            "rate": 0.3125,
+            "lower": 0.1416,
+            "upper": 0.556
+          }
+        },
+        {
+          "id": "twin_satellites",
+          "name": "双星契约",
+          "rarity": "boss",
+          "offeredTotal": 4,
+          "offeredRuns": 4,
+          "offerRate": 0.0041,
+          "pickedTotal": 4,
+          "pickedRuns": 4,
+          "pickRateWhenOffered": 1,
+          "pickedCI": {
+            "wins": 3,
+            "n": 4,
+            "rate": 0.75,
+            "lower": 0.3006,
+            "upper": 0.9544
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0.6165,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 1,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0.7935
+          }
+        },
+        {
+          "id": "thunder_prism",
+          "name": "雷鸣棱镜",
+          "rarity": "rare",
+          "offeredTotal": 136,
+          "offeredRuns": 136,
+          "offerRate": 0.1396,
+          "pickedTotal": 136,
+          "pickedRuns": 136,
+          "pickRateWhenOffered": 1,
+          "pickedCI": {
+            "wins": 72,
+            "n": 136,
+            "rate": 0.5294,
+            "lower": 0.4459,
+            "upper": 0.6113
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0.3959,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 3,
+            "n": 17,
+            "rate": 0.1765,
+            "lower": 0.0619,
+            "upper": 0.4103
+          }
+        },
+        {
+          "id": "guild_seal",
+          "name": "行商印玺",
+          "rarity": "common",
+          "offeredTotal": 1,
+          "offeredRuns": 1,
+          "offerRate": 0.001,
+          "pickedTotal": 1,
+          "pickedRuns": 1,
+          "pickRateWhenOffered": 1,
+          "pickedCI": {
+            "wins": 1,
+            "n": 1,
+            "rate": 1,
+            "lower": 0.2065,
+            "upper": 1
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0.8665,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "undying_sigil",
+          "name": "不屈残契",
+          "rarity": "boss",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        },
+        {
+          "id": "arcane_cell",
+          "name": "聚能秘匣",
+          "rarity": "common",
+          "offeredTotal": 0,
+          "offeredRuns": 0,
+          "offerRate": 0,
+          "pickedTotal": 0,
+          "pickedRuns": 0,
+          "pickRateWhenOffered": 0,
+          "pickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "notPickedOfferedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          },
+          "winRateDeltaVsOverall": 0,
+          "winRateDeltaWhenOffered": 0,
+          "lv3PickedCI": {
+            "wins": 0,
+            "n": 0,
+            "rate": 0,
+            "lower": 0,
+            "upper": 0
+          }
+        }
+      ],
+      "curses": [
+        {
+          "id": "lead_boots",
+          "name": "铅铸重靴",
+          "appliedRuns": 564,
+          "appliedRate": 0.5791,
+          "withCurseCI": {
+            "wins": 35,
+            "n": 564,
+            "rate": 0.0621,
+            "lower": 0.045,
+            "upper": 0.0851
+          },
+          "winRateDeltaVsOverall": -0.0714,
+          "lv3WithCurseCI": {
+            "wins": 4,
+            "n": 101,
+            "rate": 0.0396,
+            "lower": 0.0155,
+            "upper": 0.0974
+          }
+        },
+        {
+          "id": "fragile_armor",
+          "name": "碎甲裂痕",
+          "appliedRuns": 599,
+          "appliedRate": 0.615,
+          "withCurseCI": {
+            "wins": 59,
+            "n": 599,
+            "rate": 0.0985,
+            "lower": 0.0771,
+            "upper": 0.125
+          },
+          "winRateDeltaVsOverall": -0.035,
+          "lv3WithCurseCI": {
+            "wins": 3,
+            "n": 105,
+            "rate": 0.0286,
+            "lower": 0.0098,
+            "upper": 0.0807
+          }
+        },
+        {
+          "id": "frenzy_enemies",
+          "name": "渊墟狂躁",
+          "appliedRuns": 595,
+          "appliedRate": 0.6109,
+          "withCurseCI": {
+            "wins": 49,
+            "n": 595,
+            "rate": 0.0824,
+            "lower": 0.0629,
+            "upper": 0.1072
+          },
+          "winRateDeltaVsOverall": -0.0511,
+          "lv3WithCurseCI": {
+            "wins": 3,
+            "n": 104,
+            "rate": 0.0288,
+            "lower": 0.0099,
+            "upper": 0.0814
+          }
+        },
+        {
+          "id": "greedy_tax",
+          "name": "贪婪蚀金",
+          "appliedRuns": 555,
+          "appliedRate": 0.5698,
+          "withCurseCI": {
+            "wins": 58,
+            "n": 555,
+            "rate": 0.1045,
+            "lower": 0.0817,
+            "upper": 0.1327
+          },
+          "winRateDeltaVsOverall": -0.029,
+          "lv3WithCurseCI": {
+            "wins": 6,
+            "n": 101,
+            "rate": 0.0594,
+            "lower": 0.0275,
+            "upper": 0.1236
+          }
+        },
+        {
+          "id": "heavy_atmosphere",
+          "name": "迟滞力场",
+          "appliedRuns": 574,
+          "appliedRate": 0.5893,
+          "withCurseCI": {
+            "wins": 33,
+            "n": 574,
+            "rate": 0.0575,
+            "lower": 0.0412,
+            "upper": 0.0796
+          },
+          "winRateDeltaVsOverall": -0.076,
+          "lv3WithCurseCI": {
+            "wins": 2,
+            "n": 103,
+            "rate": 0.0194,
+            "lower": 0.0053,
+            "upper": 0.0681
+          }
+        }
+      ],
+      "loadoutEntropy": {
+        "entropyBits": 3.8395,
+        "maxEntropyBits": 4,
+        "evenness": 0.9599,
+        "totalMass": 2087,
+        "distribution": [
+          {
+            "id": "twin_split",
+            "name": "分星双影",
+            "picks": 241,
+            "sharePct": 11.55
+          },
+          {
+            "id": "crit_prism",
+            "name": "破甲暴击",
+            "picks": 223,
+            "sharePct": 10.69
+          },
+          {
+            "id": "volatile_shards",
+            "name": "爆裂符文",
+            "picks": 177,
+            "sharePct": 8.48
+          },
+          {
+            "id": "plasma_capacitor",
+            "name": "连弩精通",
+            "picks": 174,
+            "sharePct": 8.34
+          },
+          {
+            "id": "swift_charge",
+            "name": "凝神蓄力",
+            "picks": 173,
+            "sharePct": 8.29
+          },
+          {
+            "id": "repair_core",
+            "name": "余烬愈伤",
+            "picks": 166,
+            "sharePct": 7.95
+          },
+          {
+            "id": "pierce_matrix",
+            "name": "穿星之锋",
+            "picks": 139,
+            "sharePct": 6.66
+          },
+          {
+            "id": "momentum_master",
+            "name": "乘风蓄势",
+            "picks": 129,
+            "sharePct": 6.18
+          },
+          {
+            "id": "hyper_velocity",
+            "name": "破风疾行",
+            "picks": 127,
+            "sharePct": 6.09
+          },
+          {
+            "id": "crimson_cleave",
+            "name": "红莲剑意",
+            "picks": 126,
+            "sharePct": 6.04
+          },
+          {
+            "id": "counter_guard",
+            "name": "反击重盾",
+            "picks": 124,
+            "sharePct": 5.94
+          },
+          {
+            "id": "magnetic_rails",
+            "name": "磁石护臂",
+            "picks": 89,
+            "sharePct": 4.26
+          },
+          {
+            "id": "iron_bastion",
+            "name": "铁壁架势",
+            "picks": 63,
+            "sharePct": 3.02
+          },
+          {
+            "id": "aegis_recharge",
+            "name": "玄岩底盾",
+            "picks": 55,
+            "sharePct": 2.64
+          },
+          {
+            "id": "ricochet_overdrive",
+            "name": "连击共鸣",
+            "picks": 44,
+            "sharePct": 2.11
+          },
+          {
+            "id": "thorns_bulwark",
+            "name": "荆棘战甲",
+            "picks": 37,
+            "sharePct": 1.77
+          }
+        ]
+      },
+      "floorMortalityCurve": [
+        {
+          "floor": 1,
+          "entries": 974,
+          "clears": 619,
+          "deaths": 355,
+          "floorMortalityRate": 0.3645,
+          "deathCauses": {
+            "ball_miss": 230,
+            "dasher": 41,
+            "burn": 72,
+            "projectile": 12
+          }
+        },
+        {
+          "floor": 2,
+          "entries": 619,
+          "clears": 433,
+          "deaths": 186,
+          "floorMortalityRate": 0.3005,
+          "deathCauses": {
+            "ball_miss": 132,
+            "burn": 15,
+            "dasher": 25,
+            "projectile": 13,
+            "breach_death_line": 1
+          }
+        },
+        {
+          "floor": 3,
+          "entries": 376,
+          "clears": 263,
+          "deaths": 113,
+          "floorMortalityRate": 0.3005,
+          "deathCauses": {
+            "ball_miss": 72,
+            "dasher": 16,
+            "breach_death_line": 11,
+            "projectile": 8,
+            "breach_crushed": 2,
+            "burn": 4
+          }
+        },
+        {
+          "floor": 4,
+          "entries": 23,
+          "clears": 21,
+          "deaths": 2,
+          "floorMortalityRate": 0.087,
+          "deathCauses": {
+            "ball_miss": 1,
+            "burn": 1
+          }
+        },
+        {
+          "floor": 5,
+          "entries": 284,
+          "clears": 202,
+          "deaths": 82,
+          "floorMortalityRate": 0.2887,
+          "deathCauses": {
+            "ball_miss": 50,
+            "breach_death_line": 8,
+            "dasher": 6,
+            "projectile": 9,
+            "burn": 7,
+            "breach_crushed": 2
+          }
+        },
+        {
+          "floor": 6,
+          "entries": 99,
+          "clears": 74,
+          "deaths": 25,
+          "floorMortalityRate": 0.2525,
+          "deathCauses": {
+            "ball_miss": 17,
+            "breach_death_line": 4,
+            "dasher": 2,
+            "burn": 2
+          }
+        },
+        {
+          "floor": 7,
+          "entries": 0,
+          "clears": 0,
+          "deaths": 0,
+          "floorMortalityRate": 0,
+          "deathCauses": {}
+        },
+        {
+          "floor": 8,
+          "entries": 173,
+          "clears": 111,
+          "deaths": 62,
+          "floorMortalityRate": 0.3584,
+          "deathCauses": {
+            "ball_miss": 38,
+            "burn": 17,
+            "projectile": 7
+          }
+        }
+      ],
+      "combatRuleStats": [
+        {
+          "combatRule": "standard",
+          "entries": 1664,
+          "clears": 941,
+          "deaths": 723,
+          "mortalityRate": 0.4345,
+          "avgDurationSec": 62.5
+        },
+        {
+          "combatRule": "siege",
+          "entries": 400,
+          "clears": 397,
+          "deaths": 3,
+          "mortalityRate": 0.0075,
+          "avgDurationSec": 12.35
+        },
+        {
+          "combatRule": "tetris",
+          "entries": 311,
+          "clears": 274,
+          "deaths": 37,
+          "mortalityRate": 0.119,
+          "avgDurationSec": 22.69
+        },
+        {
+          "combatRule": "boss",
+          "entries": 173,
+          "clears": 111,
+          "deaths": 62,
+          "mortalityRate": 0.3584,
+          "avgDurationSec": 103.7
+        }
+      ],
+      "durationSecDistribution": {
+        "min": 13.65,
+        "p10": 38.95,
+        "p25": 71.87,
+        "p50": 113.97,
+        "p75": 196.63,
+        "p90": 285.45,
+        "p99": 600,
+        "max": 600,
+        "mean": 146.18
+      },
+      "damageAttribution": [
+        {
+          "source": "explosive_chain",
+          "totalDamage": 83711,
+          "sharePct": 27.47
+        },
+        {
+          "source": "ball_charged",
+          "totalDamage": 79698,
+          "sharePct": 26.16
+        },
+        {
+          "source": "ball_passive",
+          "totalDamage": 58068,
+          "sharePct": 19.06
+        },
+        {
+          "source": "arcane_volley",
+          "totalDamage": 27166,
+          "sharePct": 8.92
+        },
+        {
+          "source": "laser_crossbow",
+          "totalDamage": 22475,
+          "sharePct": 7.38
+        },
+        {
+          "source": "parry_deflect",
+          "totalDamage": 22415,
+          "sharePct": 7.36
+        },
+        {
+          "source": "ball_strike",
+          "totalDamage": 7630,
+          "sharePct": 2.5
+        },
+        {
+          "source": "melee_cleave",
+          "totalDamage": 1889,
+          "sharePct": 0.62
+        },
+        {
+          "source": "relic_lightning",
+          "totalDamage": 1629,
+          "sharePct": 0.53
+        }
+      ]
+    }
+  },
+  "calibrationCheck": {
+    "overallWithinCI": true,
+    "overallCalibrationCI": {
+      "wins": 513,
+      "n": 8000,
+      "rate": 0.0641,
+      "lower": 0.059,
+      "upper": 0.0697
+    },
+    "overallHeldOutCI": {
+      "wins": 130,
+      "n": 2000,
+      "rate": 0.065,
+      "lower": 0.055,
+      "upper": 0.0767
+    },
+    "heroCalamityChecks": [
+      {
+        "key": "vanguard@L0",
+        "calibrationCI": {
+          "wins": 43,
+          "n": 445,
+          "rate": 0.0966,
+          "lower": 0.0725,
+          "upper": 0.1276
+        },
+        "heldOutCI": {
+          "wins": 8,
+          "n": 112,
+          "rate": 0.0714,
+          "lower": 0.0366,
+          "upper": 0.1346
+        },
+        "withinCalibrationCI": false
+      },
+      {
+        "key": "vanguard@L1",
+        "calibrationCI": {
+          "wins": 24,
+          "n": 445,
+          "rate": 0.0539,
+          "lower": 0.0365,
+          "upper": 0.079
+        },
+        "heldOutCI": {
+          "wins": 9,
+          "n": 111,
+          "rate": 0.0811,
+          "lower": 0.0432,
+          "upper": 0.1469
+        },
+        "withinCalibrationCI": false
+      },
+      {
+        "key": "vanguard@L2",
+        "calibrationCI": {
+          "wins": 24,
+          "n": 445,
+          "rate": 0.0539,
+          "lower": 0.0365,
+          "upper": 0.079
+        },
+        "heldOutCI": {
+          "wins": 7,
+          "n": 111,
+          "rate": 0.0631,
+          "lower": 0.0309,
+          "upper": 0.1245
+        },
+        "withinCalibrationCI": true
+      },
+      {
+        "key": "vanguard@L3",
+        "calibrationCI": {
+          "wins": 8,
+          "n": 444,
+          "rate": 0.018,
+          "lower": 0.0092,
+          "upper": 0.0351
+        },
+        "heldOutCI": {
+          "wins": 1,
+          "n": 111,
+          "rate": 0.009,
+          "lower": 0.0016,
+          "upper": 0.0493
+        },
+        "withinCalibrationCI": false
+      },
+      {
+        "key": "vanguard@L4",
+        "calibrationCI": {
+          "wins": 5,
+          "n": 444,
+          "rate": 0.0113,
+          "lower": 0.0048,
+          "upper": 0.0261
+        },
+        "heldOutCI": {
+          "wins": 0,
+          "n": 111,
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.0335
+        },
+        "withinCalibrationCI": false
+      },
+      {
+        "key": "vanguard@L5",
+        "calibrationCI": {
+          "wins": 2,
+          "n": 444,
+          "rate": 0.0045,
+          "lower": 0.0012,
+          "upper": 0.0163
+        },
+        "heldOutCI": {
+          "wins": 3,
+          "n": 111,
+          "rate": 0.027,
+          "lower": 0.0092,
+          "upper": 0.0765
+        },
+        "withinCalibrationCI": false
+      },
+      {
+        "key": "duelist@L0",
+        "calibrationCI": {
+          "wins": 41,
+          "n": 445,
+          "rate": 0.0921,
+          "lower": 0.0686,
+          "upper": 0.1226
+        },
+        "heldOutCI": {
+          "wins": 11,
+          "n": 112,
+          "rate": 0.0982,
+          "lower": 0.0557,
+          "upper": 0.1673
+        },
+        "withinCalibrationCI": true
+      },
+      {
+        "key": "duelist@L1",
+        "calibrationCI": {
+          "wins": 41,
+          "n": 445,
+          "rate": 0.0921,
+          "lower": 0.0686,
+          "upper": 0.1226
+        },
+        "heldOutCI": {
+          "wins": 11,
+          "n": 111,
+          "rate": 0.0991,
+          "lower": 0.0562,
+          "upper": 0.1688
+        },
+        "withinCalibrationCI": true
+      },
+      {
+        "key": "duelist@L2",
+        "calibrationCI": {
+          "wins": 47,
+          "n": 445,
+          "rate": 0.1056,
+          "lower": 0.0804,
+          "upper": 0.1376
+        },
+        "heldOutCI": {
+          "wins": 8,
+          "n": 111,
+          "rate": 0.0721,
+          "lower": 0.037,
+          "upper": 0.1358
+        },
+        "withinCalibrationCI": false
+      },
+      {
+        "key": "duelist@L3",
+        "calibrationCI": {
+          "wins": 17,
+          "n": 444,
+          "rate": 0.0383,
+          "lower": 0.024,
+          "upper": 0.0605
+        },
+        "heldOutCI": {
+          "wins": 1,
+          "n": 111,
+          "rate": 0.009,
+          "lower": 0.0016,
+          "upper": 0.0493
+        },
+        "withinCalibrationCI": false
+      },
+      {
+        "key": "duelist@L4",
+        "calibrationCI": {
+          "wins": 11,
+          "n": 444,
+          "rate": 0.0248,
+          "lower": 0.0139,
+          "upper": 0.0438
+        },
+        "heldOutCI": {
+          "wins": 5,
+          "n": 111,
+          "rate": 0.045,
+          "lower": 0.0194,
+          "upper": 0.1011
+        },
+        "withinCalibrationCI": false
+      },
+      {
+        "key": "duelist@L5",
+        "calibrationCI": {
+          "wins": 4,
+          "n": 444,
+          "rate": 0.009,
+          "lower": 0.0035,
+          "upper": 0.0229
+        },
+        "heldOutCI": {
+          "wins": 1,
+          "n": 111,
+          "rate": 0.009,
+          "lower": 0.0016,
+          "upper": 0.0493
+        },
+        "withinCalibrationCI": true
+      },
+      {
+        "key": "arcanist@L0",
+        "calibrationCI": {
+          "wins": 66,
+          "n": 445,
+          "rate": 0.1483,
+          "lower": 0.1183,
+          "upper": 0.1843
+        },
+        "heldOutCI": {
+          "wins": 20,
+          "n": 111,
+          "rate": 0.1802,
+          "lower": 0.1198,
+          "upper": 0.262
+        },
+        "withinCalibrationCI": true
+      },
+      {
+        "key": "arcanist@L1",
+        "calibrationCI": {
+          "wins": 70,
+          "n": 445,
+          "rate": 0.1573,
+          "lower": 0.1264,
+          "upper": 0.194
+        },
+        "heldOutCI": {
+          "wins": 19,
+          "n": 111,
+          "rate": 0.1712,
+          "lower": 0.1124,
+          "upper": 0.2519
+        },
+        "withinCalibrationCI": true
+      },
+      {
+        "key": "arcanist@L2",
+        "calibrationCI": {
+          "wins": 48,
+          "n": 444,
+          "rate": 0.1081,
+          "lower": 0.0825,
+          "upper": 0.1404
+        },
+        "heldOutCI": {
+          "wins": 15,
+          "n": 111,
+          "rate": 0.1351,
+          "lower": 0.0836,
+          "upper": 0.211
+        },
+        "withinCalibrationCI": true
+      },
+      {
+        "key": "arcanist@L3",
+        "calibrationCI": {
+          "wins": 36,
+          "n": 444,
+          "rate": 0.0811,
+          "lower": 0.0591,
+          "upper": 0.1102
+        },
+        "heldOutCI": {
+          "wins": 7,
+          "n": 111,
+          "rate": 0.0631,
+          "lower": 0.0309,
+          "upper": 0.1245
+        },
+        "withinCalibrationCI": true
+      },
+      {
+        "key": "arcanist@L4",
+        "calibrationCI": {
+          "wins": 13,
+          "n": 444,
+          "rate": 0.0293,
+          "lower": 0.0172,
+          "upper": 0.0494
+        },
+        "heldOutCI": {
+          "wins": 3,
+          "n": 111,
+          "rate": 0.027,
+          "lower": 0.0092,
+          "upper": 0.0765
+        },
+        "withinCalibrationCI": true
+      },
+      {
+        "key": "arcanist@L5",
+        "calibrationCI": {
+          "wins": 13,
+          "n": 444,
+          "rate": 0.0293,
+          "lower": 0.0172,
+          "upper": 0.0494
+        },
+        "heldOutCI": {
+          "wins": 1,
+          "n": 111,
+          "rate": 0.009,
+          "lower": 0.0016,
+          "upper": 0.0493
+        },
+        "withinCalibrationCI": false
+      }
+    ],
+    "passCount": 9,
+    "totalChecks": 18
+  },
+  "prototypeComparisons": [
+    {
+      "id": "proto_a_hero_rebalance",
+      "label": "Decision 1 Prototype: Hero Rebalance (Buff Vanguard reach/+6s shield & Duelist; trim Arcanist 10s->4s shield)",
+      "baselineHeldOutWinRate": 0.065,
+      "protoHeldOutWinRate": 0.0645,
+      "deltaWinRate": -0.0005,
+      "baselineEntropyBits": 3.8618,
+      "protoEntropyBits": 3.8707,
+      "heroRates": [
+        {
+          "heroId": "vanguard",
+          "before": 0.042,
+          "after": 0.0375,
+          "delta": -0.0045
+        },
+        {
+          "heroId": "duelist",
+          "before": 0.0555,
+          "after": 0.0705,
+          "delta": 0.015
+        },
+        {
+          "heroId": "arcanist",
+          "before": 0.0976,
+          "after": 0.0856,
+          "delta": -0.012
+        }
+      ],
+      "lv3OutOfBandCountBefore": 27,
+      "lv3OutOfBandCountAfter": 26
+    },
+    {
+      "id": "proto_b_augment_rebalance",
+      "label": "Decision 2 Prototype: Pool Rework (Buff Red trap thorns_bulwark & counter_guard; unblock Common Relics; cap twin_split)",
+      "baselineHeldOutWinRate": 0.065,
+      "protoHeldOutWinRate": 0.0665,
+      "deltaWinRate": 0.0015,
+      "baselineEntropyBits": 3.8618,
+      "protoEntropyBits": 3.8531,
+      "heroRates": [
+        {
+          "heroId": "vanguard",
+          "before": 0.042,
+          "after": 0.042,
+          "delta": 0
+        },
+        {
+          "heroId": "duelist",
+          "before": 0.0555,
+          "after": 0.063,
+          "delta": 0.0075
+        },
+        {
+          "heroId": "arcanist",
+          "before": 0.0976,
+          "after": 0.0946,
+          "delta": -0.003
+        }
+      ],
+      "lv3OutOfBandCountBefore": 27,
+      "lv3OutOfBandCountAfter": 28
+    },
+    {
+      "id": "proto_c_map_streamlined",
+      "label": "Decision 3 Prototype: Map Streamlining (Cut Siege 0.75%-mortality pinata branch in Expedition & Row 6 double campfire)",
+      "baselineHeldOutWinRate": 0.065,
+      "protoHeldOutWinRate": 0.025,
+      "deltaWinRate": -0.04,
+      "baselineEntropyBits": 3.8618,
+      "protoEntropyBits": 3.8508,
+      "heroRates": [
+        {
+          "heroId": "vanguard",
+          "before": 0.042,
+          "after": 0.0165,
+          "delta": -0.0255
+        },
+        {
+          "heroId": "duelist",
+          "before": 0.0555,
+          "after": 0.0165,
+          "delta": -0.039
+        },
+        {
+          "heroId": "arcanist",
+          "before": 0.0976,
+          "after": 0.042,
+          "delta": -0.0556
+        }
+      ],
+      "lv3OutOfBandCountBefore": 27,
+      "lv3OutOfBandCountAfter": 28
+    }
+  ],
+  "perf800p": {
+    "viewport": {
+      "width": 1280,
+      "height": 800,
+      "pixelRatio": 1
+    },
+    "glRendererString": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "isSoftwareGl": true,
+    "hasGpuTimerQuery": true,
+    "shaderCompileMs": 52.2,
+    "firstFrameRenderMs": 110.1,
+    "sampleCount": 19,
+    "renderCpuMs": {
+      "p50": 5.8,
+      "p95": 18.1,
+      "p99": 18.1,
+      "p99_9": 18.1,
+      "max": 18.7
+    },
+    "frameIntervalMs": {
+      "p50": 758.3,
+      "p95": 941.3,
+      "p99": 941.3,
+      "p99_9": 941.3,
+      "max": 989.9
+    },
+    "hitchOver50msCount": 0,
+    "renderOver16_7Count": 2,
+    "rendererInfo": {
+      "render": {
+        "calls": 416,
+        "peakCalls": 443,
+        "triangles": 43698,
+        "peakTriangles": 44338,
+        "lines": 1654,
+        "points": 96
+      },
+      "memory": {
+        "geometries": 208,
+        "peakGeometries": 338,
+        "textures": 6,
+        "peakTextures": 6,
+        "programs": 17
+      }
+    },
+    "jsHeapMB": {
+      "initial": 37.77,
+      "current": 37.77,
+      "peak": 37.77,
+      "deltaPeak": 0
+    },
+    "simTick": 69,
+    "simPhase": "playing",
+    "measuredFps": 2,
+    "frameDropOver16_7Count": 4,
+    "totalLoopFrames": 4
+  },
+  "ciGates": {
+    "passed": false,
+    "gates": [
+      {
+        "name": "Replay State-Hash Determinism (Double Run Same Seed)",
+        "passed": true,
+        "detail": "seed=424242 hashA=a9578b54a06fa207 === hashB=a9578b54a06fa207; distinct seed=999991 -> 98b9f08e1f148d42"
+      },
+      {
+        "name": "Held-Out Win Rate Within 8,000-Seed Wilson 95% CI",
+        "passed": true,
+        "detail": "Overall held-out 6.50% vs 8k CI [5.90%, 6.97%]; per-cell pass=9/18 (out-of-CI cells: vanguard@L0, vanguard@L1, vanguard@L3, vanguard@L4, vanguard@L5, duelist@L2, duelist@L3, duelist@L4, arcanist@L5)"
+      },
+      {
+        "name": "Lv.3 Augment / Relic / Curse Picked Win Rate in [40%, 60%]",
+        "passed": false,
+        "detail": "27 out-of-band items: augment:magnetic_rails=21.4%(n=14), augment:repair_core=21.7%(n=23), augment:hyper_velocity=15.4%(n=13), augment:ricochet_overdrive=22.2%(n=9), augment:aegis_recharge=30.0%(n=10), augment:swift_charge=13.6%(n=22), augment:iron_bastion=22.2%(n=9), augment:plasma_capacitor=25.0%(n=24), augment:momentum_master=12.5%(n=24), augment:crit_prism=19.1%(n=21), augment:volatile_shards=12.0%(n=25), augment:counter_guard=10.5%(n=19), augment:twin_split=17.4%(n=23), augment:crimson_cleave=11.1%(n=18), augment:pierce_matrix=14.3%(n=14), augment:thorns_bulwark=0.0%(n=9), relic:ember_horn=20.0%(n=20), relic:shatter_maul=26.7%(n=15), relic:crimson_chalice=29.4%(n=17), relic:twin_satellites=0.0%(n=3), relic:thunder_prism=16.7%(n=18), relic:undying_sigil=0.0%(n=1), curse:lead_boots=2.4%(n=167), curse:fragile_armor=1.8%(n=165), curse:frenzy_enemies=1.8%(n=169), curse:greedy_tax=3.9%(n=156), curse:heavy_atmosphere=1.3%(n=152)"
+      },
+      {
+        "name": "800p Frame Budget (p99 <= 16.7ms, >50ms hitch = 0, Real GPU)",
+        "passed": false,
+        "detail": "GL=\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\" (softwareGl=true), renderCpu p99=18.1ms, frameInterval p99=941.3ms, >50ms hitches=0 (compile=52.2ms, firstFrame=110.1ms)"
+      }
+    ]
+  }
+}

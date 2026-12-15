@@ -59,12 +59,21 @@ export interface HeroDef {
   baseStrikeDamageBonus: number;
   startingShieldSeconds: number;
   ballSpeedScale: number;
+  moveRangeForwardBonus: number;
+  moveRangeSideBonus: number;
   traitName: string;
   traitSummary: string;
   accent: string;
   capeHex: number;
   trimHex: number;
   coreHex: number;
+}
+
+export interface MovementBounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
 }
 
 export type MapNodeType = 'combat' | 'elite' | 'event' | 'campfire' | 'shop' | 'boss';
@@ -89,10 +98,13 @@ export type AugmentId =
   | 'swift_charge'
   | 'crimson_cleave';
 
+export type AugmentArchetype = 'strike' | 'defense' | 'arcane' | 'agile';
+
 export interface RoguelikeAugment {
   id: AugmentId;
   name: string;
   rarity: AugmentRarity;
+  archetype?: AugmentArchetype;
   summary: string;
   accent: string;
   maxStacks: number;
@@ -109,6 +121,9 @@ export interface CurseDef {
   id: CurseId;
   name: string;
   summary: string;
+  accent: string;
+  sealColor: string;
+  bgTint: string;
 }
 
 export type StatusEffectId = 'frozen' | 'burning' | 'stunned';
@@ -200,6 +215,10 @@ export interface RunModifiers {
   swingWindowBonus: number;
   strikeDamageBonus: number;
   crimsonCleave: boolean;
+  moveRangeForwardBonus: number;
+  moveRangeSideBonus: number;
+  enemyProjSpeedScale: number;
+  calamityLevel: number;
 }
 
 export interface MapNode {
@@ -261,6 +280,7 @@ export interface Paddle {
   baseWidth: number;
   height: number;
   vx: number;
+  vy?: number;
   squashX: number;
   squashY: number;
   hitFlash: number;
@@ -268,6 +288,7 @@ export interface Paddle {
   laserCooldown: number;
   attackCooldown: number;
   swingTimer: number;
+  swingComboStep?: number;
   wideTimer: number;
   shieldTimer: number;
   stunTimer: number;
@@ -278,6 +299,10 @@ export interface Paddle {
   dashTimer: number;
   dashCooldown: number;
   dashDir: number;
+  dashDirY?: number;
+  facingAngle?: number;
+  aimX?: number;
+  aimY?: number;
   invulnTimer: number;
   isCharging: boolean;
   chargeRatio: number;
@@ -375,14 +400,27 @@ export interface PowerUpDrop {
   pulsePhase: number;
 }
 
+export type DamageSource =
+  | 'ball_passive'
+  | 'ball_strike'
+  | 'ball_charged'
+  | 'melee_cleave'
+  | 'laser_crossbow'
+  | 'parry_deflect'
+  | 'explosive_chain'
+  | 'arcane_volley'
+  | 'relic_lightning';
+
 export interface LaserBolt {
   id: number;
   x: number;
   y: number;
+  vx?: number;
   vy: number;
   width: number;
   height: number;
   damage: number;
+  source?: DamageSource;
 }
 
 export interface BossEntity {
@@ -402,6 +440,8 @@ export interface BossEntity {
   telegraphTimer: number;
   telegraphTargetXs: number[];
   phaseIndex: number;
+  staggerTimer?: number;
+  phaseBreakCount?: number;
   dying: boolean;
   deathTimer: number;
 }
@@ -455,6 +495,8 @@ export interface HudSnapshot {
   bossHp: number;
   bossMaxHp: number;
   laserTime: number;
+  laserCooldown: number;
+  laserCooldownMax: number;
   wideTime: number;
   shieldTime: number;
   parryCooldown: number;
@@ -506,10 +548,26 @@ export interface HudSnapshot {
   comboMeterLabel: string;
   comboBurstSeq: number;
   inkSplatterSeq: number;
-  inkSplatterKind: 'damage' | 'clear';
+  inkSplatterKind: 'damage' | 'clear' | 'parry';
   inkSplatterIntensity: number;
   statusEffects: ActiveStatusEffect[];
   popups: DamagePopup[];
+  parryCooldownMax?: number;
+  dashCooldownMax?: number;
+  clearConditionText?: string;
+  clearConditionDetail?: string;
+  remainingBricks?: number;
+  remainingEnemies?: number;
+  calamityLevel?: number;
+  gamepadConnected?: boolean;
+  fps?: number;
+  coachPrompt?: {
+    active: boolean;
+    stepIndex: number;
+    totalSteps: number;
+    title: string;
+    keyHint: string;
+  };
 }
 
 export interface LeaderboardEntry {

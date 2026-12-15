@@ -5,16 +5,30 @@ import {
   ARENA_WALL_MARGIN,
   ARENA_WIDTH,
   BALL_MAX_SPEED,
+  BASE_MOVE_MIN_Y,
+  BASE_MOVE_SIDE_MARGIN,
   CHARGE_MAX_SPEED_BOOST,
   CHARGE_RELEASE_THRESHOLD,
   MAX_ACTIVE_BALLS,
   PADDLE_BASE_WIDTH,
+  PADDLE_MAX_Y,
+  PADDLE_MIN_Y,
   PADDLE_STUN_WIDTH,
   PADDLE_WIDE_WIDTH,
   RALLY_MAX_STACKS_BASE,
   RALLY_SPEED_STEP,
 } from './constants';
-import { Ball, BossEntity, Brick, EnemyEntity, EnemyProjectile, Paddle, PowerUpKind } from './types';
+import {
+  Ball,
+  BossEntity,
+  Brick,
+  EnemyEntity,
+  EnemyProjectile,
+  MovementBounds,
+  Paddle,
+  PowerUpKind,
+  RunModifiers,
+} from './types';
 
 export function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
@@ -27,11 +41,62 @@ export function getEffectivePaddleWidth(paddle: Paddle): number {
   return base;
 }
 
-export function clampPaddlePosition(paddle: Paddle): void {
+export function computeMovementBounds(
+  paddleWidth: number,
+  modifiers?: Pick<RunModifiers, 'moveRangeForwardBonus' | 'moveRangeSideBonus'>
+): MovementBounds {
+  const half = paddleWidth * 0.5;
+  const hardMinX = ARENA_WALL_MARGIN + half;
+  const hardMaxX = ARENA_WIDTH - ARENA_WALL_MARGIN - half;
+  const sideInset = clamp(BASE_MOVE_SIDE_MARGIN - (modifiers?.moveRangeSideBonus ?? 0), 0, 240);
+  const minX = clamp(hardMinX + sideInset, hardMinX, ARENA_WIDTH * 0.5 - 120);
+  const maxX = clamp(hardMaxX - sideInset, ARENA_WIDTH * 0.5 + 120, hardMaxX);
+  const minY = clamp(
+    BASE_MOVE_MIN_Y - (modifiers?.moveRangeForwardBonus ?? 0),
+    PADDLE_MIN_Y,
+    PADDLE_MAX_Y - 120
+  );
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY: PADDLE_MAX_Y,
+  };
+}
+
+export function clampPaddlePosition(paddle: Paddle, bounds?: MovementBounds): void {
   const half = paddle.width * 0.5;
-  const minX = ARENA_WALL_MARGIN + half;
-  const maxX = ARENA_WIDTH - ARENA_WALL_MARGIN - half;
+  const hardMinX = ARENA_WALL_MARGIN + half;
+  const hardMaxX = ARENA_WIDTH - ARENA_WALL_MARGIN - half;
+  const minX = bounds ? Math.max(hardMinX, bounds.minX) : hardMinX;
+  const maxX = bounds ? Math.min(hardMaxX, bounds.maxX) : hardMaxX;
+  const minY = bounds ? bounds.minY : PADDLE_MIN_Y;
+  const maxY = bounds ? bounds.maxY : PADDLE_MAX_Y;
   paddle.x = clamp(paddle.x, minX, maxX);
+  paddle.y = clamp(paddle.y, minY, maxY);
+}
+
+export function computeAimDirection(
+  fromX: number,
+  fromY: number,
+  aimX?: number,
+  aimY?: number,
+  fallbackAngle = 0
+): { dirX: number; dirY: number; angleFromUp: number } {
+  const maxAngle = Math.PI * 0.37;
+  if (aimX === undefined || aimY === undefined) {
+    const a = clamp(fallbackAngle, -maxAngle, maxAngle);
+    return { dirX: Math.sin(a), dirY: -Math.cos(a), angleFromUp: a };
+  }
+  const dx = aimX - fromX;
+  const dyUp = Math.min(-36, aimY - fromY);
+  const rawAngle = Math.atan2(dx, -dyUp);
+  const clampedAngle = clamp(rawAngle, -maxAngle, maxAngle);
+  return {
+    dirX: Math.sin(clampedAngle),
+    dirY: -Math.cos(clampedAngle),
+    angleFromUp: clampedAngle,
+  };
 }
 
 export function enforceMinimumVerticalVelocity(ball: Ball): void {
@@ -82,9 +147,13 @@ export function attemptActivePaddleCatch(
     return { caught: false, mode: 'unswung', chargeRatio: 0, damageMultiplier: 1 };
   }
 
+  const hasMouseAim = paddle.aimX !== undefined && paddle.aimY !== undefined;
   const rel = clamp((ball.x - paddle.x) / Math.max(1, halfW), -1, 1);
   const maxAngle = Math.PI * 0.37;
-  const angle = rel * maxAngle;
+  const aimDir = hasMouseAim
+    ? computeAimDirection(paddle.x, paddle.y, paddle.aimX, paddle.aimY)
+    : null;
+  const angle = aimDir ? aimDir.angleFromUp : rel * maxAngle;
 
   const lockedCharge = isSwing ? clamp(paddle.lockedChargeRatio ?? 0, 0, 1) : 0;
   const isChargedShot = isSwing && lockedCharge >= CHARGE_RELEASE_THRESHOLD;
@@ -115,7 +184,7 @@ export function attemptActivePaddleCatch(
     damageMultiplier = 1;
   }
 
-  const vx = Math.sin(angle) * ball.speed + paddle.vx * 0.14;
+  const vx = Math.sin(angle) * ball.speed + (hasMouseAim ? paddle.vx * 0.04 : paddle.vx * 0.14);
   const vy = -Math.cos(angle) * ball.speed;
 
   const mag = Math.hypot(vx, vy) || 1;

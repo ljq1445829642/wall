@@ -1,18 +1,146 @@
-import { BrickKind, PowerUpKind } from './types';
+import { ARENA_WIDTH } from './constants';
+import { BrickKind, GamePhase, PowerUpKind } from './types';
 
 // Pentatonic D-minor scale intervals (semitones) so rapid brick combos sound musical and crystalline
 const COMBO_PENTATONIC_STEPS = [0, 2, 3, 5, 7, 10, 12, 14, 15, 17, 19, 22, 24];
+
+export type BgmMood =
+  | 'silent'
+  | 'title'
+  | 'map'
+  | 'rest'
+  | 'combat_low'
+  | 'combat_high'
+  | 'boss'
+  | 'boss_frenzy';
+
+export function computeStereoPan(
+  worldX: number | undefined,
+  arenaWidth = ARENA_WIDTH
+): number {
+  if (typeof worldX !== 'number' || !Number.isFinite(worldX) || arenaWidth <= 0) {
+    return 0;
+  }
+  const normalized = (worldX / arenaWidth) * 2 - 1;
+  return Math.max(-0.78, Math.min(0.78, normalized * 0.78));
+}
+
+export function resolveBgmMood(params: {
+  phase: GamePhase;
+  comboTier: number;
+  isBossStage: boolean;
+  bossHpRatio?: number;
+  isPausedOrMuted?: boolean;
+}): BgmMood {
+  const { phase, comboTier, isBossStage, bossHpRatio = 1, isPausedOrMuted = false } = params;
+  if (isPausedOrMuted || phase === 'paused' || phase === 'gameover' || phase === 'victory') {
+    return 'silent';
+  }
+  if (phase === 'title') return 'title';
+  if (phase === 'map' || phase === 'draft') return 'map';
+  if (phase === 'event' || phase === 'shop' || phase === 'campfire') return 'rest';
+  if (isBossStage) {
+    return bossHpRatio <= 0.45 ? 'boss_frenzy' : 'boss';
+  }
+  return comboTier >= 2 ? 'combat_high' : 'combat_low';
+}
+
+interface BgmThemeConfig {
+  stepMs: number;
+  droneFreq: number;
+  bassPattern: number[];
+  melodyPattern: number[];
+  pulseAccents: boolean[];
+  filterHz: number;
+  gainLevel: number;
+}
+
+const BGM_THEMES: Record<Exclude<BgmMood, 'silent'>, BgmThemeConfig> = {
+  title: {
+    stepMs: 420,
+    droneFreq: 73.42, // D2
+    bassPattern: [146.83, 0, 220.0, 0, 174.61, 0, 196.0, 0],
+    melodyPattern: [587.33, 0, 523.25, 440.0, 0, 392.0, 440.0, 0],
+    pulseAccents: [false, false, false, false, false, false, false, false],
+    filterHz: 1150,
+    gainLevel: 0.14,
+  },
+  map: {
+    stepMs: 360,
+    droneFreq: 82.41, // E2
+    bassPattern: [164.81, 0, 196.0, 0, 246.94, 0, 196.0, 0],
+    melodyPattern: [659.25, 0, 587.33, 0, 493.88, 587.33, 0, 440.0],
+    pulseAccents: [false, false, false, false, false, false, false, false],
+    filterHz: 1300,
+    gainLevel: 0.13,
+  },
+  rest: {
+    stepMs: 460,
+    droneFreq: 98.0, // G2
+    bassPattern: [196.0, 0, 0, 220.0, 196.0, 0, 293.66, 0],
+    melodyPattern: [587.33, 0, 659.25, 0, 783.99, 0, 659.25, 0],
+    pulseAccents: [false, false, false, false, false, false, false, false],
+    filterHz: 1050,
+    gainLevel: 0.12,
+  },
+  combat_low: {
+    stepMs: 250,
+    droneFreq: 73.42, // D2
+    bassPattern: [146.83, 0, 146.83, 174.61, 146.83, 0, 196.0, 164.81],
+    melodyPattern: [587.33, 0, 440.0, 523.25, 0, 587.33, 659.25, 0],
+    pulseAccents: [true, false, false, false, true, false, true, false],
+    filterHz: 1450,
+    gainLevel: 0.16,
+  },
+  combat_high: {
+    stepMs: 195,
+    droneFreq: 73.42,
+    bassPattern: [146.83, 146.83, 220.0, 146.83, 174.61, 146.83, 196.0, 220.0],
+    melodyPattern: [587.33, 698.46, 880.0, 0, 783.99, 698.46, 659.25, 587.33],
+    pulseAccents: [true, false, true, false, true, false, true, true],
+    filterHz: 1850,
+    gainLevel: 0.19,
+  },
+  boss: {
+    stepMs: 205,
+    droneFreq: 65.41, // C2 dread drone
+    bassPattern: [130.81, 0, 130.81, 155.56, 130.81, 0, 196.0, 174.61],
+    melodyPattern: [523.25, 0, 622.25, 587.33, 0, 466.16, 523.25, 0],
+    pulseAccents: [true, false, true, false, true, true, false, true],
+    filterHz: 1650,
+    gainLevel: 0.2,
+  },
+  boss_frenzy: {
+    stepMs: 160,
+    droneFreq: 65.41,
+    bassPattern: [130.81, 130.81, 155.56, 196.0, 130.81, 155.56, 207.65, 196.0],
+    melodyPattern: [622.25, 783.99, 932.33, 783.99, 698.46, 622.25, 587.33, 523.25],
+    pulseAccents: [true, true, false, true, true, false, true, true],
+    filterHz: 2150,
+    gainLevel: 0.22,
+  },
+};
 
 export class ArcadeAudio {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private dryBus: GainNode | null = null;
   private reverbBus: GainNode | null = null;
+  private bgmBus: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
+  private musicEnabled = true;
   private masterVolume = 0.78;
+  private musicVolume = 0.78;
   private reverbEnabled = true;
   private unlocked = false;
+
+  private bgmMood: BgmMood = 'silent';
+  private bgmTimerId: number | null = null;
+  private bgmStepIndex = 0;
+  private bgmNextNoteTime = 0;
+  private lastBrickSfxTime = -1;
+  private lastLaserSfxTime = -1;
 
   public isMuted(): boolean {
     return this.muted;
@@ -23,6 +151,7 @@ export class ArcadeAudio {
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(muted ? 0 : this.masterVolume, this.ctx.currentTime, 0.015);
     }
+    this.syncBgmTransport();
   }
 
   public setMasterVolume(volume: number): void {
@@ -39,21 +168,72 @@ export class ArcadeAudio {
     }
   }
 
-  public applyAudioSettings(opts: { masterVolume: number; muted: boolean; reverbEnabled: boolean }): void {
+  public setMusicEnabled(enabled: boolean): void {
+    this.musicEnabled = enabled;
+    this.syncBgmTransport();
+  }
+
+  public setMusicVolume(volume: number): void {
+    this.musicVolume = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.78));
+    if (this.bgmBus && this.ctx) {
+      this.bgmBus.gain.setTargetAtTime(0.21 * this.musicVolume, this.ctx.currentTime, 0.03);
+    }
+  }
+
+  public applyAudioSettings(opts: {
+    masterVolume: number;
+    musicVolume?: number;
+    muted: boolean;
+    musicEnabled?: boolean;
+    reverbEnabled: boolean;
+  }): void {
     this.masterVolume = Math.max(0, Math.min(1, Number.isFinite(opts.masterVolume) ? opts.masterVolume : 0.78));
+    if (typeof opts.musicVolume === 'number' && Number.isFinite(opts.musicVolume)) {
+      this.musicVolume = Math.max(0, Math.min(1, opts.musicVolume));
+    }
     this.muted = opts.muted;
+    if (typeof opts.musicEnabled === 'boolean') {
+      this.musicEnabled = opts.musicEnabled;
+    }
     this.reverbEnabled = opts.reverbEnabled;
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.masterVolume, this.ctx.currentTime, 0.02);
     }
+    if (this.bgmBus && this.ctx) {
+      this.bgmBus.gain.setTargetAtTime(0.21 * this.musicVolume, this.ctx.currentTime, 0.03);
+    }
     if (this.reverbBus && this.ctx) {
       this.reverbBus.gain.setTargetAtTime(this.reverbEnabled ? 0.32 : 0, this.ctx.currentTime, 0.03);
     }
+    this.syncBgmTransport();
   }
 
   public toggleMute(): boolean {
     this.setMuted(!this.muted);
     return this.muted;
+  }
+
+  public setBgmMood(mood: BgmMood): void {
+    if (mood === this.bgmMood) return;
+    this.bgmMood = mood;
+    this.bgmStepIndex = 0;
+    this.syncBgmTransport();
+  }
+
+  public destroy(): void {
+    this.bgmMood = 'silent';
+    if (this.bgmTimerId !== null && typeof window !== 'undefined') {
+      window.clearInterval(this.bgmTimerId);
+      this.bgmTimerId = null;
+    }
+    if (this.ctx && typeof this.ctx.close === 'function') {
+      this.ctx.close().catch(() => {});
+    }
+    this.ctx = null;
+    this.masterGain = null;
+    this.dryBus = null;
+    this.reverbBus = null;
+    this.bgmBus = null;
   }
 
   private ensureGraph(): {
@@ -75,11 +255,11 @@ export class ArcadeAudio {
 
       // Master compressor prevents harsh clipping during multi-chain explosions & rallies
       const compressor = ctx.createDynamicsCompressor();
-      compressor.threshold.setValueAtTime(-16, ctx.currentTime);
-      compressor.knee.setValueAtTime(18, ctx.currentTime);
+      compressor.threshold.setValueAtTime(-14, ctx.currentTime);
+      compressor.knee.setValueAtTime(14, ctx.currentTime);
       compressor.ratio.setValueAtTime(6, ctx.currentTime);
-      compressor.attack.setValueAtTime(0.003, ctx.currentTime);
-      compressor.release.setValueAtTime(0.16, ctx.currentTime);
+      compressor.attack.setValueAtTime(0.002, ctx.currentTime);
+      compressor.release.setValueAtTime(0.14, ctx.currentTime);
 
       const master = ctx.createGain();
       master.gain.setValueAtTime(this.muted ? 0 : this.masterVolume, ctx.currentTime);
@@ -106,6 +286,11 @@ export class ArcadeAudio {
       preFilter.connect(convolver);
       convolver.connect(master);
       this.reverbBus = wet;
+
+      const bgm = ctx.createGain();
+      bgm.gain.setValueAtTime(0.21 * this.musicVolume, ctx.currentTime);
+      bgm.connect(master);
+      this.bgmBus = bgm;
 
       this.noiseBuffer = this.createNoiseBuffer(ctx, 1.5);
     }
@@ -165,12 +350,31 @@ export class ArcadeAudio {
     return impulse;
   }
 
-  private routeNode(node: AudioNode, dry: GainNode, wet: GainNode, wetAmount = 0.25): void {
-    node.connect(dry);
+  private routeNode(
+    node: AudioNode,
+    dry: GainNode,
+    wet: GainNode,
+    wetAmount = 0.25,
+    worldX?: number
+  ): void {
+    let outputNode: AudioNode = node;
+    const pan = computeStereoPan(worldX);
+    if (
+      Math.abs(pan) > 0.02 &&
+      dry.context &&
+      typeof dry.context.createStereoPanner === 'function'
+    ) {
+      const panner = dry.context.createStereoPanner();
+      panner.pan.setValueAtTime(pan, dry.context.currentTime);
+      node.connect(panner);
+      outputNode = panner;
+    }
+
+    outputNode.connect(dry);
     if (wetAmount > 0 && wet.context) {
       const send = wet.context.createGain();
       send.gain.setValueAtTime(wetAmount, wet.context.currentTime);
-      node.connect(send);
+      outputNode.connect(send);
       send.connect(wet);
     }
   }
@@ -184,7 +388,8 @@ export class ArcadeAudio {
     endFreq: number,
     q: number,
     peakGain: number,
-    wetAmount = 0.22
+    wetAmount = 0.22,
+    worldX?: number
   ): void {
     const { ctx, dry, wet, noise } = graph;
     const src = ctx.createBufferSource();
@@ -204,7 +409,7 @@ export class ArcadeAudio {
 
     src.connect(filter);
     filter.connect(gain);
-    this.routeNode(gain, dry, wet, wetAmount);
+    this.routeNode(gain, dry, wet, wetAmount, worldX);
 
     const offset = Math.random() * Math.max(0.1, noise.duration - duration - 0.05);
     src.start(startTime, offset, duration + 0.01);
@@ -213,13 +418,160 @@ export class ArcadeAudio {
   public unlock(): void {
     this.unlocked = true;
     this.ensureGraph();
+    this.syncBgmTransport();
+  }
+
+  private syncBgmTransport(): void {
+    if (typeof window === 'undefined') return;
+    const shouldPlay =
+      this.unlocked && !this.muted && this.musicEnabled && this.bgmMood !== 'silent';
+
+    if (!shouldPlay) {
+      if (this.bgmTimerId !== null) {
+        window.clearInterval(this.bgmTimerId);
+        this.bgmTimerId = null;
+      }
+      if (this.bgmBus && this.ctx) {
+        this.bgmBus.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
+      }
+      return;
+    }
+
+    const graph = this.ensureGraph();
+    if (!graph || !this.bgmBus) return;
+    const theme = BGM_THEMES[this.bgmMood as Exclude<BgmMood, 'silent'>];
+    this.bgmBus.gain.setTargetAtTime(theme.gainLevel, graph.ctx.currentTime, 0.14);
+
+    if (this.bgmTimerId === null) {
+      this.bgmNextNoteTime = graph.ctx.currentTime + 0.04;
+      this.bgmTimerId = window.setInterval(() => this.tickBgmScheduler(), 110);
+    }
+  }
+
+  private tickBgmScheduler(): void {
+    if (
+      !this.unlocked ||
+      this.muted ||
+      !this.musicEnabled ||
+      this.bgmMood === 'silent' ||
+      !this.ctx ||
+      !this.bgmBus
+    ) {
+      return;
+    }
+    const theme = BGM_THEMES[this.bgmMood as Exclude<BgmMood, 'silent'>];
+    const stepSec = theme.stepMs / 1000;
+    const lookahead = this.ctx.currentTime + 0.24;
+
+    if (this.bgmNextNoteTime < this.ctx.currentTime - 0.5) {
+      this.bgmNextNoteTime = this.ctx.currentTime + 0.02;
+    }
+
+    while (this.bgmNextNoteTime < lookahead) {
+      this.scheduleBgmStep(this.ctx, this.bgmBus, theme, this.bgmStepIndex, this.bgmNextNoteTime, stepSec);
+      this.bgmNextNoteTime += stepSec;
+      this.bgmStepIndex = (this.bgmStepIndex + 1) % 8;
+    }
+  }
+
+  private scheduleBgmStep(
+    ctx: AudioContext,
+    bus: GainNode,
+    theme: BgmThemeConfig,
+    step: number,
+    when: number,
+    stepSec: number
+  ): void {
+    // 1. Subtle low sanctuary drone anchor on beat 0 & 4
+    if (step % 4 === 0) {
+      const droneOsc = ctx.createOscillator();
+      const droneFilter = ctx.createBiquadFilter();
+      const droneGain = ctx.createGain();
+      droneOsc.type = 'triangle';
+      droneOsc.frequency.setValueAtTime(theme.droneFreq, when);
+      droneFilter.type = 'lowpass';
+      droneFilter.frequency.setValueAtTime(theme.filterHz * 0.45, when);
+      droneGain.gain.setValueAtTime(0.0001, when);
+      droneGain.gain.linearRampToValueAtTime(0.24, when + 0.08);
+      droneGain.gain.exponentialRampToValueAtTime(0.0001, when + stepSec * 3.8);
+      droneOsc.connect(droneFilter);
+      droneFilter.connect(droneGain);
+      droneGain.connect(bus);
+      droneOsc.start(when);
+      droneOsc.stop(when + stepSec * 3.9);
+    }
+
+    // 2. Pluck bass note
+    const bassFreq = theme.bassPattern[step];
+    if (bassFreq > 0) {
+      const bassOsc = ctx.createOscillator();
+      const bassFilter = ctx.createBiquadFilter();
+      const bassGain = ctx.createGain();
+      bassOsc.type = 'sawtooth';
+      bassOsc.frequency.setValueAtTime(bassFreq, when);
+      bassFilter.type = 'lowpass';
+      bassFilter.frequency.setValueAtTime(theme.filterHz * 0.65, when);
+      bassFilter.frequency.exponentialRampToValueAtTime(140, when + stepSec * 0.9);
+      bassGain.gain.setValueAtTime(0.0001, when);
+      bassGain.gain.linearRampToValueAtTime(0.16, when + 0.012);
+      bassGain.gain.exponentialRampToValueAtTime(0.0001, when + stepSec * 0.92);
+      bassOsc.connect(bassFilter);
+      bassFilter.connect(bassGain);
+      bassGain.connect(bus);
+      bassOsc.start(when);
+      bassOsc.stop(when + stepSec);
+    }
+
+    // 3. Pentatonic koto/chime voice
+    const melFreq = theme.melodyPattern[step];
+    if (melFreq > 0) {
+      const osc = ctx.createOscillator();
+      const over = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      over.type = 'sine';
+      osc.frequency.setValueAtTime(melFreq, when);
+      over.frequency.setValueAtTime(melFreq * 2, when);
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(0.13, when + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + stepSec * 1.45);
+      osc.connect(gain);
+      over.connect(gain);
+      if (typeof ctx.createStereoPanner === 'function') {
+        const panner = ctx.createStereoPanner();
+        panner.pan.setValueAtTime(Math.sin(step * 1.3) * 0.35, when);
+        gain.connect(panner);
+        panner.connect(bus);
+      } else {
+        gain.connect(bus);
+      }
+      osc.start(when);
+      over.start(when);
+      osc.stop(when + stepSec * 1.5);
+      over.stop(when + stepSec * 1.5);
+    }
+
+    // 4. Restrained Taiko pulse in combat / boss themes
+    if (theme.pulseAccents[step]) {
+      const kick = ctx.createOscillator();
+      const kickGain = ctx.createGain();
+      kick.type = 'sine';
+      kick.frequency.setValueAtTime(108, when);
+      kick.frequency.exponentialRampToValueAtTime(38, when + 0.14);
+      kickGain.gain.setValueAtTime(0.24, when);
+      kickGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.16);
+      kick.connect(kickGain);
+      kickGain.connect(bus);
+      kick.start(when);
+      kick.stop(when + 0.18);
+    }
   }
 
   /**
    * Solid shield/greatsword ball deflection: low body thump + crisp steel partial ring + transient snap.
    * Harmonic pitch climbs naturally with rally catches!
    */
-  public playPaddleHit(rallyCount = 0, isCharged = false): void {
+  public playPaddleHit(rallyCount = 0, isCharged = false, worldX?: number): void {
     const graph = this.ensureGraph();
     if (!graph) return;
     const { ctx, dry, wet } = graph;
@@ -236,7 +588,7 @@ export class ArcadeAudio {
     bodyGain.gain.setValueAtTime(isCharged ? 0.34 : 0.27, now);
     bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + (isCharged ? 0.14 : 0.1));
     bodyOsc.connect(bodyGain);
-    this.routeNode(bodyGain, dry, wet, 0.18);
+    this.routeNode(bodyGain, dry, wet, 0.18, worldX);
     bodyOsc.start(now);
     bodyOsc.stop(now + 0.15);
 
@@ -251,19 +603,19 @@ export class ArcadeAudio {
       gain.gain.setValueAtTime(idx === 0 ? (isCharged ? 0.15 : 0.12) : 0.075, now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + (isCharged ? 0.19 : 0.12));
       osc.connect(gain);
-      this.routeNode(gain, dry, wet, 0.36);
+      this.routeNode(gain, dry, wet, 0.36, worldX);
       osc.start(now);
       osc.stop(now + 0.2);
     });
 
     // 3. Tight sword-blade contact snap
-    this.playNoiseBurst(graph, now, isCharged ? 0.042 : 0.03, 'bandpass', 2800, 1300, 2.0, isCharged ? 0.2 : 0.16, 0.22);
+    this.playNoiseBurst(graph, now, isCharged ? 0.042 : 0.03, 'bandpass', 2800, 1300, 2.0, isCharged ? 0.2 : 0.16, 0.22, worldX);
   }
 
   /**
    * Muted carved-basalt wall rebound thud.
    */
-  public playWallHit(): void {
+  public playWallHit(worldX?: number): void {
     const graph = this.ensureGraph();
     if (!graph) return;
     const { ctx, dry, wet } = graph;
@@ -283,11 +635,11 @@ export class ArcadeAudio {
 
     osc.connect(filter);
     filter.connect(gain);
-    this.routeNode(gain, dry, wet, 0.15);
+    this.routeNode(gain, dry, wet, 0.15, worldX);
     osc.start(now);
     osc.stop(now + 0.065);
 
-    this.playNoiseBurst(graph, now, 0.025, 'bandpass', 720, 340, 1.5, 0.075, 0.14);
+    this.playNoiseBurst(graph, now, 0.025, 'bandpass', 720, 340, 1.5, 0.075, 0.14, worldX);
   }
 
   /**
@@ -296,12 +648,18 @@ export class ArcadeAudio {
   public playBrickBreak(
     combo: number,
     armoredHitOnly = false,
-    kind: BrickKind = 'standard'
+    kind: BrickKind = 'standard',
+    worldX?: number
   ): void {
     const graph = this.ensureGraph();
     if (!graph) return;
     const { ctx, dry, wet } = graph;
     const now = ctx.currentTime;
+    // Soften overlapping same-frame chain shatters to preserve mix clarity
+    const dtBrick = this.lastBrickSfxTime >= 0 ? now - this.lastBrickSfxTime : 1;
+    if (dtBrick < 0.012) return;
+    const chainGainScale = dtBrick < 0.045 ? 0.68 : 1;
+    this.lastBrickSfxTime = now;
     const jitter = 0.95 + Math.random() * 0.1;
 
     if (armoredHitOnly || kind === 'steel') {
@@ -315,16 +673,16 @@ export class ArcadeAudio {
         gain.gain.setValueAtTime(idx === 0 ? 0.095 : 0.05, now);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + (0.09 - idx * 0.015));
         osc.connect(gain);
-        this.routeNode(gain, dry, wet, 0.35);
+        this.routeNode(gain, dry, wet, 0.35, worldX);
         osc.start(now);
         osc.stop(now + 0.1);
       });
-      this.playNoiseBurst(graph, now, 0.026, 'highpass', 2200, 1200, 1.4, 0.12, 0.25);
+      this.playNoiseBurst(graph, now, 0.026, 'highpass', 2200, 1200, 1.4, 0.12, 0.25, worldX);
       return;
     }
 
     // 1. Crisp stone fracture crack & deep punch
-    this.playNoiseBurst(graph, now, 0.11, 'bandpass', 2250 * jitter, 420, 1.2, 0.24, 0.3);
+    this.playNoiseBurst(graph, now, 0.11, 'bandpass', 2250 * jitter, 420, 1.2, 0.24, 0.3, worldX);
 
     const thudOsc = ctx.createOscillator();
     const thudGain = ctx.createGain();
@@ -334,7 +692,7 @@ export class ArcadeAudio {
     thudGain.gain.setValueAtTime(0.22, now);
     thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
     thudOsc.connect(thudGain);
-    this.routeNode(thudGain, dry, wet, 0.18);
+    this.routeNode(thudGain, dry, wet, 0.18, worldX);
     thudOsc.start(now);
     thudOsc.stop(now + 0.095);
 
@@ -350,12 +708,12 @@ export class ArcadeAudio {
     chimeOver.type = 'sine';
     chime.frequency.setValueAtTime(noteFreq, now);
     chimeOver.frequency.setValueAtTime(noteFreq * 2, now);
-    chimeGain.gain.setValueAtTime(0.085, now);
+    chimeGain.gain.setValueAtTime(0.085 * chainGainScale, now);
     chimeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
 
     chime.connect(chimeGain);
     chimeOver.connect(chimeGain);
-    this.routeNode(chimeGain, dry, wet, 0.36);
+    this.routeNode(chimeGain, dry, wet, 0.36, worldX);
     chime.start(now);
     chimeOver.start(now);
     chime.stop(now + 0.16);
@@ -365,7 +723,7 @@ export class ArcadeAudio {
   /**
    * Airy greatsword slash & wind dash whoosh (replaces harsh sawtooth beep).
    */
-  public playSwordWave(): void {
+  public playSwordWave(worldX?: number): void {
     const graph = this.ensureGraph();
     if (!graph) return;
     const { ctx, dry, wet } = graph;
@@ -373,7 +731,7 @@ export class ArcadeAudio {
     const jitter = 0.94 + Math.random() * 0.12;
 
     // Blade air-cut whoosh
-    this.playNoiseBurst(graph, now, 0.11, 'bandpass', 780 * jitter, 2400 * jitter, 2.4, 0.13, 0.24);
+    this.playNoiseBurst(graph, now, 0.11, 'bandpass', 780 * jitter, 2400 * jitter, 2.4, 0.13, 0.24, worldX);
 
     // Whisper-light steel blade sing
     const osc = ctx.createOscillator();
@@ -384,7 +742,7 @@ export class ArcadeAudio {
     gain.gain.setValueAtTime(0.038, now);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
     osc.connect(gain);
-    this.routeNode(gain, dry, wet, 0.25);
+    this.routeNode(gain, dry, wet, 0.25, worldX);
     osc.start(now);
     osc.stop(now + 0.1);
   }
@@ -392,11 +750,15 @@ export class ArcadeAudio {
   /**
    * Twin crossbow mechanical snap + filtered bolt whistle (when Laser / 连弩 buff active).
    */
-  public playLaser(): void {
+  public playLaser(worldX?: number): void {
     const graph = this.ensureGraph();
     if (!graph) return;
     const { ctx, dry, wet } = graph;
     const now = ctx.currentTime;
+    if (this.lastLaserSfxTime >= 0 && now - this.lastLaserSfxTime < 0.032) {
+      return;
+    }
+    this.lastLaserSfxTime = now;
     const jitter = 0.95 + Math.random() * 0.1;
 
     // Bowstring twang
@@ -405,10 +767,10 @@ export class ArcadeAudio {
     twang.type = 'triangle';
     twang.frequency.setValueAtTime(260 * jitter, now);
     twang.frequency.exponentialRampToValueAtTime(105, now + 0.055);
-    twangGain.gain.setValueAtTime(0.11, now);
+    twangGain.gain.setValueAtTime(0.09, now);
     twangGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
     twang.connect(twangGain);
-    this.routeNode(twangGain, dry, wet, 0.2);
+    this.routeNode(twangGain, dry, wet, 0.2, worldX);
     twang.start(now);
     twang.stop(now + 0.065);
 
@@ -421,21 +783,21 @@ export class ArcadeAudio {
     bolt.frequency.exponentialRampToValueAtTime(320 * jitter, now + 0.075);
     filter.type = 'lowpass';
     filter.frequency.setValueAtTime(1900, now);
-    boltGain.gain.setValueAtTime(0.055, now);
+    boltGain.gain.setValueAtTime(0.048, now);
     boltGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
     bolt.connect(filter);
     filter.connect(boltGain);
-    this.routeNode(boltGain, dry, wet, 0.25);
+    this.routeNode(boltGain, dry, wet, 0.25, worldX);
     bolt.start(now);
     bolt.stop(now + 0.085);
 
-    this.playNoiseBurst(graph, now, 0.024, 'highpass', 1700, 950, 1.5, 0.09, 0.18);
+    this.playNoiseBurst(graph, now, 0.024, 'highpass', 1700, 950, 1.5, 0.075, 0.18, worldX);
   }
 
   /**
    * Heroic bronze-steel parry gong + spark transient.
    */
-  public playParry(): void {
+  public playParry(worldX?: number): void {
     const graph = this.ensureGraph();
     if (!graph) return;
     const { ctx, dry, wet } = graph;
@@ -455,7 +817,7 @@ export class ArcadeAudio {
       gain.gain.setValueAtTime(p.g, now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + p.d);
       osc.connect(gain);
-      this.routeNode(gain, dry, wet, 0.45);
+      this.routeNode(gain, dry, wet, 0.45, worldX);
       osc.start(now);
       osc.stop(now + p.d + 0.02);
     }
@@ -469,17 +831,17 @@ export class ArcadeAudio {
     subGain.gain.setValueAtTime(0.22, now);
     subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
     sub.connect(subGain);
-    this.routeNode(subGain, dry, wet, 0.2);
+    this.routeNode(subGain, dry, wet, 0.2, worldX);
     sub.start(now);
     sub.stop(now + 0.13);
 
-    this.playNoiseBurst(graph, now, 0.04, 'highpass', 2600, 1600, 1.8, 0.16, 0.3);
+    this.playNoiseBurst(graph, now, 0.04, 'highpass', 2600, 1600, 1.8, 0.16, 0.3, worldX);
   }
 
   /**
    * Dense iron-bound oak tower shield block thud.
    */
-  public playBlock(): void {
+  public playBlock(worldX?: number): void {
     const graph = this.ensureGraph();
     if (!graph) return;
     const { ctx, dry, wet } = graph;
@@ -493,7 +855,7 @@ export class ArcadeAudio {
     thudGain.gain.setValueAtTime(0.24, now);
     thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
     thud.connect(thudGain);
-    this.routeNode(thudGain, dry, wet, 0.28);
+    this.routeNode(thudGain, dry, wet, 0.28, worldX);
     thud.start(now);
     thud.stop(now + 0.13);
 
@@ -505,17 +867,17 @@ export class ArcadeAudio {
     rimGain.gain.setValueAtTime(0.075, now);
     rimGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
     rim.connect(rimGain);
-    this.routeNode(rimGain, dry, wet, 0.35);
+    this.routeNode(rimGain, dry, wet, 0.35, worldX);
     rim.start(now);
     rim.stop(now + 0.11);
 
-    this.playNoiseBurst(graph, now, 0.055, 'bandpass', 520, 220, 1.4, 0.18, 0.24);
+    this.playNoiseBurst(graph, now, 0.055, 'bandpass', 520, 220, 1.4, 0.18, 0.24, worldX);
   }
 
   /**
    * Seismic magma & stone rubble detonation.
    */
-  public playExplosion(): void {
+  public playExplosion(worldX?: number): void {
     const graph = this.ensureGraph();
     if (!graph) return;
     const { ctx, dry, wet } = graph;
@@ -530,21 +892,21 @@ export class ArcadeAudio {
     subGain.gain.setValueAtTime(0.32, now);
     subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
     sub.connect(subGain);
-    this.routeNode(subGain, dry, wet, 0.22);
+    this.routeNode(subGain, dry, wet, 0.22, worldX);
     sub.start(now);
     sub.stop(now + 0.38);
 
     // 2. Low-passed thunderous blast roar
-    this.playNoiseBurst(graph, now, 0.38, 'lowpass', 1100, 130, 0.85, 0.32, 0.45);
+    this.playNoiseBurst(graph, now, 0.38, 'lowpass', 1100, 130, 0.85, 0.32, 0.45, worldX);
 
     // 3. Delayed stone rubble crackle
-    this.playNoiseBurst(graph, now + 0.05, 0.18, 'bandpass', 2200, 620, 1.5, 0.12, 0.35);
+    this.playNoiseBurst(graph, now + 0.05, 0.18, 'bandpass', 2200, 620, 1.5, 0.12, 0.35, worldX);
   }
 
   /**
    * Rich harp/bell relic pickup arpeggio.
    */
-  public playPowerUp(kind?: PowerUpKind): void {
+  public playPowerUp(kind?: PowerUpKind, worldX?: number): void {
     const graph = this.ensureGraph();
     if (!graph) return;
     const { ctx, dry, wet } = graph;
@@ -552,9 +914,9 @@ export class ArcadeAudio {
 
     const notes =
       kind === 'wide'
-        ? [293.66, 369.99, 440.0, 587.33] // Warm D major chord for shield expansion
+        ? [293.66, 369.99, 440.0, 587.33]
         : kind === 'life'
-          ? [392.0, 493.88, 587.33, 783.99] // Radiant G major
+          ? [392.0, 493.88, 587.33, 783.99]
           : [440.0, 554.37, 659.25, 880.0];
 
     notes.forEach((freq, idx) => {
@@ -571,7 +933,7 @@ export class ArcadeAudio {
       gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
       osc.connect(gain);
       shimmer.connect(gain);
-      this.routeNode(gain, dry, wet, 0.48);
+      this.routeNode(gain, dry, wet, 0.48, worldX);
       osc.start(t);
       shimmer.start(t);
       osc.stop(t + 0.24);
@@ -582,7 +944,7 @@ export class ArcadeAudio {
   /**
    * Ominous abyssal brass war-horn swell before monster/boss strikes.
    */
-  public playBossTelegraph(): void {
+  public playBossTelegraph(worldX?: number): void {
     const graph = this.ensureGraph();
     if (!graph) return;
     const { ctx, dry, wet } = graph;
@@ -611,13 +973,13 @@ export class ArcadeAudio {
     }
 
     filter.connect(gain);
-    this.routeNode(gain, dry, wet, 0.5);
+    this.routeNode(gain, dry, wet, 0.5, worldX);
   }
 
   /**
    * Heavy armored colossus dent + stone grit.
    */
-  public playBossHit(): void {
+  public playBossHit(worldX?: number): void {
     const graph = this.ensureGraph();
     if (!graph) return;
     const { ctx, dry, wet } = graph;
@@ -632,7 +994,7 @@ export class ArcadeAudio {
     subGain.gain.setValueAtTime(0.3, now);
     subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
     sub.connect(subGain);
-    this.routeNode(subGain, dry, wet, 0.25);
+    this.routeNode(subGain, dry, wet, 0.25, worldX);
     sub.start(now);
     sub.stop(now + 0.18);
 
@@ -644,11 +1006,50 @@ export class ArcadeAudio {
     clangGain.gain.setValueAtTime(0.13, now);
     clangGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
     clang.connect(clangGain);
-    this.routeNode(clangGain, dry, wet, 0.42);
+    this.routeNode(clangGain, dry, wet, 0.42, worldX);
     clang.start(now);
     clang.stop(now + 0.16);
 
-    this.playNoiseBurst(graph, now, 0.065, 'bandpass', 1400, 380, 1.3, 0.18, 0.26);
+    this.playNoiseBurst(graph, now, 0.065, 'bandpass', 1400, 380, 1.3, 0.18, 0.26, worldX);
+  }
+
+  /**
+   * Resonant armor-shatter gong & deep sub-drop for Boss phase-breaks and finishers.
+   */
+  public playBossPhaseBreak(worldX?: number): void {
+    const graph = this.ensureGraph();
+    if (!graph) return;
+    const { ctx, dry, wet } = graph;
+    const now = ctx.currentTime;
+
+    const sub = ctx.createOscillator();
+    const subGain = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(125, now);
+    sub.frequency.exponentialRampToValueAtTime(26, now + 0.55);
+    subGain.gain.setValueAtTime(0.38, now);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.58);
+    sub.connect(subGain);
+    this.routeNode(subGain, dry, wet, 0.3, worldX);
+    sub.start(now);
+    sub.stop(now + 0.6);
+
+    const gongPartials = [293.66, 440.0, 698.46, 1174.66];
+    gongPartials.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = idx < 2 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.94, now + 0.52);
+      gain.gain.setValueAtTime(0.14 / (idx + 1), now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.54);
+      osc.connect(gain);
+      this.routeNode(gain, dry, wet, 0.58, worldX);
+      osc.start(now);
+      osc.stop(now + 0.56);
+    });
+
+    this.playNoiseBurst(graph, now, 0.22, 'bandpass', 2400, 320, 1.1, 0.24, 0.42, worldX);
   }
 
   /**

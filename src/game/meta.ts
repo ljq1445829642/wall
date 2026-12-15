@@ -16,11 +16,11 @@ export const META_UPGRADE_CATALOG: MetaUpgradeDef[] = [
   {
     id: 'magnetic_chassis',
     name: '重盾展翼',
-    description: '加宽基础护盾',
+    description: '加宽基础护壁',
     maxLevel: 5,
     baseCost: 50,
     costStep: 55,
-    bonusPerLevelLabel: '每级 +8% 宽度',
+    bonusPerLevelLabel: '每级 +8% 护壁宽度',
   },
   {
     id: 'flux_capacitor',

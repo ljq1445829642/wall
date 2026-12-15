@@ -1,0 +1,26 @@
+{
+  "checkedAt": "2026-12-14T08:23:21.596Z",
+  "passed": false,
+  "gates": [
+    {
+      "name": "Replay State-Hash Determinism (Double Run Same Seed)",
+      "passed": true,
+      "detail": "seed=424242 hashA=a9578b54a06fa207 === hashB=a9578b54a06fa207; distinct seed=999991 -> 98b9f08e1f148d42"
+    },
+    {
+      "name": "Held-Out Win Rate Within 8,000-Seed Wilson 95% CI",
+      "passed": true,
+      "detail": "Overall held-out 6.50% vs 8k CI [5.90%, 6.97%]; per-cell pass=9/18 (out-of-CI cells: vanguard@L0, vanguard@L1, vanguard@L3, vanguard@L4, vanguard@L5, duelist@L2, duelist@L3, duelist@L4, arcanist@L5)"
+    },
+    {
+      "name": "Lv.3 Augment / Relic / Curse Picked Win Rate in [40%, 60%]",
+      "passed": false,
+      "detail": "27 out-of-band items: augment:magnetic_rails=21.4%(n=14), augment:repair_core=21.7%(n=23), augment:hyper_velocity=15.4%(n=13), augment:ricochet_overdrive=22.2%(n=9), augment:aegis_recharge=30.0%(n=10), augment:swift_charge=13.6%(n=22), augment:iron_bastion=22.2%(n=9), augment:plasma_capacitor=25.0%(n=24), augment:momentum_master=12.5%(n=24), augment:crit_prism=19.1%(n=21), augment:volatile_shards=12.0%(n=25), augment:counter_guard=10.5%(n=19), augment:twin_split=17.4%(n=23), augment:crimson_cleave=11.1%(n=18), augment:pierce_matrix=14.3%(n=14), augment:thorns_bulwark=0.0%(n=9), relic:ember_horn=20.0%(n=20), relic:shatter_maul=26.7%(n=15), relic:crimson_chalice=29.4%(n=17), relic:twin_satellites=0.0%(n=3), relic:thunder_prism=16.7%(n=18), relic:undying_sigil=0.0%(n=1), curse:lead_boots=2.4%(n=167), curse:fragile_armor=1.8%(n=165), curse:frenzy_enemies=1.8%(n=169), curse:greedy_tax=3.9%(n=156), curse:heavy_atmosphere=1.3%(n=152)"
+    },
+    {
+      "name": "800p Frame Budget (p99 <= 16.7ms, >50ms hitch = 0, Real GPU)",
+      "passed": false,
+      "detail": "GL=\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\" (softwareGl=true), renderCpu p99=18.1ms, frameInterval p99=941.3ms, >50ms hitches=0 (compile=52.2ms, firstFrame=110.1ms)"
+    }
+  ]
+}

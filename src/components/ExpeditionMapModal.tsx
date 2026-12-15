@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ShieldAlert, Sparkles } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import mapParchmentWarm from '../assets/images/map_parchment_warm_1796103838538.jpg';
 import mapTableWood from '../assets/images/map_table_wood_1796103256974.jpg';
 import { CURSE_MAP } from '../game/curses';
+import { formatFloorLabel, t } from '../game/i18n';
 import { getReachableNodeIds } from '../game/map';
 import {
   computeExpeditionNodeCoords,
@@ -13,19 +14,30 @@ import {
 } from '../game/mapLayout';
 import { RELIC_MAP } from '../game/relics';
 import { AUGMENT_MAP, RARITY_META } from '../game/roguelike';
+import { AppLanguage } from '../game/settings';
 import {
   AugmentId,
   BattlefieldRule,
+  CurseId,
   ExpeditionMap,
   HudSnapshot,
   MapNode,
   MapNodeType,
+  RelicId,
 } from '../game/types';
-import { RelicInkIcon } from './RelicArtwork';
+import {
+  AugmentParchmentTooltip,
+  AugmentRuneBadgeIcon,
+  CurseParchmentTooltip,
+  CurseSigilIcon,
+  RelicInkIcon,
+  RelicParchmentTooltip,
+} from './RelicArtwork';
 
 interface ExpeditionMapModalProps {
   hud: HudSnapshot;
   expeditionMap: ExpeditionMap;
+  language?: AppLanguage;
   onSelectNode: (nodeId: string) => void;
   onOpenArmory: () => void;
   onQuitToTitle: () => void;
@@ -33,55 +45,76 @@ interface ExpeditionMapModalProps {
 
 const NODE_META: Record<
   MapNodeType,
-  { label: string; color: string; rim: string; bg: string; inkLabel: string; rewardHint: string }
+  {
+    label: string;
+    labelEn: string;
+    color: string;
+    rim: string;
+    bg: string;
+    inkLabel: string;
+    rewardHint: string;
+    rewardHintEn: string;
+  }
 > = {
   combat: {
     label: '战斗',
+    labelEn: 'Battle',
     color: '#6ca3d9',
     rim: '#274d75',
     bg: '#1c324a',
     inkLabel: '#1b3552',
     rewardHint: '战利：金币 · 秘术三选一',
+    rewardHintEn: 'Spoils: Gold · 1 of 3 Arcana',
   },
   elite: {
     label: '精英',
+    labelEn: 'Elite',
     color: '#ef766e',
     rim: '#8f2420',
     bg: '#4a181a',
     inkLabel: '#6b1a16',
     rewardHint: '战利：遗物 · 高阶秘术 · 星髓',
+    rewardHintEn: 'Spoils: Relic · High Arcana · Shards',
   },
   event: {
     label: '奇遇',
+    labelEn: 'Event',
     color: '#c29ef0',
     rim: '#593b85',
     bg: '#2f2045',
     inkLabel: '#432869',
     rewardHint: '抉择：遗物 · 净化 · 祭坛契约',
+    rewardHintEn: 'Choices: Relics · Cleanse · Pacts',
   },
   campfire: {
     label: '营地',
+    labelEn: 'Hearth',
     color: '#f2bd5c',
     rim: '#945b18',
     bg: '#4a2e11',
     inkLabel: '#6e3f0d',
     rewardHint: '休整：疗伤 · 淬锋 · 净化',
+    rewardHintEn: 'Rest: Heal · Temper · Purge',
   },
   shop: {
     label: '黑市',
+    labelEn: 'Bazaar',
     color: '#76d1a4',
     rim: '#236b4b',
     bg: '#153b2c',
     inkLabel: '#164d36',
     rewardHint: '行商：金币购置遗物与补给',
+    rewardHintEn: 'Merchant: Relics & Provisions',
   },
   boss: {
     label: '领主',
+    labelEn: 'Citadel Boss',
     color: '#f59562',
     rim: '#9c2d17',
     bg: '#4f1b12',
     inkLabel: '#781d0e',
     rewardHint: '终局守关领主：破阵即凯旋',
+    rewardHintEn: 'Final Warden: Break to Triumph',
   },
 };
 
@@ -92,7 +125,18 @@ const REGION_INK_PALETTE: Record<string, { title: string; sub: string; line: str
   abyssal_throne: { title: '#4b2259', sub: '#5d4269', line: '#593769' },
 };
 
-function getShortNodeTag(node: MapNode): string {
+function getShortNodeTag(node: MapNode, language: AppLanguage): string {
+  if (language === 'en') {
+    if (node.type === 'boss') return 'Warden';
+    if (node.type === 'elite') {
+      if (node.combatRule === 'siege') return 'Elite Siege';
+      if (node.combatRule === 'tetris') return 'Elite Blocks';
+      return 'Elite';
+    }
+    if (node.combatRule === 'siege') return 'Siege';
+    if (node.combatRule === 'tetris') return 'Blocks';
+    return NODE_META[node.type].labelEn;
+  }
   if (node.type === 'boss') return '渊墟巨像';
   if (node.type === 'elite') {
     if (node.combatRule === 'siege') return '精英压境';
@@ -297,6 +341,7 @@ const HandInkedNodeGlyph: React.FC<{
 export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
   hud,
   expeditionMap,
+  language = 'zh',
   onSelectNode,
   onOpenArmory,
   onQuitToTitle,
@@ -339,6 +384,40 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
     (expeditionMap.completedNodeIds.length || 0) + 1
   );
 
+  // Keyboard route navigation across reachable nodes + Enter to embark
+  useEffect(() => {
+    if (reachableIds.length === 0) return;
+    const sortedReachable = [...reachableIds].sort((a, b) => {
+      const xa = nodeCoords.get(a)?.x ?? 0;
+      const xb = nodeCoords.get(b)?.x ?? 0;
+      return xa - xb;
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        const idx = sortedReachable.indexOf(previewId);
+        const nextIdx = idx <= 0 ? sortedReachable.length - 1 : idx - 1;
+        setPreviewId(sortedReachable[nextIdx]);
+      } else if (e.code === 'ArrowRight' || e.code === 'ArrowDown') {
+        e.preventDefault();
+        const idx = sortedReachable.indexOf(previewId);
+        const nextIdx = idx < 0 || idx >= sortedReachable.length - 1 ? 0 : idx + 1;
+        setPreviewId(sortedReachable[nextIdx]);
+      } else if (e.code === 'Enter') {
+        const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
+        if (activeTag === 'BUTTON' && (document.activeElement as HTMLElement | null)?.dataset.enterNode === undefined) {
+          return;
+        }
+        if (isPreviewReachable && previewNode) {
+          e.preventDefault();
+          onSelectNode(previewNode.id);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [reachableIds, nodeCoords, previewId, isPreviewReachable, previewNode, onSelectNode]);
+
   return (
     <div
       data-testid="expedition-map"
@@ -357,7 +436,7 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
       ) : (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-0 bg-[#15100c]"
+          className="pointer-events-none fixed inset-0 bg-[#231911]"
         />
       )}
       <div
@@ -365,184 +444,93 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
         className="pointer-events-none fixed inset-0"
         style={{
           background:
-            'radial-gradient(ellipse at 50% 48%, rgba(28, 19, 12, 0.08) 40%, rgba(5, 5, 8, 0.72) 100%)',
+            'radial-gradient(ellipse at 50% 48%, rgba(34, 23, 14, 0.08) 44%, rgba(12, 9, 7, 0.58) 100%)',
         }}
       />
 
       {/* Full-Viewport Tabletop Layout — Diegetic Desk Props flanking Luminous Parchment */}
-      <div className="relative z-10 flex min-h-full w-full flex-col lg:h-full lg:flex-row lg:items-stretch justify-between gap-4 px-4 py-4 sm:px-6 sm:py-5">
+      <div className="relative z-10 flex min-h-full w-full flex-col lg:h-full lg:flex-row lg:items-stretch justify-between gap-4 2xl:gap-8 px-4 py-4 sm:px-6 sm:py-5 2xl:px-10 2xl:py-7">
         {/* LEFT DESK EDGE: Hanging Expedition Banner + Brass Pins + Leather Relic Satchel */}
-        <div className="flex w-full shrink-0 flex-col justify-between gap-5 lg:w-[218px]">
-          {/* Hanging Pinned Vellum Title Tag (zero boxy dark card) */}
+        <div className="flex w-full shrink-0 flex-col justify-between gap-4 lg:w-[214px] xl:w-[236px] 2xl:w-[280px]">
+          {/* Hanging Pinned Vellum Title Tag */}
           <div className="relative pt-1">
             <div
-              className="relative border-2 border-[#1f130a] bg-gradient-to-b from-[#eedcb9] to-[#d9be8e] px-4 py-3 text-[#26160a] shadow-[4px_6px_0_rgba(5,4,4,0.88)]"
+              className="relative rounded-2xl border-2 border-[#5a3b1f] bg-gradient-to-b from-[#f2e2c1] to-[#dcc08e] px-4 py-3 2xl:px-5 2xl:py-4 text-[#26160a]"
               style={{
-                clipPath: 'polygon(0 0, 100% 0, 100% 90%, 92% 100%, 8% 100%, 0 90%)',
+                boxShadow: 'inset 0 0 0 1px rgba(124, 82, 42, 0.34), 0 10px 22px rgba(12, 8, 5, 0.58)',
               }}
             >
               {/* Brass Corner Pins */}
-              <span className="absolute top-1.5 left-1.5 h-2 w-2 rounded-full border border-[#24160b] bg-[#d69a3c]" />
-              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full border border-[#24160b] bg-[#d69a3c]" />
+              <span className="absolute top-2 left-2 h-2 w-2 rounded-full border border-[#422a13] bg-[#d69a3c]" />
+              <span className="absolute top-2 right-2 h-2 w-2 rounded-full border border-[#422a13] bg-[#d69a3c]" />
 
               <div className="flex items-center gap-2.5 pl-1">
-                <svg viewBox="0 0 28 28" className="h-6 w-6 shrink-0" aria-hidden="true">
+                <svg viewBox="0 0 28 28" className="h-6 w-6 2xl:h-7 2xl:w-7 shrink-0" aria-hidden="true">
                   <circle cx="14" cy="14" r="11" fill="#3a2313" stroke="#996426" strokeWidth="1.6" />
                   <polygon points="14,4 16.5,11.5 24,14 16.5,16.5 14,24 11.5,16.5 4,14 11.5,11.5" fill="#f0c36a" stroke="#1a0f08" strokeWidth="1.2" />
                 </svg>
                 <div>
-                  <h2 className="font-brush text-2xl leading-none tracking-wider text-[#231308]">
-                    渊墟星图
+                  <h2 className="font-brush text-2xl 2xl:text-[28px] leading-none tracking-wider text-[#231308]">
+                    {t(language, 'mapTitle')}
                   </h2>
-                  <div className="mt-1 text-[11px] font-bold tracking-wider text-[#6e4522] tabular-nums">
-                    第 {currentStep} / {expeditionMap.rows} 阶
+                  <div className="mt-1 text-[11px] 2xl:text-xs font-bold tracking-wider text-[#6e4522] tabular-nums">
+                    {currentStep} / {expeditionMap.rows}
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Loose Brass Heart & Coin Ledger Tokens resting below banner (unboxed, zero round pills) */}
+            {/* Loose Brass Heart & Coin Ledger Tokens resting below banner */}
             <div className="mt-3 flex items-center gap-5 px-2 tabular-nums">
-              <div className="flex items-center gap-1.5 border-b border-[#6e4e2e]/55 pb-1">
+              <div className="flex items-center gap-1.5 border-b border-[#8a653c]/55 pb-1">
                 <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" aria-hidden="true">
                   <path
                     d="M10 17.5 C10 17.5 2.5 12.2 2.5 7 C2.5 4.3 4.6 2.5 7 2.5 C8.5 2.5 9.5 3.3 10 4.3 C10.5 3.3 11.5 2.5 13 2.5 C15.4 2.5 17.5 4.3 17.5 7 C17.5 12.2 10 17.5 10 17.5 Z"
                     fill="#d44d48"
-                    stroke="#07080c"
+                    stroke="#28140d"
                     strokeWidth="1.6"
                   />
                 </svg>
-                <span className="text-xs font-bold text-[#f3ecdc]">
+                <span className="text-xs 2xl:text-sm font-bold text-[#f3ecdc]">
                   {hud.lives}/{hud.maxLives}
                 </span>
               </div>
 
               <div className="flex items-center gap-1.5 border-b border-[#8f5b17]/55 pb-1">
                 <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0" aria-hidden="true">
-                  <polygon points="10,2 17,6 17,14 10,18 3,14 3,6" fill="#e5b357" stroke="#07080c" strokeWidth="1.6" />
+                  <polygon points="10,2 17,6 17,14 10,18 3,14 3,6" fill="#e5b357" stroke="#28140d" strokeWidth="1.6" />
                   <polygon points="10,6 13.5,10 10,14 6.5,10" fill="#8f5b17" />
                 </svg>
-                <strong data-testid="map-gold" className="text-xs font-bold text-[#f0c46b]">
+                <strong data-testid="map-gold" className="text-xs 2xl:text-sm font-bold text-[#f0c46b]">
                   {hud.gold}
                 </strong>
               </div>
             </div>
           </div>
 
-          {/* Stitched Leather Relic Strap (compact, tactile, no bulky box) */}
-          <div
-            className="max-h-[340px] flex flex-col border-2 border-[#160f0a] bg-[#211610]/92 px-3.5 py-3 shadow-[4px_5px_0_rgba(4,4,6,0.88)]"
-            style={{
-              boxShadow: 'inset 0 0 0 1px rgba(178, 126, 72, 0.3), 4px 5px 0 rgba(4,4,6,0.88)',
-            }}
-          >
-            <div className="flex items-center justify-between pb-1.5 border-b border-dashed border-[#a67c4e]/35">
-              <span className="font-display text-xs font-bold tracking-[0.2em] text-[#e8d5b3]">
-                行囊构筑
-              </span>
-              <span className="text-[11px] text-[#baa27c] tabular-nums">
-                {hud.activeRelics.length + activeAugList.length} 项
-              </span>
-            </div>
-
-            {hud.activeRelics.length === 0 &&
-            activeAugList.length === 0 &&
-            hud.activeCurses.length === 0 ? (
-              <div className="mt-2.5 space-y-2">
-                <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
-                  {Array.from({ length: 4 }).map((_, idx) => (
-                    <div
-                      key={idx}
-                      className="flex aspect-square items-center justify-center border border-dashed border-[#8a6842]/40 bg-[#140e0a]/80"
-                    >
-                      <span className="h-1.5 w-1.5 rotate-45 bg-[#8a6842]/45" />
-                    </div>
-                  ))}
-                </div>
-                <p className="text-[11px] leading-snug text-[#a49279]">
-                  随战局收入遗物与秘术
-                </p>
-              </div>
-            ) : (
-              <div className="mt-2.5 space-y-2.5 overflow-y-auto pr-1">
-                {hud.activeRelics.length > 0 && (
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {hud.activeRelics.map((relicId) => {
-                      const r = RELIC_MAP[relicId];
-                      if (!r) return null;
-                      return (
-                        <div
-                          key={relicId}
-                          title={`${r.name}：${r.summary}`}
-                          className="flex aspect-square items-center justify-center border border-[#140c06] bg-[#16110e]"
-                          style={{ boxShadow: `inset 0 0 0 1px ${r.accent}99` }}
-                        >
-                          <RelicInkIcon relicId={relicId} className="h-6 w-6" />
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {activeAugList.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {activeAugList.map(([id, count]) => {
-                      const aug = AUGMENT_MAP[id];
-                      if (!aug) return null;
-                      const rarity = RARITY_META[aug.rarity];
-                      return (
-                        <span
-                          key={id}
-                          title={`${aug.name}：${aug.summary}`}
-                          style={{ color: rarity.color, borderColor: `${rarity.border}aa` }}
-                          className="border bg-[#140f0c] px-2 py-0.5 text-[11px]"
-                        >
-                          {aug.name}
-                          {count > 1 ? ` ×${count}` : ''}
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {hud.activeCurses.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {hud.activeCurses.map((cid, idx) => {
-                      const curse = CURSE_MAP[cid];
-                      if (!curse) return null;
-                      return (
-                        <span
-                          key={`${cid}-${idx}`}
-                          title={`${curse.name}：${curse.summary}`}
-                          className="flex items-center gap-1 border border-[#c9625d]/55 bg-[#261114] px-2 py-0.5 text-[11px] text-[#e67c76]"
-                        >
-                          <ShieldAlert className="h-3 w-3 shrink-0" />
-                          <span>{curse.name}</span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          {/* Stitched Leather Relic Strap */}
+          <SatchelPanel
+            hud={hud}
+            language={language}
+            activeAugList={activeAugList}
+          />
         </div>
 
         {/* CENTERPIECE: Luminous Hand-Inked Cartography Scroll with Walnut Rollers */}
-        <div className="flex flex-1 items-center justify-center">
-          <div className="relative flex w-full max-w-[920px] flex-col items-center">
+        <div className="flex min-w-0 flex-1 items-center justify-center">
+          <div className="relative flex w-full max-w-[min(920px,calc((100vh-64px)*920/760))] 2xl:max-w-[min(1100px,calc((100vh-84px)*920/760))] flex-col items-center">
             {/* Top Carved Walnut & Brass Scroll Roller */}
             <div
               aria-hidden="true"
-              className="relative z-20 flex w-[103%] items-center justify-between"
+              className="relative z-20 flex w-[102%] items-center justify-between"
             >
-              <span className="h-5 w-4 rounded-sm border-2 border-[#06070b] bg-gradient-to-b from-[#e4b35d] to-[#87581f] shadow-md" />
-              <div className="h-3.5 flex-1 border-y-2 border-[#06070b] bg-gradient-to-b from-[#5d422c] via-[#3d291b] to-[#23170f] shadow-[0_6px_12px_rgba(0,0,0,0.8)]" />
-              <span className="h-5 w-4 rounded-sm border-2 border-[#06070b] bg-gradient-to-b from-[#e4b35d] to-[#87581f] shadow-md" />
+              <span className="h-5 w-4 rounded-full border border-[#3a2410] bg-gradient-to-b from-[#e4b35d] to-[#87581f] shadow-md" />
+              <div className="h-3.5 flex-1 rounded-full border-y border-[#3a2410] bg-gradient-to-b from-[#6b4c32] via-[#4a321f] to-[#2e1e12] shadow-[0_6px_14px_rgba(12,8,5,0.68)]" />
+              <span className="h-5 w-4 rounded-full border border-[#3a2410] bg-gradient-to-b from-[#e4b35d] to-[#87581f] shadow-md" />
             </div>
 
-            {/* Warm Luminous Aged-Parchment Body (tall proportions prevent row crowding on both desktop & mobile) */}
-            <div className="relative -my-0.5 w-full h-[680px] sm:h-[720px] lg:h-[min(calc(100vh-64px),780px)] lg:aspect-[920/760] overflow-hidden border-x-2 border-[#1f1208] bg-[#d6be93] shadow-[0_20px_42px_rgba(0,0,0,0.88)]">
+            {/* Warm Luminous Aged-Parchment Body */}
+            <div className="relative -my-0.5 w-full h-[660px] sm:h-[700px] lg:h-auto lg:aspect-[920/760] overflow-hidden rounded-sm border-x-2 border-[#4d3017] bg-[#d6be93] shadow-[0_20px_42px_rgba(10,7,5,0.74)]">
               {!parchmentError ? (
                 <img
                   src={mapParchmentWarm}
@@ -680,6 +668,7 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
                           strokeDasharray={isActiveBranch ? '7 5' : isTraversed ? undefined : '4 6'}
                           strokeLinecap="round"
                           opacity={isTraversed || isActiveBranch ? 0.96 : 0.42}
+                          className={isActiveBranch ? 'map-route-active' : undefined}
                         />
                       </g>
                     );
@@ -697,7 +686,7 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
                 const isCompleted = completedSet.has(node.id);
                 const isSelected = previewNode?.id === node.id;
                 const isBoss = node.type === 'boss';
-                const shortLabel = getShortNodeTag(node);
+                const shortLabel = getShortNodeTag(node, language);
                 const iconBoxClass = isBoss ? 'h-14 w-14 sm:h-16 sm:w-16' : 'h-10 w-10 sm:h-11 sm:w-11';
 
                 return (
@@ -743,6 +732,26 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
                           : 'drop-shadow(0 2px 3px rgba(24, 12, 4, 0.44))',
                       }}
                     >
+                      {/* Sovereign Double-Ring Aura around Boss Citadel Gate */}
+                      {isBoss && (
+                        <svg
+                          viewBox="0 0 68 68"
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -inset-2.5 h-[calc(100%+20px)] w-[calc(100%+20px)]"
+                        >
+                          <circle
+                            cx="34"
+                            cy="34"
+                            r="31"
+                            fill="none"
+                            stroke="#8f2119"
+                            strokeWidth="1.4"
+                            strokeDasharray="4 4"
+                            opacity="0.72"
+                          />
+                        </svg>
+                      )}
+
                       {/* Hand-brushed vermilion ink ring on reachable landmarks */}
                       {isReachable && (
                         <svg
@@ -779,22 +788,22 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
 
                       {isCompleted && (
                         <span
-                          aria-label="已完成"
-                          className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center border border-[#1a0d06] bg-[#9c241b] text-[10px] font-bold text-[#faeee6]"
+                          aria-label={language === 'en' ? 'Cleared' : '已完成'}
+                          className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#3d170f] bg-[#9c241b] text-[10px] font-bold text-[#faeee6]"
                         >
                           ✓
                         </span>
                       )}
                     </div>
 
-                    {/* Clean Inked Caption tucked cleanly below silhouette (no overlap) */}
+                    {/* Clean Inked Caption tucked cleanly below silhouette */}
                     <span
-                      className={`relative z-10 mt-0.5 whitespace-nowrap px-1.5 py-[1px] text-[10px] font-bold tracking-wider ${
+                      className={`relative z-10 mt-0.5 whitespace-nowrap rounded-md px-1.5 py-[1px] text-[10px] font-bold tracking-wider ${
                         isSelected
-                          ? 'bg-[#8f2119] text-[#fff3de] border border-[#241009] shadow-[0_1px_2px_rgba(32,16,6,0.35)]'
+                          ? 'bg-[#8f2119] text-[#fff3de] border border-[#3d150c] shadow-[0_2px_4px_rgba(32,16,6,0.35)]'
                           : isReachable || isBoss
-                            ? 'text-[#241409] bg-[#f4e6ca]/88 border border-[#6e4b28]/45'
-                            : 'text-[#3e2917] bg-[#eddcc0]/75 group-hover:bg-[#f4e6ca]/95'
+                            ? 'text-[#241409] bg-[#f4e6ca]/90 border border-[#6e4b28]/45'
+                            : 'text-[#3e2917] bg-[#eddcc0]/80 group-hover:bg-[#f4e6ca]/95'
                       }`}
                     >
                       {shortLabel}
@@ -807,57 +816,57 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
             {/* Bottom Carved Walnut & Brass Scroll Roller */}
             <div
               aria-hidden="true"
-              className="relative z-20 flex w-[103%] items-center justify-between"
+              className="relative z-20 flex w-[102%] items-center justify-between"
             >
-              <span className="h-5 w-4 rounded-sm border-2 border-[#06070b] bg-gradient-to-b from-[#e4b35d] to-[#87581f] shadow-md" />
-              <div className="h-3.5 flex-1 border-y-2 border-[#06070b] bg-gradient-to-b from-[#5d422c] via-[#3d291b] to-[#23170f] shadow-[0_8px_16px_rgba(0,0,0,0.85)]" />
-              <span className="h-5 w-4 rounded-sm border-2 border-[#06070b] bg-gradient-to-b from-[#e4b35d] to-[#87581f] shadow-md" />
+              <span className="h-5 w-4 rounded-full border border-[#3a2410] bg-gradient-to-b from-[#e4b35d] to-[#87581f] shadow-md" />
+              <div className="h-3.5 flex-1 rounded-full border-y border-[#3a2410] bg-gradient-to-b from-[#6b4c32] via-[#4a321f] to-[#2e1e12] shadow-[0_8px_16px_rgba(12,8,5,0.72)]" />
+              <span className="h-5 w-4 rounded-full border border-[#3a2410] bg-gradient-to-b from-[#e4b35d] to-[#87581f] shadow-md" />
             </div>
           </div>
         </div>
 
         {/* RIGHT DESK EDGE: Brass Tabletop Tabs + Aged Paper Field Dispatch Slip */}
-        <div className="flex w-full shrink-0 flex-col justify-between gap-4 lg:w-[240px]">
-          <div className="flex flex-col gap-2">
+        <div className="flex w-full shrink-0 flex-col justify-between gap-4 lg:w-[230px] xl:w-[250px] 2xl:w-[296px]">
+          <div className="flex flex-col gap-2.5">
             <button
               type="button"
               onClick={onOpenArmory}
-              className="flex items-center justify-between border-2 border-[#140d08] bg-gradient-to-r from-[#3a2818] to-[#261a10] px-3.5 py-2 text-xs font-bold tracking-wider text-[#f3e4c8] shadow-[3px_4px_0_rgba(4,4,6,0.9)] transition-transform hover:-translate-y-0.5 hover:border-[#cf9642]"
+              className="flex items-center justify-between rounded-xl border border-[#8f6632] bg-gradient-to-r from-[#4b331e] to-[#322114] px-4 py-2.5 text-xs 2xl:text-sm font-bold tracking-wider text-[#f3e4c8] shadow-[0_6px_16px_rgba(10,7,5,0.6)] transition-transform hover:-translate-y-0.5 hover:border-[#cf9642]"
             >
-              <span>锻造工坊</span>
-              <span className="text-[#f0c46b] tabular-nums">{hud.totalShards} 星髓</span>
+              <span>{t(language, 'armoryTitle')}</span>
+              <span className="text-[#f0c46b] tabular-nums">{hud.totalShards} {t(language, 'historyShards')}</span>
             </button>
 
             <button
               type="button"
               onClick={onQuitToTitle}
-              className="border border-[#473321] bg-[#17110c]/88 px-3.5 py-1.5 text-left text-xs tracking-wider text-[#cfc0a8] shadow-[2px_3px_0_rgba(4,4,6,0.85)] transition-transform hover:-translate-y-0.5 hover:text-[#fff2db]"
+              className="rounded-xl border border-[#6a4c2e] bg-[#2a1e14]/92 px-4 py-2 text-left text-xs 2xl:text-sm tracking-wider text-[#dccbb2] shadow-[0_4px_12px_rgba(10,7,5,0.55)] transition-transform hover:-translate-y-0.5 hover:border-[#b98744] hover:text-[#fff2db]"
             >
-              ← 返回标题
+              {t(language, 'backToTitle')}
             </button>
           </div>
 
           {/* Physical Vellum Dispatch Note + Crimson Wax Enter Button */}
           {previewNode && (
             <section
-              className="relative flex flex-col justify-between border-2 border-[#29190c] bg-gradient-to-b from-[#efe0bf] to-[#dcc292] p-4 text-[#26160a] shadow-[5px_7px_0_rgba(4,4,6,0.92)]"
+              className="relative flex flex-col justify-between rounded-2xl border-2 border-[#5e3d1e] bg-gradient-to-b from-[#f2e4c4] to-[#dec392] p-4 2xl:p-5 text-[#26160a]"
               style={{
-                boxShadow: 'inset 0 0 0 1px rgba(122, 82, 42, 0.35), 5px 7px 0 rgba(4,4,6,0.92)',
+                boxShadow: 'inset 0 0 0 1px rgba(122, 82, 42, 0.35), 0 12px 28px rgba(10, 7, 5, 0.65)',
               }}
             >
               {/* Top Brass Pin */}
               <span
                 aria-hidden="true"
-                className="absolute -top-2 left-1/2 -translate-x-1/2 h-3.5 w-3.5 rounded-full border-2 border-[#1c1008] bg-gradient-to-b from-[#f0c26b] to-[#9c631c] shadow-sm"
+                className="absolute -top-2 left-1/2 -translate-x-1/2 h-3.5 w-3.5 rounded-full border-2 border-[#3b2310] bg-gradient-to-b from-[#f0c26b] to-[#9c631c] shadow-sm"
               />
 
               <div>
-                <div className="flex items-center justify-between gap-2 text-[11px] pt-1">
+                <div className="flex items-center justify-between gap-2 text-[11px] 2xl:text-xs pt-1">
                   <span
                     className="font-bold tracking-wider"
                     style={{ color: NODE_META[previewNode.type].inkLabel }}
                   >
-                    {previewNode.regionName} · 第 {previewNode.row + 1} 阶
+                    {previewNode.regionName} · {formatFloorLabel(language, previewNode.row + 1)}
                   </span>
                   <span className="font-semibold text-[#6b4d2e]">{previewNode.hazardTag}</span>
                 </div>
@@ -877,7 +886,7 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
                     />
                   </div>
                   <div className="min-w-0">
-                    <h3 className="font-display text-lg font-bold tracking-wide text-[#221208] truncate">
+                    <h3 className="font-display text-lg 2xl:text-xl font-bold tracking-wide text-[#221208] truncate">
                       {previewNode.title}
                     </h3>
                     <p className="mt-0.5 text-xs leading-snug text-[#5c4028]">
@@ -888,34 +897,310 @@ export const ExpeditionMapModal: React.FC<ExpeditionMapModalProps> = ({
 
                 <div className="mt-3.5 border-t border-dashed border-[#7a542f]/45 pt-2.5 flex items-start gap-1.5 text-xs leading-relaxed text-[#4f331c]">
                   <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9c241b]" />
-                  <span>{NODE_META[previewNode.type].rewardHint}</span>
+                  <span>
+                    {language === 'en'
+                      ? NODE_META[previewNode.type].rewardHintEn
+                      : NODE_META[previewNode.type].rewardHint}
+                  </span>
                 </div>
               </div>
 
-              <div className="mt-4">
+              <div className="mt-4 space-y-2">
                 {isPreviewReachable ? (
                   <button
                     type="button"
                     data-enter-node={previewNode.id}
                     onClick={() => onSelectNode(previewNode.id)}
-                    className="w-full border-2 border-[#260906] bg-gradient-to-b from-[#b53226] to-[#7d1912] px-5 py-2.5 font-brush text-lg tracking-[0.26em] text-[#fff3de] shadow-[0_3px_0_#260906] transition-transform hover:-translate-y-0.5 active:translate-y-0"
+                    className="w-full rounded-xl border-2 border-[#42130c] bg-gradient-to-b from-[#b83528] to-[#821b13] px-5 py-2.5 font-brush text-lg 2xl:text-xl tracking-[0.26em] text-[#fff3de] shadow-[0_4px_0_#3b120b] transition-transform hover:-translate-y-0.5 active:translate-y-0"
                   >
-                    启程入阵
+                    {t(language, 'mapEnterNode')}
                   </button>
                 ) : completedSet.has(previewNode.id) ? (
-                  <div className="border border-[#755331]/45 bg-[#dfd0ad] py-2 text-center text-xs font-semibold text-[#5e442b]">
-                    已勘破此境
+                  <div className="rounded-xl border border-[#755331]/45 bg-[#dfd0ad] py-2 text-center text-xs font-semibold text-[#5e442b]">
+                    {t(language, 'mapClearedNode')}
                   </div>
                 ) : (
-                  <div className="border border-[#755331]/45 bg-[#dfd0ad] py-2 text-center text-xs font-semibold text-[#5e442b]">
-                    先择可达路线
+                  <div className="rounded-xl border border-[#755331]/45 bg-[#dfd0ad] py-2 text-center text-xs font-semibold text-[#5e442b]">
+                    {t(language, 'mapNeedReachable')}
                   </div>
                 )}
+                <p className="text-center text-[10px] tracking-wide text-[#6e5134]">
+                  {t(language, 'mapLegendHint')}
+                </p>
               </div>
             </section>
           )}
         </div>
       </div>
+    </div>
+  );
+};
+
+type SatchelHoverItem =
+  | { kind: 'relic'; relicId: RelicId }
+  | { kind: 'augment'; augmentId: AugmentId; count: number }
+  | { kind: 'curse'; curseId: CurseId; key: string };
+
+const SatchelPanel: React.FC<{
+  hud: HudSnapshot;
+  language: AppLanguage;
+  activeAugList: Array<[AugmentId, number]>;
+}> = ({ hud, language, activeAugList }) => {
+  const outerRef = useRef<HTMLDivElement | null>(null);
+  const [hovered, setHovered] = useState<SatchelHoverItem | null>(null);
+  const [offset, setOffset] = useState<{ topPx: number; caretTopPx: number }>({
+    topPx: 12,
+    caretTopPx: 18,
+  });
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  const updateOffset = (el: HTMLElement) => {
+    const outerRect = outerRef.current?.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    if (!outerRect) return;
+    const relTop = elRect.top - outerRect.top;
+    const estimatedTooltipH = 148;
+    const maxViewportTopPx =
+      typeof window !== 'undefined'
+        ? Math.max(-outerRect.top + 12, window.innerHeight - outerRect.top - estimatedTooltipH - 14)
+        : 200;
+    const desiredTopPx = Math.max(-40, Math.min(200, relTop - 16));
+    const topPx = Math.min(desiredTopPx, maxViewportTopPx);
+    const caretTopPx = Math.max(14, Math.min(116, relTop - topPx + elRect.height / 2 - 6));
+    setOffset({ topPx, caretTopPx });
+  };
+
+  return (
+    <div
+      ref={outerRef}
+      data-testid="map-satchel"
+      className="relative max-h-[360px] 2xl:max-h-[460px] flex flex-col rounded-2xl border border-[#7c562c] px-4 py-3.5"
+      style={{
+        background: 'linear-gradient(160deg, rgba(58, 40, 26, 0.94) 0%, rgba(39, 27, 18, 0.96) 100%)',
+        boxShadow: 'inset 0 0 0 1px rgba(214, 166, 98, 0.28), 0 10px 24px rgba(10, 7, 5, 0.65)',
+      }}
+    >
+      <div className="flex items-center justify-between pb-1.5 border-b border-dashed border-[#a67c4e]/40">
+        <span className="font-display text-xs 2xl:text-sm font-bold tracking-[0.2em] text-[#f0dec0]">
+          {t(language, 'mapSatchelTitle')}
+        </span>
+        <span className="text-[11px] text-[#c7ae87] tabular-nums">
+          {hud.activeRelics.length + activeAugList.length}
+        </span>
+      </div>
+
+      {hud.activeRelics.length === 0 &&
+      activeAugList.length === 0 &&
+      hud.activeCurses.length === 0 ? (
+        <div className="mt-2.5 flex items-center gap-2.5 rounded-xl border border-dashed border-[#967048]/45 bg-[#2a1d13]/72 px-3 py-2.5">
+          <span
+            aria-hidden="true"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#9b7447]/45 bg-[#22170f]"
+          >
+            <span className="h-2 w-2 rotate-45 rounded-[1px] bg-[#cfa05b]/75" />
+          </span>
+          <p className="text-[11px] leading-snug text-[#ccb697]">
+            {t(language, 'mapSatchelEmpty')}
+          </p>
+        </div>
+      ) : (
+        <div className="mt-2.5 space-y-2.5 overflow-y-auto pr-1">
+          {hud.activeRelics.length > 0 && (
+            <div className="grid grid-cols-4 gap-1.5">
+              {hud.activeRelics.map((relicId) => {
+                const r = RELIC_MAP[relicId];
+                if (!r) return null;
+                const isActive = hovered?.kind === 'relic' && hovered.relicId === relicId;
+                return (
+                  <button
+                    key={relicId}
+                    type="button"
+                    data-satchel-relic={relicId}
+                    aria-label={`${r.name}：${r.summary}`}
+                    onMouseEnter={(e) => {
+                      updateOffset(e.currentTarget);
+                      setHovered({ kind: 'relic', relicId });
+                    }}
+                    onMouseLeave={() => {
+                      setHovered((prev) =>
+                        prev?.kind === 'relic' && prev.relicId === relicId ? null : prev
+                      );
+                    }}
+                    onFocus={(e) => {
+                      updateOffset(e.currentTarget);
+                      setHovered({ kind: 'relic', relicId });
+                    }}
+                    onBlur={() => {
+                      setHovered((prev) =>
+                        prev?.kind === 'relic' && prev.relicId === relicId ? null : prev
+                      );
+                    }}
+                    className="flex aspect-square cursor-help items-center justify-center rounded-xl border border-[#5e4124] bg-[#2c1f14] transition-transform hover:-translate-y-0.5"
+                    style={{
+                      boxShadow: isActive
+                        ? `inset 0 0 0 1px #f7de7e, 0 0 0 1px ${r.accent}`
+                        : `inset 0 0 0 1px ${r.accent}99`,
+                    }}
+                  >
+                    <RelicInkIcon relicId={relicId} className="h-6 w-6" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {activeAugList.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {activeAugList.map(([id, count]) => {
+                const aug = AUGMENT_MAP[id];
+                if (!aug) return null;
+                const rarity = RARITY_META[aug.rarity];
+                const isActive = hovered?.kind === 'augment' && hovered.augmentId === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    data-satchel-augment={id}
+                    aria-label={`${aug.name}：${aug.summary}`}
+                    onMouseEnter={(e) => {
+                      updateOffset(e.currentTarget);
+                      setHovered({ kind: 'augment', augmentId: id, count });
+                    }}
+                    onMouseLeave={() => {
+                      setHovered((prev) =>
+                        prev?.kind === 'augment' && prev.augmentId === id ? null : prev
+                      );
+                    }}
+                    onFocus={(e) => {
+                      updateOffset(e.currentTarget);
+                      setHovered({ kind: 'augment', augmentId: id, count });
+                    }}
+                    onBlur={() => {
+                      setHovered((prev) =>
+                        prev?.kind === 'augment' && prev.augmentId === id ? null : prev
+                      );
+                    }}
+                    style={{
+                      color: rarity.color,
+                      backgroundColor: rarity.bg,
+                      borderColor: isActive ? '#f7de7e' : `${rarity.border}bb`,
+                    }}
+                    className="flex cursor-help items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold transition-transform hover:-translate-y-0.5"
+                  >
+                    <AugmentRuneBadgeIcon augmentId={id} rarity={aug.rarity} className="h-3.5 w-3.5 shrink-0" />
+                    <span>{aug.name}</span>
+                    {count > 1 && (
+                      <span className="ml-0.5 flex items-center gap-0.5" aria-hidden="true">
+                        {Array.from({ length: count }).map((_, pipIdx) => (
+                          <span
+                            key={pipIdx}
+                            className="inline-block h-1.5 w-1.5 rotate-45 rounded-[1px] border border-[#2a1d10]"
+                            style={{ backgroundColor: rarity.color }}
+                          />
+                        ))}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {hud.activeCurses.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {hud.activeCurses.map((cid, idx) => {
+                const curse = CURSE_MAP[cid];
+                if (!curse) return null;
+                const key = `${cid}-${idx}`;
+                const isActive = hovered?.kind === 'curse' && hovered.key === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    data-satchel-curse={cid}
+                    aria-label={`${curse.name}：${curse.summary}`}
+                    onMouseEnter={(e) => {
+                      updateOffset(e.currentTarget);
+                      setHovered({ kind: 'curse', curseId: cid, key });
+                    }}
+                    onMouseLeave={() => {
+                      setHovered((prev) =>
+                        prev?.kind === 'curse' && prev.key === key ? null : prev
+                      );
+                    }}
+                    onFocus={(e) => {
+                      updateOffset(e.currentTarget);
+                      setHovered({ kind: 'curse', curseId: cid, key });
+                    }}
+                    onBlur={() => {
+                      setHovered((prev) =>
+                        prev?.kind === 'curse' && prev.key === key ? null : prev
+                      );
+                    }}
+                    className="flex cursor-help items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold transition-transform hover:-translate-y-0.5"
+                    style={{
+                      backgroundColor: curse.bgTint,
+                      color: curse.accent,
+                      borderColor: isActive ? '#f7de7e' : curse.sealColor,
+                    }}
+                  >
+                    <CurseSigilIcon curseId={cid} className="h-3.5 w-3.5 shrink-0" />
+                    <span>{curse.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Floating Hand-Inked Parchment Tooltip anchored outside overflow-y-auto scroll container */}
+      {hovered && (
+        <div
+          className={
+            isDesktop
+              ? 'pointer-events-none absolute left-[calc(100%+12px)] z-50'
+              : 'pointer-events-none absolute left-2 top-[calc(100%+10px)] z-50'
+          }
+          style={isDesktop ? { top: `${offset.topPx}px` } : undefined}
+        >
+          {hovered.kind === 'relic' && RELIC_MAP[hovered.relicId] && (
+            <RelicParchmentTooltip
+              testId="satchel-tooltip"
+              relic={RELIC_MAP[hovered.relicId]}
+              pointerSide={isDesktop ? 'left' : 'top'}
+              pointerOffsetPx={isDesktop ? offset.caretTopPx : 24}
+            />
+          )}
+          {hovered.kind === 'augment' && AUGMENT_MAP[hovered.augmentId] && (
+            <AugmentParchmentTooltip
+              testId="satchel-tooltip"
+              augment={AUGMENT_MAP[hovered.augmentId]}
+              count={hovered.count}
+              pointerSide={isDesktop ? 'left' : 'top'}
+              pointerOffsetPx={isDesktop ? offset.caretTopPx : 24}
+            />
+          )}
+          {hovered.kind === 'curse' && CURSE_MAP[hovered.curseId] && (
+            <CurseParchmentTooltip
+              testId="satchel-tooltip"
+              curse={CURSE_MAP[hovered.curseId]}
+              pointerSide={isDesktop ? 'left' : 'top'}
+              pointerOffsetPx={isDesktop ? offset.caretTopPx : 24}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 };

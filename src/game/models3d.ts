@@ -20,7 +20,7 @@ export function toWorldZ(logicalY: number): number {
  * hand-drawn illustration rather than smooth plastic.
  */
 export function applyHandDrawnToonShader<T extends THREE.MeshToonMaterial>(mat: T): T {
-  mat.customProgramCacheKey = () => 'hand-drawn-ink-toon-v2';
+  mat.customProgramCacheKey = () => 'hand-drawn-ink-toon-v3';
   mat.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <dithering_fragment>',
@@ -30,9 +30,10 @@ export function applyHandDrawnToonShader<T extends THREE.MeshToonMaterial>(mat: 
       float hdLum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
       float hdHatchA = smoothstep(0.35, 0.78, sin((gl_FragCoord.x + gl_FragCoord.y) * 0.52));
       float hdHatchZone = smoothstep(0.05, 0.12, hdLum) * (1.0 - smoothstep(0.28, 0.48, hdLum));
-      float hdInkShade = 1.0 - hdHatchZone * 0.24 * (1.0 - hdHatchA);
-      gl_FragColor.rgb = floor(gl_FragColor.rgb * 12.0 + 0.5) / 12.0;
-      gl_FragColor.rgb = gl_FragColor.rgb * hdInkShade + (hdNoise - 0.5) * 0.026 * smoothstep(0.04, 0.18, hdLum);
+      float hdInkShade = 1.0 - hdHatchZone * 0.22 * (1.0 - hdHatchA);
+      float hdQLum = floor(hdLum * 16.0 + 0.5) / 16.0;
+      float hdLumScale = hdLum > 0.002 ? mix(1.0, hdQLum / hdLum, 0.72) : 1.0;
+      gl_FragColor.rgb = gl_FragColor.rgb * hdLumScale * hdInkShade + (hdNoise - 0.5) * 0.024 * smoothstep(0.04, 0.18, hdLum);
       `
     );
   };
@@ -533,6 +534,8 @@ function makeTubeHorn(
 
 export interface PaddleAssembly {
   group: THREE.Group;
+  barrierGroup: THREE.Group;
+  strikePivot: THREE.Group;
   coreMat: THREE.MeshToonMaterial;
   capeMat: THREE.MeshToonMaterial;
   bronzeMat: THREE.MeshToonMaterial;
@@ -554,6 +557,8 @@ export interface PaddleAssembly {
   strikeArcMat: THREE.MeshBasicMaterial;
   heroGroundRing: THREE.Mesh;
   heroGroundRingMat: THREE.MeshBasicMaterial;
+  catchWindowRing: THREE.Mesh;
+  catchWindowRingMat: THREE.MeshBasicMaterial;
   shadowMesh: THREE.Mesh;
 }
 
@@ -565,6 +570,8 @@ export function createPaddleAssembly(
   suite: MaterialSuite
 ): PaddleAssembly {
   const group = new THREE.Group();
+  const barrierGroup = new THREE.Group();
+  group.add(barrierGroup);
   const ink = suite.inkOutlineMat;
   const edgeMat = suite.inkLineMat;
 
@@ -588,7 +595,7 @@ export function createPaddleAssembly(
   );
   const bladeMat = makeToonSteelMat(suite, 0xe8eef7);
 
-  // 1. Ink-outlined Stone & Bronze Rebound Dais
+  // 1. Ink-outlined Stone & Bronze Rebound Dais (widens cleanly with barrier buffs without stretching knight)
   const sledShape = new THREE.Shape();
   sledShape.moveTo(-1.42, -0.15);
   sledShape.lineTo(1.42, -0.15);
@@ -613,19 +620,19 @@ export function createPaddleAssembly(
   sled.receiveShadow = true;
   addInkOutline(sled, ink, 1.055);
   addInkEdges(sled, edgeMat, 22);
-  group.add(sled);
+  barrierGroup.add(sled);
 
   for (const side of [-1, 1]) {
     const bumper = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.2, 6), bronzeMat);
     bumper.position.set(side * 1.54, 0.12, 0);
     addInkOutline(bumper, ink, 1.1);
     addInkEdges(bumper, edgeMat, 24);
-    group.add(bumper);
+    barrierGroup.add(bumper);
   }
   const frontEnergyBar = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.06, 0.07), coreMat);
   frontEnergyBar.position.set(0, 0.18, -0.15);
   addInkEdges(frontEnergyBar, edgeMat, 30);
-  group.add(frontEnergyBar);
+  barrierGroup.add(frontEnergyBar);
 
   // 2. Sculpted Cel-Shaded Chiseled Knight Body (faceted comic geometry — no smooth plastic spheres)
   const warriorBody = new THREE.Group();
@@ -874,7 +881,7 @@ export function createPaddleAssembly(
     laserWings.add(mount);
   }
   laserWings.visible = false;
-  group.add(laserWings);
+  barrierGroup.add(laserWings);
 
   // 6. Active Guard Ward Shield Barrier
   const guardMat = new THREE.MeshBasicMaterial({
@@ -890,7 +897,7 @@ export function createPaddleAssembly(
   guardDome.scale.set(1.05, 1, 0.48);
   guardDome.position.set(0, 0.48, 0.28);
   guardDome.visible = false;
-  group.add(guardDome);
+  barrierGroup.add(guardDome);
 
   // 7. Arcane Parry Shield Arc
   const parryMat = new THREE.MeshBasicMaterial({
@@ -906,9 +913,9 @@ export function createPaddleAssembly(
   parryArc.rotation.z = Math.PI * 1.14;
   parryArc.position.set(0, 0.38, 0.35);
   parryArc.visible = false;
-  group.add(parryArc);
+  barrierGroup.add(parryArc);
 
-  // 7b. Charge-Up Aura Ring + Active Sword-Strike Crescent
+  // 7b. Charge-Up Aura Ring + Aim-Aligned Sword-Strike Crescent
   const chargeRingMat = new THREE.MeshBasicMaterial({
     color: 0xe09f3e,
     transparent: true,
@@ -921,6 +928,9 @@ export function createPaddleAssembly(
   chargeRing.position.set(0, 0.16, 0);
   chargeRing.visible = false;
   group.add(chargeRing);
+
+  const strikePivot = new THREE.Group();
+  group.add(strikePivot);
 
   const strikeArcMat = new THREE.MeshBasicMaterial({
     color: 0xfef08a,
@@ -936,7 +946,7 @@ export function createPaddleAssembly(
   strikeArc.rotation.x = -Math.PI / 2;
   strikeArc.position.set(0, 0.28, 0.08);
   strikeArc.visible = false;
-  group.add(strikeArc);
+  strikePivot.add(strikeArc);
 
   const heroGroundRingMat = new THREE.MeshBasicMaterial({
     color: 0xe8b45c,
@@ -950,6 +960,19 @@ export function createPaddleAssembly(
   heroGroundRing.position.set(0, 0.024, 0.02);
   group.add(heroGroundRing);
 
+  const catchWindowRingMat = new THREE.MeshBasicMaterial({
+    color: 0xfde047,
+    transparent: true,
+    opacity: 0.78,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const catchWindowRing = new THREE.Mesh(new THREE.RingGeometry(1.48, 1.66, 40), catchWindowRingMat);
+  catchWindowRing.rotation.x = -Math.PI / 2;
+  catchWindowRing.position.set(0, 0.045, 0.02);
+  catchWindowRing.visible = false;
+  group.add(catchWindowRing);
+
   const shadowMat = new THREE.MeshBasicMaterial({
     map: shadowTex,
     transparent: true,
@@ -959,10 +982,12 @@ export function createPaddleAssembly(
   const shadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 1.35), shadowMat);
   shadowMesh.rotation.x = -Math.PI / 2;
   shadowMesh.position.y = 0.015;
-  group.add(shadowMesh);
+  barrierGroup.add(shadowMesh);
 
   return {
     group,
+    barrierGroup,
+    strikePivot,
     coreMat,
     capeMat,
     bronzeMat,
@@ -984,6 +1009,8 @@ export function createPaddleAssembly(
     strikeArcMat,
     heroGroundRing,
     heroGroundRingMat,
+    catchWindowRing,
+    catchWindowRingMat,
     shadowMesh,
   };
 }
@@ -1742,6 +1769,31 @@ export function createPowerUpArtifact(
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.015;
   root.add(shadow);
+
+  const haloHex =
+    kind === 'multiball'
+      ? 0x60a5fa
+      : kind === 'laser'
+        ? 0xf87171
+        : kind === 'wide'
+          ? 0xe08d3c
+          : kind === 'shield'
+            ? 0xa78bfa
+            : 0x52c498;
+  const haloRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.34, 0.44, 24),
+    new THREE.MeshBasicMaterial({
+      color: haloHex,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  haloRing.rotation.x = -Math.PI / 2;
+  haloRing.position.y = 0.025;
+  root.add(haloRing);
+  root.userData.haloRing = haloRing;
 
   return root;
 }

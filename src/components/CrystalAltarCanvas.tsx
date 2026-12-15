@@ -607,6 +607,18 @@ export const CrystalAltarCanvas: React.FC<CrystalAltarCanvasProps> = ({
         );
       }
 
+      // Outer sovereign astrolabe rune ring framing the stone arch
+      drawOrbitRing(
+        anchorX,
+        anchorY - 4 * unitScale,
+        124 * unitScale,
+        44 * unitScale,
+        -0.08 + ptr.x * 0.03,
+        elapsed * 0.34,
+        '#c9933b',
+        0.3 + flare * 0.25
+      );
+
       // Front cyan orbital ring
       drawOrbitRing(
         anchorX,

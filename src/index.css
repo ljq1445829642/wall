@@ -2,8 +2,8 @@
 
 @theme {
   --font-display: "Noto Serif SC", "Chakra Petch", "Noto Sans SC", ui-serif, serif;
-  --font-brush: "Ma Shan Zheng", "Zhi Mang Xing", "Noto Serif SC", serif;
-  --font-calligraphy: "Zhi Mang Xing", "Ma Shan Zheng", "Long Cang", "Noto Serif SC", serif;
+  --font-brush: "Ma Shan Zheng", "Noto Serif SC", serif;
+  --font-calligraphy: "Ma Shan Zheng", "Noto Serif SC", serif;
   --font-sans: "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "Noto Sans SC", ui-monospace, SFMono-Regular, monospace;
 }
@@ -22,6 +22,16 @@
     font-family: var(--font-sans);
     touch-action: none;
   }
+
+  button:focus-visible,
+  [role="button"]:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #f2c86b;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(7, 8, 12, 0.85);
+  }
 }
 
 .tabular-nums {
@@ -36,69 +46,82 @@
   font-family: var(--font-calligraphy);
 }
 
-/* Hand-inked parchment-obsidian game frames — crisp ink edge + warm bronze double-rule */
+/* Hand-inked sculpted mineral-indigo & burnished walnut-bronze frames (zero pure-black rectangles) */
 .ink-panel {
-  background-color: #11131c;
+  border-radius: 18px;
+  background-color: #1c2233;
   background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(212, 168, 92, 0.08) 0%, transparent 62%),
-    repeating-linear-gradient(
-      -45deg,
-      rgba(255, 255, 255, 0.012) 0px,
-      rgba(255, 255, 255, 0.012) 1px,
-      transparent 1px,
-      transparent 8px
-    );
-  border: 2px solid #07080c;
+    radial-gradient(ellipse at 50% 0%, rgba(235, 188, 106, 0.16) 0%, transparent 62%),
+    linear-gradient(165deg, rgba(42, 50, 74, 0.94) 0%, rgba(24, 30, 46, 0.96) 58%, rgba(30, 24, 22, 0.97) 100%);
+  border: 2px solid #7d5b32;
   box-shadow:
-    inset 0 0 0 1px rgba(210, 166, 94, 0.34),
-    5px 6px 0 rgba(5, 6, 10, 0.94);
+    inset 0 1px 0 rgba(255, 232, 182, 0.24),
+    inset 0 0 0 1px rgba(212, 166, 94, 0.26),
+    0 14px 30px rgba(10, 8, 14, 0.68);
 }
 
 .ink-card {
-  background-color: #0e1018;
-  border: 2px solid #07080c;
+  border-radius: 14px;
+  background: linear-gradient(170deg, rgba(40, 48, 70, 0.92) 0%, rgba(26, 31, 46, 0.95) 100%);
+  border: 1.5px solid rgba(196, 152, 88, 0.42);
   box-shadow:
-    inset 0 0 0 1px rgba(235, 226, 206, 0.14),
-    3px 4px 0 rgba(5, 6, 10, 0.88);
+    inset 0 1px 0 rgba(250, 232, 195, 0.14),
+    0 8px 18px rgba(12, 10, 16, 0.45);
 }
 
-/* Carved game plaque for diegetic corner HUD emblems & stone ledges */
+/* Warm parchment ledger folio surface matching illuminated manuscripts */
+.parchment-folio {
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 42%, #f3e6cb 0%, #e6d3ad 62%, #d4ba8b 100%);
+  border: 2px solid #5b3d22;
+  color: #24160b;
+  box-shadow:
+    inset 0 0 36px rgba(104, 68, 30, 0.24),
+    inset 0 1px 0 rgba(255, 248, 228, 0.72),
+    0 16px 36px rgba(16, 11, 8, 0.65);
+}
+
+.parchment-subcard {
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(248, 238, 214, 0.88) 0%, rgba(232, 214, 178, 0.92) 100%);
+  border: 1.5px solid rgba(110, 76, 39, 0.45);
+  color: #27180c;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 236, 0.78),
+    0 4px 10px rgba(64, 42, 18, 0.16);
+}
+
+/* Carved bronze & mineral-slate game plaque for diegetic corner HUD emblems */
 .game-plaque {
-  background: linear-gradient(180deg, rgba(22, 24, 34, 0.94) 0%, rgba(12, 14, 21, 0.96) 100%);
-  border: 2px solid #06070b;
+  border-radius: 14px;
+  background: linear-gradient(175deg, rgba(44, 52, 76, 0.94) 0%, rgba(25, 31, 47, 0.95) 65%, rgba(36, 28, 22, 0.96) 100%);
+  border: 1.5px solid rgba(208, 159, 82, 0.56);
   box-shadow:
-    inset 0 1px 0 rgba(246, 221, 168, 0.16),
-    inset 0 0 0 1px rgba(207, 150, 66, 0.32),
-    4px 5px 0 rgba(4, 5, 9, 0.94);
+    inset 0 1px 0 rgba(255, 234, 188, 0.24),
+    inset 0 0 0 1px rgba(32, 22, 14, 0.6),
+    0 6px 14px rgba(10, 9, 14, 0.55);
 }
 
-/* Chamfered stone-vellum tablet for Tarot/Augment/Hearth choices */
+/* Sculpted rounded-bevel tablet for Tarot/Augment/Hearth choices without clip-path border slicing */
 .game-tablet {
-  clip-path: polygon(
-    12px 0,
-    calc(100% - 12px) 0,
-    100% 12px,
-    100% calc(100% - 12px),
-    calc(100% - 12px) 100%,
-    12px 100%,
-    0 calc(100% - 12px),
-    0 12px
-  );
-  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease;
+  border-radius: 16px;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), filter 160ms ease, box-shadow 180ms ease;
 }
 
-.game-tablet:hover:not(:disabled) {
-  transform: translateY(-4px);
+.game-tablet:hover:not(:disabled),
+.game-tablet:focus-visible:not(:disabled) {
+  transform: translateY(-5px);
   filter: brightness(1.08);
 }
 
 .game-tablet:active:not(:disabled) {
-  transform: translateY(0px);
+  transform: translateY(1px);
 }
 
 /* Slanted carved ribbon button for title / pause / event choices */
 .game-ribbon-btn {
   position: relative;
+  border-radius: 12px;
   transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms ease, filter 140ms ease;
 }
 
@@ -106,8 +129,8 @@
   content: "";
   position: absolute;
   inset: 0;
-  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 8px 50%);
-  background: linear-gradient(90deg, rgba(207, 150, 66, 0.24) 0%, rgba(207, 150, 66, 0.08) 70%, transparent 100%);
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(220, 166, 78, 0.24) 0%, rgba(220, 166, 78, 0.08) 70%, transparent 100%);
   opacity: 0;
   transform: translateX(-8px);
   transition: opacity 160ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -122,18 +145,19 @@
 
 /* Wax seal trigger for Embark / Enter Node */
 .game-wax-seal {
-  background: radial-gradient(circle at 32% 28%, #d45b4f 0%, #9b2d29 58%, #671918 100%);
+  border-radius: 14px;
+  background: radial-gradient(circle at 32% 28%, #d65e52 0%, #9e2f2a 58%, #6c1b18 100%);
   color: #fdf1e4;
-  border: 2px solid #07080c;
+  border: 2px solid #42110e;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 219, 198, 0.45),
-    inset 0 -3px 6px rgba(42, 8, 8, 0.7),
-    4px 5px 0 rgba(4, 5, 9, 0.92);
+    inset 0 1.5px 0 rgba(255, 224, 202, 0.5),
+    inset 0 -3px 6px rgba(42, 8, 8, 0.55),
+    0 6px 14px rgba(24, 8, 8, 0.58);
   transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), filter 140ms ease;
 }
 
 .game-wax-seal:hover:not(:disabled) {
-  filter: brightness(1.12);
+  filter: brightness(1.1);
   transform: translateY(-1.5px) scale(1.02);
 }
 
@@ -142,58 +166,63 @@
 }
 
 .ink-btn-primary {
-  background: linear-gradient(180deg, #dfb05d 0%, #c88d3a 60%, #9f6a24 100%);
-  color: #120d07;
-  border: 2px solid #07080c;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ebc170 0%, #cf9540 58%, #a66e26 100%);
+  color: #1f1308;
+  border: 2px solid #4a2d10;
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 205, 0.5),
-    3px 4px 0 #06070b;
-  transition: transform 110ms ease, filter 140ms ease, box-shadow 110ms ease;
+    inset 0 1px 0 rgba(255, 245, 218, 0.65),
+    0 5px 12px rgba(20, 12, 5, 0.52);
+  transition: transform 120ms ease, filter 140ms ease, box-shadow 120ms ease;
 }
 
 .ink-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-  transform: translate(-1px, -1px);
+  filter: brightness(1.07);
+  transform: translateY(-1.5px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 205, 0.6),
-    4px 5px 0 #06070b;
+    inset 0 1px 0 rgba(255, 248, 226, 0.72),
+    0 7px 16px rgba(20, 12, 5, 0.58);
 }
 
 .ink-btn-primary:active:not(:disabled) {
-  transform: translate(1px, 1px);
-  box-shadow: 1px 1px 0 #06070b;
+  transform: translateY(1px);
+  box-shadow: 0 2px 6px rgba(20, 12, 5, 0.45);
 }
 
 .ink-btn-secondary {
-  background: linear-gradient(180deg, #1b1f2d 0%, #12151f 100%);
-  color: #e6dfd0;
-  border: 2px solid #07080c;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #2d364d 0%, #202739 100%);
+  color: #efe7d5;
+  border: 1.5px solid rgba(198, 155, 88, 0.52);
   box-shadow:
-    inset 0 0 0 1px rgba(225, 214, 190, 0.2),
-    2px 3px 0 #06070b;
-  transition: transform 110ms ease, border-color 140ms ease, background-color 140ms ease;
+    inset 0 1px 0 rgba(244, 228, 198, 0.16),
+    0 4px 10px rgba(10, 12, 20, 0.45);
+  transition: transform 120ms ease, border-color 140ms ease, background-color 140ms ease;
 }
 
 .ink-btn-secondary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #23283a 0%, #181c29 100%);
+  background: linear-gradient(180deg, #37425d 0%, #273046 100%);
+  border-color: rgba(235, 189, 108, 0.78);
   box-shadow:
-    inset 0 0 0 1px rgba(210, 166, 94, 0.58),
-    3px 4px 0 #06070b;
-  transform: translate(-1px, -1px);
+    inset 0 1px 0 rgba(255, 240, 210, 0.26),
+    0 6px 14px rgba(10, 12, 20, 0.52);
+  transform: translateY(-1px);
 }
 
 .ink-crest-cta {
-  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0 50%);
-  background: linear-gradient(180deg, #e7b863 0%, #c88d3a 55%, #9b6420 100%);
-  color: #140e07;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #ecc06d 0%, #cf943e 55%, #a16922 100%);
+  color: #1f1308;
+  border: 2px solid #4d2e10;
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 244, 214, 0.72),
-    inset 0 -2px 0 rgba(64, 38, 12, 0.62);
+    inset 0 1.5px 0 rgba(255, 246, 222, 0.74),
+    inset 0 -2px 0 rgba(78, 46, 14, 0.45),
+    0 6px 14px rgba(18, 10, 4, 0.48);
   transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), filter 140ms ease;
 }
 
 .ink-crest-cta:hover:not(:disabled) {
-  filter: brightness(1.09);
+  filter: brightness(1.08);
   transform: translateY(-1.5px);
 }
 
@@ -317,12 +346,12 @@
 }
 
 .relic-scroll-unroll {
-  animation: scrollEnvelopeLife 3.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: scrollEnvelopeLife 4.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .relic-scroll-body {
   overflow: hidden;
-  animation: scrollParchmentUnroll 3.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: scrollParchmentUnroll 4.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes centerScrollOpen {
@@ -651,8 +680,8 @@
 
 @keyframes modalInkEnter {
   0% {
-    opacity: 0;
-    transform: translateY(10px) scale(0.97);
+    opacity: 0.94;
+    transform: translateY(8px) scale(0.985);
   }
   100% {
     opacity: 1;
@@ -881,9 +910,10 @@
   -webkit-appearance: none;
   appearance: none;
   height: 8px;
+  border-radius: 9999px;
   background: #473321;
-  border: 1.5px solid #1b120b;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+  border: 1.5px solid #2b1d12;
+  box-shadow: inset 0 1px 2px rgba(24, 14, 6, 0.45);
   cursor: pointer;
 }
 
@@ -892,20 +922,105 @@
   appearance: none;
   width: 18px;
   height: 18px;
+  border-radius: 9999px;
   background: radial-gradient(circle at 35% 35%, #f5d288 0%, #c88d3a 65%, #8a5a1b 100%);
-  border: 2px solid #1a110a;
-  box-shadow: 0 2px 0 #1a110a;
+  border: 2px solid #2b1c10;
+  box-shadow: 0 2px 5px rgba(20, 12, 5, 0.55);
   cursor: pointer;
 }
 
 .game-range::-moz-range-thumb {
   width: 18px;
   height: 18px;
-  border-radius: 0;
+  border-radius: 9999px;
   background: radial-gradient(circle at 35% 35%, #f5d288 0%, #c88d3a 65%, #8a5a1b 100%);
-  border: 2px solid #1a110a;
-  box-shadow: 0 2px 0 #1a110a;
+  border: 2px solid #2b1c10;
+  box-shadow: 0 2px 5px rgba(20, 12, 5, 0.55);
   cursor: pointer;
+}
+
+@keyframes relicTooltipEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(-4px, 4px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.relic-tooltip-enter {
+  animation: relicTooltipEnter 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes inkCurtainSweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(-92%, 0, 0);
+  }
+  26% {
+    opacity: 0.96;
+    transform: translate3d(-12%, 0, 0);
+  }
+  58% {
+    opacity: 0.92;
+    transform: translate3d(14%, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(96%, 0, 0);
+  }
+}
+
+@keyframes inkCurtainGold {
+  0% {
+    opacity: 0;
+    transform: translate3d(-96%, 0, 0);
+  }
+  34% {
+    opacity: 0.85;
+    transform: translate3d(-6%, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(102%, 0, 0);
+  }
+}
+
+.ink-curtain-sweep {
+  animation: inkCurtainSweep 0.54s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ink-curtain-gold {
+  animation: inkCurtainGold 0.54s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes mapRouteMarch {
+  0% {
+    stroke-dashoffset: 24;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.map-route-active {
+  animation: mapRouteMarch 1.35s linear infinite;
+}
+
+@keyframes skillReadyGleam {
+  0%,
+  100% {
+    box-shadow: inset 0 1px 0 rgba(250, 224, 158, 0.38), 0 4px 10px rgba(14, 10, 8, 0.45);
+  }
+  50% {
+    box-shadow: inset 0 1px 0 rgba(255, 236, 178, 0.72), 0 0 14px rgba(214, 162, 74, 0.38), 0 4px 10px rgba(14, 10, 8, 0.45);
+  }
+}
+
+.skill-ready-gleam {
+  animation: skillReadyGleam 2.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

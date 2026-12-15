@@ -1,5 +1,6 @@
+import { getCalamityConfig } from './calamity';
 import { ARENA_WALL_MARGIN, ARENA_WIDTH, PALETTE } from './constants';
-import { BossEntity, Brick, BrickKind, EnemyEntity, EnemyKind, MapNodeType } from './types';
+import { BossEntity, BossPattern, Brick, BrickKind, EnemyEntity, EnemyKind, EnemyProjectile, MapNodeType } from './types';
 
 export function isBossStage(stage: number): boolean {
   return stage > 0 && stage % 5 === 0;
@@ -29,7 +30,8 @@ function makeEnemy(
   tierScale: number,
   nextId: () => number,
   isElite = false,
-  customName?: string
+  customName?: string,
+  rand: () => number = Math.random
 ): EnemyEntity {
   const scale = isElite ? 1.26 : 1;
   if (kind === 'turret') {
@@ -43,12 +45,12 @@ function makeEnemy(
       baseY: y,
       width: Math.round(68 * scale),
       height: Math.round(52 * scale),
-      vx: (Math.random() < 0.5 ? 1 : -1) * ((isElite ? 78 : 62) + tierScale * 10),
+      vx: (rand() < 0.5 ? 1 : -1) * ((isElite ? 78 : 62) + tierScale * 10),
       vy: 0,
       hp,
       maxHp: hp,
       hitFlash: 0,
-      attackTimer: 1.4 + Math.random() * 0.9,
+      attackTimer: 1.4 + rand() * 0.9,
       telegraphTimer: 0,
       targetX: x,
       diving: false,
@@ -69,12 +71,12 @@ function makeEnemy(
       baseY: y,
       width: Math.round(66 * scale),
       height: Math.round(48 * scale),
-      vx: (Math.random() < 0.5 ? 1 : -1) * ((isElite ? 156 : 126) + tierScale * 14),
+      vx: (rand() < 0.5 ? 1 : -1) * ((isElite ? 156 : 126) + tierScale * 14),
       vy: 0,
       hp,
       maxHp: hp,
       hitFlash: 0,
-      attackTimer: 2.0 + Math.random() * 1.0,
+      attackTimer: 2.0 + rand() * 1.0,
       telegraphTimer: 0,
       targetX: x,
       diving: false,
@@ -99,7 +101,7 @@ function makeEnemy(
     hp,
     maxHp: hp,
     hitFlash: 0,
-    attackTimer: 2.1 + Math.random() * 0.8,
+    attackTimer: 2.1 + rand() * 0.8,
     telegraphTimer: 0,
     targetX: x,
     diving: false,
@@ -116,14 +118,16 @@ export function createEliteChampion(
   y: number,
   tierScale: number,
   nextId: () => number,
-  customName?: string
+  customName?: string,
+  rand: () => number = Math.random
 ): EnemyEntity {
-  return makeEnemy(kind, x, y, tierScale, nextId, true, customName);
+  return makeEnemy(kind, x, y, tierScale, nextId, true, customName, rand);
 }
 
 export function createTutorialLayout(
   step: number,
-  nextId: () => number
+  nextId: () => number,
+  rand: () => number = Math.random
 ): { bricks: Brick[]; enemies: EnemyEntity[] } {
   const bricks: Brick[] = [];
   const enemies: EnemyEntity[] = [];
@@ -188,7 +192,7 @@ export function createTutorialLayout(
     }
   } else {
     // Step 4: Single Gargoyle Turret to practice Shield Parry
-    enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.5, 138, 0, nextId, false, '演武石像鬼'));
+    enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.5, 138, 0, nextId, false, '演武石像鬼', rand));
   }
 
   return { bricks, enemies };
@@ -198,11 +202,14 @@ export function createEncounterLayout(
   stage: number,
   nextId: () => number,
   nodeType: MapNodeType = 'combat',
-  seed = 0
+  seed = 0,
+  calamityLevel = 0,
+  rand: () => number = Math.random
 ): { bricks: Brick[]; enemies: EnemyEntity[]; boss: BossEntity | null } {
+  const calamity = getCalamityConfig(calamityLevel);
   if (nodeType === 'boss' || (nodeType === 'combat' && isBossStage(stage))) {
     const tier = Math.max(1, Math.ceil(stage / 5));
-    const maxHp = 42 + (tier - 1) * 20;
+    const maxHp = Math.round((115 + (tier - 1) * 50) * calamity.bossHpScale);
     const bossName = BOSS_NAMES[(tier - 1) % BOSS_NAMES.length];
     const boss: BossEntity = {
       active: true,
@@ -212,12 +219,12 @@ export function createEncounterLayout(
       y: 138,
       width: 216,
       height: 58,
-      vx: 168 + Math.min(tier * 24, 110),
+      vx: 124 + Math.min(tier * 18, 84),
       hp: maxHp,
       maxHp,
       hitFlash: 0,
       pattern: 'patrol',
-      patternTimer: 2.1,
+      patternTimer: 2.8,
       telegraphTimer: 0,
       telegraphTargetXs: [],
       phaseIndex: 0,
@@ -227,8 +234,8 @@ export function createEncounterLayout(
 
     const escortBricks = createBossShieldBricks(stage, tier, nextId);
     const enemies: EnemyEntity[] = [
-      makeEnemy('turret', 230, 166, tier, nextId),
-      makeEnemy('turret', ARENA_WIDTH - 230, 166, tier, nextId),
+      makeEnemy('turret', 230, 166, tier, nextId, false, undefined, rand),
+      makeEnemy('turret', ARENA_WIDTH - 230, 166, tier, nextId, false, undefined, rand),
     ];
     return { bricks: escortBricks, enemies, boss };
   }
@@ -316,6 +323,7 @@ export function createEncounterLayout(
 
       const x = startX + c * (brickW + gap);
       const y = startY + r * (brickH + gap);
+      const finalHp = kind === 'steel' ? hp : Math.max(1, Math.round(hp * calamity.brickHpScale));
 
       bricks.push({
         id: nextId(),
@@ -324,8 +332,8 @@ export function createEncounterLayout(
         width: brickW,
         height: brickH,
         kind,
-        hp,
-        maxHp: hp,
+        hp: finalHp,
+        maxHp: finalHp,
         color,
         glowColor,
         points,
@@ -344,23 +352,23 @@ export function createEncounterLayout(
   const enemies: EnemyEntity[] = [];
   if (nodeType === 'elite') {
     if (seed % 2 === 0) {
-      enemies.push(makeEnemy('turret', 320, 114, tierScale + 1, nextId, true, '黑曜左卫·魔炮'));
-      enemies.push(makeEnemy('obelisk', ARENA_WIDTH - 320, 114, tierScale + 1, nextId, true, '黑曜右卫·巫碑'));
+      enemies.push(makeEnemy('turret', 320, 114, tierScale + 1, nextId, true, '黑曜左卫·魔炮', rand));
+      enemies.push(makeEnemy('obelisk', ARENA_WIDTH - 320, 114, tierScale + 1, nextId, true, '黑曜右卫·巫碑', rand));
     } else {
-      enemies.push(makeEnemy('dasher', 310, 114, tierScale + 1, nextId, true, '血月狼王'));
-      enemies.push(makeEnemy('obelisk', ARENA_WIDTH / 2, 114, tierScale + 1, nextId, true, '天谴督军'));
+      enemies.push(makeEnemy('dasher', 310, 114, tierScale + 1, nextId, true, '血月狼王', rand));
+      enemies.push(makeEnemy('obelisk', ARENA_WIDTH / 2, 114, tierScale + 1, nextId, true, '天谴督军', rand));
     }
   } else {
     const flavor = (stage + seed) % 3;
     if (flavor === 0) {
-      enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.34, 114, tierScale, nextId));
-      enemies.push(makeEnemy('dasher', ARENA_WIDTH * 0.68, 116, tierScale, nextId));
+      enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.34, 114, tierScale, nextId, false, undefined, rand));
+      enemies.push(makeEnemy('dasher', ARENA_WIDTH * 0.68, 116, tierScale, nextId, false, undefined, rand));
     } else if (flavor === 1) {
-      enemies.push(makeEnemy('obelisk', ARENA_WIDTH * 0.5, 114, tierScale, nextId));
-      enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.25, 116, tierScale, nextId));
+      enemies.push(makeEnemy('obelisk', ARENA_WIDTH * 0.5, 114, tierScale, nextId, false, undefined, rand));
+      enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.25, 116, tierScale, nextId, false, undefined, rand));
     } else {
-      enemies.push(makeEnemy('dasher', ARENA_WIDTH * 0.3, 114, tierScale, nextId));
-      enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.7, 114, tierScale, nextId));
+      enemies.push(makeEnemy('dasher', ARENA_WIDTH * 0.3, 114, tierScale, nextId, false, undefined, rand));
+      enemies.push(makeEnemy('turret', ARENA_WIDTH * 0.7, 114, tierScale, nextId, false, undefined, rand));
     }
   }
 
@@ -369,9 +377,10 @@ export function createEncounterLayout(
 
 export function createStageLayout(
   stage: number,
-  nextId: () => number
+  nextId: () => number,
+  rand: () => number = Math.random
 ): { bricks: Brick[]; boss: BossEntity | null } {
-  const res = createEncounterLayout(stage, nextId, isBossStage(stage) ? 'boss' : 'combat', stage);
+  const res = createEncounterLayout(stage, nextId, isBossStage(stage) ? 'boss' : 'combat', stage, 0, rand);
   return { bricks: res.bricks, boss: res.boss };
 }
 
@@ -414,3 +423,171 @@ export function createBossShieldBricks(
 
   return bricks;
 }
+
+export function planBossTelegraph(
+  boss: BossEntity,
+  playerX: number
+): {
+  pattern: BossPattern;
+  targetXs: number[];
+  telegraphDuration: number;
+  calloutText?: string;
+} {
+  const nextPhase = (boss.phaseIndex + 1) % 3;
+  const clampedPlayerX = Math.max(ARENA_WALL_MARGIN + 40, Math.min(ARENA_WIDTH - ARENA_WALL_MARGIN - 40, playerX));
+
+  if (nextPhase === 0) {
+    if (boss.tier >= 3) {
+      return {
+        pattern: 'patrol',
+        targetXs: [clampedPlayerX - 42, clampedPlayerX, clampedPlayerX + 42],
+        telegraphDuration: 0.72,
+        calloutText: `${boss.name} 锁定星陨猎杀！`,
+      };
+    }
+    if (boss.tier === 2) {
+      return {
+        pattern: 'patrol',
+        targetXs: [boss.x - 74, boss.x, boss.x + 74],
+        telegraphDuration: 0.68,
+        calloutText: `${boss.name} 蓄积熔核交叉烈焰！`,
+      };
+    }
+    return {
+      pattern: 'patrol',
+      targetXs: [boss.x - 56, boss.x + 56],
+      telegraphDuration: 0.65,
+    };
+  }
+
+  if (nextPhase === 1) {
+    const lanes = Math.min(3 + boss.tier - 1, 5);
+    const xs: number[] = [];
+    for (let l = 0; l < lanes; l++) {
+      const offset = (l - (lanes - 1) * 0.5) * (boss.tier === 2 ? 52 : 44);
+      xs.push(boss.x + offset);
+    }
+    return {
+      pattern: 'barrage',
+      targetXs: xs,
+      telegraphDuration: 0.72,
+    };
+  }
+
+  return {
+    pattern: 'barrier',
+    targetXs: [boss.x],
+    telegraphDuration: 0.52,
+  };
+}
+
+export function buildBossProjectiles(
+  boss: BossEntity,
+  playerX: number,
+  playerY: number,
+  projSpeedScale: number,
+  nextId: () => number
+): Array<EnemyProjectile> {
+  const result: EnemyProjectile[] = [];
+  const originY = boss.y + boss.height * 0.5 + 6;
+
+  if (boss.pattern === 'patrol') {
+    if (boss.tier >= 3) {
+      // Tier 3+: Aimed Hunter Meteor Salvo converging on player zone
+      for (let i = 0; i < boss.telegraphTargetXs.length; i++) {
+        const tx = boss.telegraphTargetXs[i];
+        const originX = boss.x + (i - 1) * 34;
+        const dx = tx - originX;
+        const dy = Math.max(180, playerY - originY);
+        const mag = Math.hypot(dx, dy) || 1;
+        const speed = (290 + boss.tier * 22) * projSpeedScale;
+        result.push({
+          id: nextId(),
+          x: originX,
+          y: originY,
+          vx: (dx / mag) * speed,
+          vy: (dy / mag) * speed,
+          radius: 9,
+          deflected: false,
+          damage: 1,
+          inflictsStatus: i === 1 ? 'stunned' : 'burning',
+        });
+      }
+      return result;
+    }
+
+    if (boss.tier === 2) {
+      // Tier 2: Cross-Diagonal Magma Blades
+      boss.telegraphTargetXs.forEach((tx, idx) => {
+        const vx = idx === 0 ? 52 : idx === 2 ? -52 : 0;
+        result.push({
+          id: nextId(),
+          x: tx,
+          y: originY,
+          vx: vx * projSpeedScale,
+          vy: (262 + boss.tier * 22) * projSpeedScale,
+          radius: 9,
+          deflected: false,
+          damage: 1,
+          inflictsStatus: 'burning',
+        });
+      });
+      return result;
+    }
+
+    // Tier 1: Abyssal Twin Frost Pillars
+    for (const tx of boss.telegraphTargetXs) {
+      result.push({
+        id: nextId(),
+        x: tx,
+        y: originY,
+        vx: 0,
+        vy: (235 + boss.tier * 22) * projSpeedScale,
+        radius: 8,
+        deflected: false,
+        damage: 1,
+        inflictsStatus: 'frozen',
+      });
+    }
+    return result;
+  }
+
+  if (boss.pattern === 'barrage') {
+    const spreadStep = boss.tier === 2 ? 46 : 34;
+    for (let idx = 0; idx < boss.telegraphTargetXs.length; idx++) {
+      const tx = boss.telegraphTargetXs[idx];
+      const spread = (idx - (boss.telegraphTargetXs.length - 1) * 0.5) * spreadStep;
+      result.push({
+        id: nextId(),
+        x: tx,
+        y: originY,
+        vx: spread * projSpeedScale,
+        vy: (250 + boss.tier * 24) * projSpeedScale,
+        radius: 9,
+        deflected: false,
+        damage: 1,
+        inflictsStatus: boss.tier >= 3 && idx % 2 === 0 ? 'frozen' : 'burning',
+      });
+    }
+    return result;
+  }
+
+  // Barrier phase bonus cinder salvo for Tier 2+ bosses
+  if (boss.pattern === 'barrier' && boss.tier >= 2) {
+    for (const offset of [-64, 64]) {
+      result.push({
+        id: nextId(),
+        x: boss.x + offset,
+        y: originY,
+        vx: (offset * 0.55) * projSpeedScale,
+        vy: 255 * projSpeedScale,
+        radius: 8,
+        deflected: false,
+        damage: 1,
+        inflictsStatus: 'burning',
+      });
+    }
+  }
+  return result;
+}
+

@@ -1,0 +1,57 @@
+{
+  "viewport": {
+    "width": 1280,
+    "height": 800,
+    "pixelRatio": 1
+  },
+  "glRendererString": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "isSoftwareGl": true,
+  "hasGpuTimerQuery": true,
+  "shaderCompileMs": 52.2,
+  "firstFrameRenderMs": 110.1,
+  "sampleCount": 19,
+  "renderCpuMs": {
+    "p50": 5.8,
+    "p95": 18.1,
+    "p99": 18.1,
+    "p99_9": 18.1,
+    "max": 18.7
+  },
+  "frameIntervalMs": {
+    "p50": 758.3,
+    "p95": 941.3,
+    "p99": 941.3,
+    "p99_9": 941.3,
+    "max": 989.9
+  },
+  "hitchOver50msCount": 0,
+  "renderOver16_7Count": 2,
+  "rendererInfo": {
+    "render": {
+      "calls": 416,
+      "peakCalls": 443,
+      "triangles": 43698,
+      "peakTriangles": 44338,
+      "lines": 1654,
+      "points": 96
+    },
+    "memory": {
+      "geometries": 208,
+      "peakGeometries": 338,
+      "textures": 6,
+      "peakTextures": 6,
+      "programs": 17
+    }
+  },
+  "jsHeapMB": {
+    "initial": 37.77,
+    "current": 37.77,
+    "peak": 37.77,
+    "deltaPeak": 0
+  },
+  "simTick": 69,
+  "simPhase": "playing",
+  "measuredFps": 2,
+  "frameDropOver16_7Count": 4,
+  "totalLoopFrames": 4
+}

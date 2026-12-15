@@ -1,6 +1,6 @@
 import { GameMode } from './types';
 
-export type InkSplatterKind = 'damage' | 'clear';
+export type InkSplatterKind = 'damage' | 'clear' | 'parry';
 
 export interface InkSplatterPalette {
   sumi: string;
@@ -56,6 +56,14 @@ export function getInkSplatterPalette(kind: InkSplatterKind): InkSplatterPalette
       accent: '#9c221d',
       highlight: '#d14338',
       durationMs: 920,
+    };
+  }
+  if (kind === 'parry') {
+    return {
+      sumi: '#141008',
+      accent: '#cf9642',
+      highlight: '#fde047',
+      durationMs: 520,
     };
   }
   return {

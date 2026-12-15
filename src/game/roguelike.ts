@@ -1,3 +1,4 @@
+import { getCalamityConfig } from './calamity';
 import { GUARD_BASE_BONUS, INITIAL_LIVES, RALLY_MAX_STACKS_BASE } from './constants';
 import { HERO_MAP } from './heroes';
 import {
@@ -16,71 +17,100 @@ export const RARITY_META: Record<
   { label: string; color: string; border: string; bg: string }
 > = {
   white: {
-    label: '普通',
-    color: '#d4d8e0',
-    border: 'rgba(212, 216, 224, 0.28)',
-    bg: '#13161f',
+    label: '凡纹',
+    color: '#e5bd77',
+    border: 'rgba(229, 189, 119, 0.44)',
+    bg: '#19150f',
   },
   green: {
     label: '精良',
     color: '#5fb88a',
-    border: 'rgba(95, 184, 138, 0.38)',
+    border: 'rgba(95, 184, 138, 0.42)',
     bg: '#111917',
   },
   blue: {
     label: '稀有',
     color: '#5ea4e0',
-    border: 'rgba(94, 164, 224, 0.45)',
+    border: 'rgba(94, 164, 224, 0.48)',
     bg: '#111722',
   },
   red: {
     label: '传说',
     color: '#de5b5b',
-    border: 'rgba(222, 91, 91, 0.55)',
+    border: 'rgba(222, 91, 91, 0.58)',
     bg: '#1c1215',
   },
 };
 
+export const AUGMENT_ARCHETYPE_META: Record<
+  import('./types').AugmentArchetype,
+  { zh: string; en: string; color: string }
+> = {
+  strike: { zh: '破甲重击', en: 'Heavy Strike', color: '#f0b65e' },
+  defense: { zh: '铁壁守御', en: 'Bastion Guard', color: '#7cc49b' },
+  arcane: { zh: '星弧连弩', en: 'Arcane Volley', color: '#7bbef2' },
+  agile: { zh: '身法蓄势', en: 'Swift Tempo', color: '#d9a4eb' },
+};
+
+export function countOwnedArchetypeStacks(
+  activeAugments: Partial<Record<AugmentId, number>>,
+  archetype: import('./types').AugmentArchetype | undefined
+): number {
+  if (!archetype) return 0;
+  let total = 0;
+  for (const aug of AUGMENT_CATALOG) {
+    if (aug.archetype === archetype) {
+      total += activeAugments[aug.id] ?? 0;
+    }
+  }
+  return total;
+}
+
 export const AUGMENT_CATALOG: RoguelikeAugment[] = [
-  // 普通 (White - Common foundations)
+  // 凡纹 (Bronze-Ivory - Common foundations)
   {
     id: 'magnetic_rails',
     name: '磁石护臂',
     rarity: 'white',
-    summary: '护盾加宽 16% · 吸附战利品',
-    accent: '#d4d8e0',
+    archetype: 'defense',
+    summary: '护壁加宽 16% · 吸附战利品',
+    accent: '#e5bd77',
     maxStacks: 3,
   },
   {
     id: 'repair_core',
     name: '余烬愈伤',
     rarity: 'white',
+    archetype: 'defense',
     summary: '恢复 1 点生命 · 金币 +40',
-    accent: '#d4d8e0',
+    accent: '#e5bd77',
     maxStacks: 5,
   },
   {
     id: 'hyper_velocity',
     name: '破风疾行',
     rarity: 'white',
-    summary: '球速 +10% · 战绩 +25%',
-    accent: '#d4d8e0',
+    archetype: 'agile',
+    summary: '球速 +10% · 活动域扩大 · 战绩 +25%',
+    accent: '#e5bd77',
     maxStacks: 3,
   },
   {
     id: 'ricochet_overdrive',
     name: '连击共鸣',
     rarity: 'white',
+    archetype: 'arcane',
     summary: '连击得分增幅 +40%',
-    accent: '#d4d8e0',
+    accent: '#e5bd77',
     maxStacks: 3,
   },
   {
     id: 'aegis_recharge',
     name: '玄岩底盾',
     rarity: 'white',
+    archetype: 'defense',
     summary: '开局附带 10 秒底盾',
-    accent: '#d4d8e0',
+    accent: '#e5bd77',
     maxStacks: 3,
   },
 
@@ -89,6 +119,7 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'swift_charge',
     name: '凝神蓄力',
     rarity: 'green',
+    archetype: 'agile',
     summary: '蓄力 +35% · 挥剑判定延长',
     accent: '#5fb88a',
     maxStacks: 2,
@@ -97,6 +128,7 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'iron_bastion',
     name: '铁壁架势',
     rarity: 'green',
+    archetype: 'defense',
     summary: '格挡 +1.3 秒 · 盾反冷却 -15%',
     accent: '#5fb88a',
     maxStacks: 2,
@@ -105,7 +137,8 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'plasma_capacitor',
     name: '连弩精通',
     rarity: 'green',
-    summary: '道具时长 +35% · 射速 +28%',
+    archetype: 'arcane',
+    summary: '连弩掉落时长 +35% · 冷却 -28%',
     accent: '#5fb88a',
     maxStacks: 3,
   },
@@ -113,7 +146,8 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'momentum_master',
     name: '乘风蓄势',
     rarity: 'green',
-    summary: '蓄势上限 +4 层 · 越战越勇',
+    archetype: 'agile',
+    summary: '蓄势上限 +4 层 · 活动域扩大',
     accent: '#5fb88a',
     maxStacks: 2,
   },
@@ -123,6 +157,7 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'crit_prism',
     name: '破甲暴击',
     rarity: 'blue',
+    archetype: 'strike',
     summary: '暴击率 +25%（双倍伤害）',
     accent: '#5ea4e0',
     maxStacks: 3,
@@ -131,6 +166,7 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'volatile_shards',
     name: '爆裂符文',
     rarity: 'blue',
+    archetype: 'strike',
     summary: '每碎 4 块目标触发范围炎爆',
     accent: '#5ea4e0',
     maxStacks: 2,
@@ -139,6 +175,7 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'counter_guard',
     name: '反击重盾',
     rarity: 'blue',
+    archetype: 'defense',
     summary: '格挡或盾反释出剑气 · 下击 +2 伤',
     accent: '#5ea4e0',
     maxStacks: 1,
@@ -147,6 +184,7 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'twin_split',
     name: '分星双影',
     rarity: 'blue',
+    archetype: 'arcane',
     summary: '开局额外多发 1 颗星核',
     accent: '#5ea4e0',
     maxStacks: 2,
@@ -157,6 +195,7 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'crimson_cleave',
     name: '红莲剑意',
     rarity: 'red',
+    archetype: 'strike',
     summary: '满蓄必碎钢铁并引爆烈焰震波',
     accent: '#de5b5b',
     maxStacks: 1,
@@ -165,6 +204,7 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'pierce_matrix',
     name: '穿星之锋',
     rarity: 'red',
+    archetype: 'strike',
     summary: '星核击碎残血砖块后直接贯穿',
     accent: '#de5b5b',
     maxStacks: 1,
@@ -173,6 +213,7 @@ export const AUGMENT_CATALOG: RoguelikeAugment[] = [
     id: 'thorns_bulwark',
     name: '荆棘战甲',
     rarity: 'red',
+    archetype: 'defense',
     summary: '受击时 35% 几率自动挡反',
     accent: '#de5b5b',
     maxStacks: 2,
@@ -253,9 +294,11 @@ export function computeRunModifiers(
   activeRelics: RelicId[] = [],
   forgeBonusDamage = 0,
   activeCurses: CurseId[] = [],
-  heroId: HeroId = 'vanguard'
+  heroId: HeroId = 'vanguard',
+  calamityLevel = 0
 ): RunModifiers {
   const hero = HERO_MAP[heroId] ?? HERO_MAP.vanguard;
+  const calamity = getCalamityConfig(calamityLevel);
 
   const hullLv = meta.upgrades.hull_plating ?? 0;
   const chassisLv = meta.upgrades.magnetic_chassis ?? 0;
@@ -312,7 +355,7 @@ export function computeRunModifiers(
       aegisStacks * 10 +
       (hasRelic('bronze_mirror') ? 12 : 0),
     comboStepBonus: 0.15 + comboStacks * 0.06,
-    shardMultiplier: 1 + shardLv * 0.2,
+    shardMultiplier: (1 + shardLv * 0.2) * calamity.shardMultiplier,
     parryCooldownScale:
       (hasRelic('bronze_mirror') ? 0.7 : 1) *
       (hasRelic('arcane_cell') ? 0.75 : 1) *
@@ -330,12 +373,32 @@ export function computeRunModifiers(
     autoBlockChance: Math.min(0.65, thornsStacks === 0 ? 0 : thornsStacks === 1 ? 0.35 : 0.65),
     maxRallyStacks: RALLY_MAX_STACKS_BASE + momentumStacks * 4,
     rallyDamageInterval: momentumStacks > 0 ? 1 : 2,
-    enemyAttackCadenceScale: Math.max(0.55, Math.pow(0.8, frenzyEnemies)),
+    enemyAttackCadenceScale: Math.max(0.45, Math.pow(0.8, frenzyEnemies) * calamity.enemyCadenceScale),
     fragileStunChance: Math.min(0.85, fragileArmor * 0.4),
     chargeSpeedScale: hero.chargeSpeedScale * (1 + swiftChargeStacks * 0.35),
     swingWindowBonus: swiftChargeStacks * 0.06,
     strikeDamageBonus: hero.baseStrikeDamageBonus,
     crimsonCleave: crimsonCleaveStacks > 0,
+    moveRangeForwardBonus:
+      hero.moveRangeForwardBonus +
+      hyperStacks * 35 +
+      momentumStacks * 30 +
+      swiftChargeStacks * 25 +
+      (hasRelic('star_compass') ? 40 : 0) -
+      leadBoots * 60 -
+      heavyAtmosphere * 35 -
+      calamity.moveRangeForwardPenalty,
+    moveRangeSideBonus:
+      hero.moveRangeSideBonus +
+      hyperStacks * 25 +
+      momentumStacks * 20 +
+      bastionStacks * 25 +
+      (hasRelic('star_compass') ? 30 : 0) -
+      leadBoots * 45 -
+      heavyAtmosphere * 25 -
+      calamity.moveRangeSidePenalty,
+    enemyProjSpeedScale: calamity.enemyProjSpeedScale,
+    calamityLevel: calamity.level,
   };
 }
 

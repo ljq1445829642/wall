@@ -16,6 +16,7 @@ import {
   addInkOutline,
   applyHandDrawnToonShader,
   ARENA_CENTER_X,
+  ARENA_CENTER_Y,
   BallAssembly,
   BossAssembly,
   createBallAssembly,
@@ -199,6 +200,46 @@ export class ThreeArenaRenderer {
   private particleInstanced: THREE.InstancedMesh;
   private vfx: VfxSystem3D;
 
+  private chargeAimGroup!: THREE.Group;
+  private chargeAimLine!: THREE.Line;
+  private chargeAimMat!: THREE.LineBasicMaterial;
+  private chargeTipDiamond!: THREE.Mesh;
+  private chargeTipRing!: THREE.Mesh;
+  private chargeBounceDot!: THREE.Mesh;
+  private chargeBounceRing!: THREE.Mesh;
+  private chargeBeads: THREE.Mesh[] = [];
+  private chargeMarkerMat!: THREE.MeshBasicMaterial;
+
+  private moveZoneGroup!: THREE.Group;
+  private moveZoneMat!: THREE.MeshBasicMaterial;
+  private moveZoneTop!: THREE.Mesh;
+  private moveZoneBottom!: THREE.Mesh;
+  private moveZoneLeft!: THREE.Mesh;
+  private moveZoneRight!: THREE.Mesh;
+  private moveZoneCorners: THREE.Mesh[] = [];
+
+  private aimReticleGroup!: THREE.Group;
+  private aimReticleMat!: THREE.MeshBasicMaterial;
+  private aimReticleRing!: THREE.Mesh;
+  private aimReticleOuterRing!: THREE.Mesh;
+  private aimReticleDiamond!: THREE.Mesh;
+  private aimSightLine!: THREE.Line;
+  private aimSightMat!: THREE.LineBasicMaterial;
+  private contextLost = false;
+  private contextLostBanner: HTMLDivElement | null = null;
+  private onContextLostHandler!: (e: Event) => void;
+  private onContextRestoredHandler!: () => void;
+
+  private dynamicCamState = {
+    offsetX: 0,
+    offsetY: 0,
+    offsetZ: 0,
+    lookX: 0,
+    lookZ: 0,
+    fovDelta: 0,
+  };
+  private lastRenderTime = 0;
+
   private laserGeo!: THREE.BufferGeometry;
   private laserMat: THREE.MeshToonMaterial;
   private projGeo = new THREE.OctahedronGeometry(0.24, 0);
@@ -213,6 +254,27 @@ export class ThreeArenaRenderer {
   private baseCamPos = new THREE.Vector3(0, 24.4, 17.6);
   private baseLookAt = new THREE.Vector3(0, 0, 0.5);
 
+  // Programmatic 800p/Steam Deck performance telemetry (zero visible UI)
+  private glRendererString = 'unknown';
+  private hasGpuTimerQuery = false;
+  private shaderCompileMs = 0;
+  private firstFrameRenderMs = -1;
+  private renderCpuSamples: number[] = [];
+  private frameIntervalSamples: number[] = [];
+  private lastRenderEndMs = 0;
+  private hitchOver50msCount = 0;
+  private renderOver16_7Count = 0;
+  private lastDrawCalls = 0;
+  private lastTriangles = 0;
+  private lastLines = 0;
+  private lastPoints = 0;
+  private peakDrawCalls = 0;
+  private peakTriangles = 0;
+  private peakGeometries = 0;
+  private peakTextures = 0;
+  private initialJsHeapBytes = 0;
+  private peakJsHeapBytes = 0;
+
   constructor(mountEl: HTMLElement) {
     this.mountEl = mountEl;
     this.isSoftwareGl = detectSoftwareWebGL();
@@ -221,6 +283,20 @@ export class ThreeArenaRenderer {
       antialias: !this.isSoftwareGl,
       powerPreference: 'high-performance',
     });
+    const glCtx = this.renderer.getContext() as WebGL2RenderingContext;
+    try {
+      const dbg = glCtx.getExtension('WEBGL_debug_renderer_info');
+      this.glRendererString = String(
+        glCtx.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : glCtx.RENDERER) || 'unknown'
+      );
+      this.hasGpuTimerQuery = Boolean(glCtx.getExtension('EXT_disjoint_timer_query_webgl2'));
+    } catch {
+      this.glRendererString = 'unavailable';
+      this.hasGpuTimerQuery = false;
+    }
+    const memPerf = (performance as unknown as { memory?: { usedJSHeapSize?: number } }).memory;
+    this.initialJsHeapBytes = memPerf?.usedJSHeapSize ?? 0;
+    this.peakJsHeapBytes = this.initialJsHeapBytes;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     // Crisp cel-shaded gouache colors + stark black ink outlines read clearest without ACES highlight desaturation
     this.renderer.toneMapping = THREE.NoToneMapping;
@@ -234,6 +310,30 @@ export class ThreeArenaRenderer {
     this.renderer.domElement.setAttribute('data-testid', 'game-canvas');
     this.renderer.domElement.setAttribute('aria-label', '星陨破阵 3D 战场');
     this.renderer.domElement.tabIndex = 0;
+
+    this.onContextLostHandler = (e: Event) => {
+      e.preventDefault();
+      this.contextLost = true;
+      if (!this.contextLostBanner) {
+        const banner = document.createElement('div');
+        banner.setAttribute('data-testid', 'webgl-context-lost');
+        banner.className =
+          'pointer-events-none absolute inset-0 z-50 flex items-center justify-center bg-[#07080d]/90 text-sm font-bold tracking-widest text-[#f2c86b]';
+        banner.textContent = '星象画布重连中 · Restoring WebGL Sanctuary...';
+        this.mountEl.appendChild(banner);
+        this.contextLostBanner = banner;
+      }
+    };
+    this.onContextRestoredHandler = () => {
+      this.contextLost = false;
+      if (this.contextLostBanner && this.contextLostBanner.parentElement === this.mountEl) {
+        this.mountEl.removeChild(this.contextLostBanner);
+      }
+      this.contextLostBanner = null;
+      this.renderer.shadowMap.needsUpdate = true;
+    };
+    this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLostHandler);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestoredHandler);
 
     mountEl.appendChild(this.renderer.domElement);
 
@@ -369,6 +469,139 @@ export class ThreeArenaRenderer {
     this.bossAssembly.group.visible = false;
     this.scene.add(this.bossAssembly.group);
 
+    // 3D Live Charge Trajectory Aim Preview (line + glowing tracer beads + reflection diamond)
+    this.chargeAimGroup = new THREE.Group();
+    this.chargeAimMat = new THREE.LineBasicMaterial({
+      color: 0xf7be59,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+    });
+    this.chargeMarkerMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a,
+      transparent: true,
+      opacity: 0.94,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const lineGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 0.24, 0),
+      new THREE.Vector3(0, 0.24, -4),
+    ]);
+    this.chargeAimLine = new THREE.Line(lineGeo, this.chargeAimMat);
+    this.chargeAimLine.renderOrder = 6;
+    this.chargeAimGroup.add(this.chargeAimLine);
+
+    const beadGeo = new THREE.OctahedronGeometry(0.11, 0);
+    for (let i = 0; i < 10; i++) {
+      const bead = new THREE.Mesh(beadGeo, this.chargeMarkerMat);
+      bead.renderOrder = 6;
+      this.chargeBeads.push(bead);
+      this.chargeAimGroup.add(bead);
+    }
+
+    const bounceGeo = new THREE.OctahedronGeometry(0.18, 0);
+    this.chargeBounceDot = new THREE.Mesh(bounceGeo, this.chargeMarkerMat);
+    this.chargeBounceDot.renderOrder = 6;
+    this.chargeBounceDot.visible = false;
+    this.chargeAimGroup.add(this.chargeBounceDot);
+
+    const bounceRingGeo = new THREE.RingGeometry(0.24, 0.35, 16);
+    this.chargeBounceRing = new THREE.Mesh(bounceRingGeo, this.chargeMarkerMat);
+    this.chargeBounceRing.rotation.x = -Math.PI / 2;
+    this.chargeBounceRing.renderOrder = 6;
+    this.chargeBounceRing.visible = false;
+    this.chargeAimGroup.add(this.chargeBounceRing);
+
+    const tipGeo = new THREE.OctahedronGeometry(0.24, 0);
+    this.chargeTipDiamond = new THREE.Mesh(tipGeo, this.chargeMarkerMat);
+    this.chargeTipDiamond.renderOrder = 6;
+    this.chargeAimGroup.add(this.chargeTipDiamond);
+
+    const tipRingGeo = new THREE.RingGeometry(0.28, 0.42, 16);
+    this.chargeTipRing = new THREE.Mesh(tipRingGeo, this.chargeMarkerMat);
+    this.chargeTipRing.rotation.x = -Math.PI / 2;
+    this.chargeTipRing.renderOrder = 6;
+    this.chargeAimGroup.add(this.chargeTipRing);
+
+    this.chargeAimGroup.visible = false;
+    this.scene.add(this.chargeAimGroup);
+
+    // 3D Dynamic Movement Zone Perimeter (affected by Curses & Builds)
+    this.moveZoneGroup = new THREE.Group();
+    this.moveZoneMat = new THREE.MeshBasicMaterial({
+      color: 0xd4a85c,
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const zoneBarGeo = new THREE.PlaneGeometry(1, 1);
+    zoneBarGeo.userData.sharedGeo = true;
+    const makeBar = () => {
+      const m = new THREE.Mesh(zoneBarGeo, this.moveZoneMat);
+      m.rotation.x = -Math.PI / 2;
+      m.renderOrder = 3;
+      this.moveZoneGroup.add(m);
+      return m;
+    };
+    this.moveZoneTop = makeBar();
+    this.moveZoneBottom = makeBar();
+    this.moveZoneLeft = makeBar();
+    this.moveZoneRight = makeBar();
+
+    const zoneCornerGeo = new THREE.OctahedronGeometry(0.11, 0);
+    zoneCornerGeo.userData.sharedGeo = true;
+    for (let i = 0; i < 4; i++) {
+      const c = new THREE.Mesh(zoneCornerGeo, this.moveZoneMat);
+      c.renderOrder = 4;
+      this.moveZoneCorners.push(c);
+      this.moveZoneGroup.add(c);
+    }
+    this.moveZoneGroup.visible = false;
+    this.scene.add(this.moveZoneGroup);
+
+    // 3D Hand-Inked Astrolabe Aim Reticle + Directional Sightline
+    this.aimReticleGroup = new THREE.Group();
+    this.aimReticleMat = new THREE.MeshBasicMaterial({
+      color: 0xf7e2b6,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.aimReticleRing = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.29, 24), this.aimReticleMat);
+    this.aimReticleRing.rotation.x = -Math.PI / 2;
+    this.aimReticleRing.renderOrder = 7;
+
+    this.aimReticleOuterRing = new THREE.Mesh(new THREE.RingGeometry(0.41, 0.47, 4), this.aimReticleMat);
+    this.aimReticleOuterRing.rotation.x = -Math.PI / 2;
+    this.aimReticleOuterRing.renderOrder = 7;
+
+    this.aimReticleDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), this.aimReticleMat);
+    this.aimReticleDiamond.position.y = 0.08;
+    this.aimReticleDiamond.renderOrder = 7;
+
+    this.aimSightMat = new THREE.LineBasicMaterial({
+      color: 0xf7e2b6,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+    });
+    this.aimSightLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0.14, 0),
+        new THREE.Vector3(0, 0.06, -3),
+      ]),
+      this.aimSightMat
+    );
+    this.aimSightLine.renderOrder = 5;
+
+    this.aimReticleGroup.add(this.aimReticleOuterRing, this.aimReticleRing, this.aimReticleDiamond);
+    this.aimReticleGroup.visible = false;
+    this.aimSightLine.visible = false;
+    this.scene.add(this.aimReticleGroup, this.aimSightLine);
+
     // Crossbow bolt geometry is already tip-forward (-Z) from ExtrudeGeometry rotation above
 
     const pGeo = new THREE.DodecahedronGeometry(0.125, 0);
@@ -405,7 +638,12 @@ export class ThreeArenaRenderer {
       composer.addPass(new OutputPass());
       this.composer = composer;
       this.bloomPass = bloom;
-      this.renderer.compile(this.scene, this.camera);
+    }
+    const tCompileStart = performance.now();
+    this.renderer.compile(this.scene, this.camera);
+    this.shaderCompileMs = performance.now() - tCompileStart;
+    if (this.shaderCompileMs > 50) {
+      this.hitchOver50msCount += 1;
     }
   }
 
@@ -779,6 +1017,13 @@ export class ThreeArenaRenderer {
     if (this.bloomPass) {
       this.bloomPass.resolution.set(w, h);
     }
+    if (!this.contextLost) {
+      if (this.composer && !this.isSoftwareGl) {
+        this.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
   }
 
   public applyGraphicsSettings(settings: Pick<GameSettings, 'quality' | 'shadows' | 'bloom'>): void {
@@ -818,16 +1063,24 @@ export class ThreeArenaRenderer {
     }
   }
 
-  public screenToWorldX(clientX: number, clientY: number): number {
+  public screenToWorldPoint(clientX: number, clientY: number): { x: number; y: number } {
     const rect = this.renderer.domElement.getBoundingClientRect();
     _ndc.x = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
     _ndc.y = -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
     _raycaster.setFromCamera(_ndc, this.camera);
     if (_raycaster.ray.intersectPlane(_plane, _hitPoint)) {
       const logicalX = _hitPoint.x / WORLD_SCALE + ARENA_CENTER_X;
-      return Math.max(ARENA_WALL_MARGIN, Math.min(ARENA_WIDTH - ARENA_WALL_MARGIN, logicalX));
+      const logicalY = _hitPoint.z / WORLD_SCALE + ARENA_CENTER_Y;
+      return {
+        x: Math.max(ARENA_WALL_MARGIN, Math.min(ARENA_WIDTH - ARENA_WALL_MARGIN, logicalX)),
+        y: Math.max(ARENA_TOP_RAIL + 24, Math.min(ARENA_HEIGHT - 24, logicalY)),
+      };
     }
-    return ARENA_WIDTH / 2;
+    return { x: ARENA_WIDTH / 2, y: ARENA_HEIGHT - 66 };
+  }
+
+  public screenToWorldX(clientX: number, clientY: number): number {
+    return this.screenToWorldPoint(clientX, clientY).x;
   }
 
   public worldToScreenPct(
@@ -861,9 +1114,38 @@ export class ThreeArenaRenderer {
   }
 
   public render(state: RenderState): void {
+    if (this.contextLost) return;
+    const renderStartMs = performance.now();
+    if (this.lastRenderEndMs > 0) {
+      const interval = renderStartMs - this.lastRenderEndMs;
+      if (interval < 1000) {
+        this.frameIntervalSamples.push(interval);
+        if (this.frameIntervalSamples.length > 2400) this.frameIntervalSamples.shift();
+      }
+    }
     this.applyBiomeAtmosphere(state.biomeIndex ?? 0);
 
-    // 1. Directional Hit Recoil + Harmonic Camera Trauma + Subtle Roll & FOV Kick
+    const renderDt =
+      this.lastRenderTime > 0 ? Math.max(0.001, Math.min(0.05, state.time - this.lastRenderTime)) : 0.016;
+    this.lastRenderTime = state.time;
+
+    // 1. Dynamic Camera Rig + Directional Hit Recoil + Harmonic Trauma
+    const dynTarget = state.dynamicCamera ?? {
+      offsetX: 0,
+      offsetY: 0,
+      offsetZ: 0,
+      lookX: 0,
+      lookZ: 0,
+      fovDelta: 0,
+    };
+    const camLerp = 1 - Math.exp(-renderDt * 7.5);
+    this.dynamicCamState.offsetX += (dynTarget.offsetX - this.dynamicCamState.offsetX) * camLerp;
+    this.dynamicCamState.offsetY += (dynTarget.offsetY - this.dynamicCamState.offsetY) * camLerp;
+    this.dynamicCamState.offsetZ += (dynTarget.offsetZ - this.dynamicCamState.offsetZ) * camLerp;
+    this.dynamicCamState.lookX += (dynTarget.lookX - this.dynamicCamState.lookX) * camLerp;
+    this.dynamicCamState.lookZ += (dynTarget.lookZ - this.dynamicCamState.lookZ) * camLerp;
+    this.dynamicCamState.fovDelta += (dynTarget.fovDelta - this.dynamicCamState.fovDelta) * camLerp;
+
     const shake = state.shakeOffset;
     const kick = state.camKick;
     const shakeMag = state.trauma * state.trauma * 0.52;
@@ -877,18 +1159,22 @@ export class ThreeArenaRenderer {
     const roll = shake ? shake.roll : (kick?.roll ?? 0);
     const fovKick = shake ? shake.fov : (kick?.fov ?? 0);
 
-    const targetFov = this.baseFov + fovKick;
-    if (Math.abs(targetFov - this.camera.fov) > 0.05) {
+    const targetFov = this.baseFov + this.dynamicCamState.fovDelta + fovKick;
+    if (Math.abs(targetFov - this.camera.fov) > 0.04) {
       this.camera.fov = targetFov;
       this.camera.updateProjectionMatrix();
     }
 
     this.camera.position.set(
-      this.baseCamPos.x + sx,
-      this.baseCamPos.y + sy,
-      this.baseCamPos.z + sz
+      this.baseCamPos.x + this.dynamicCamState.offsetX + sx,
+      this.baseCamPos.y + this.dynamicCamState.offsetY + sy,
+      this.baseCamPos.z + this.dynamicCamState.offsetZ + sz
     );
-    this.camera.lookAt(this.baseLookAt);
+    this.camera.lookAt(
+      this.baseLookAt.x + this.dynamicCamState.lookX,
+      this.baseLookAt.y,
+      this.baseLookAt.z + this.dynamicCamState.lookZ
+    );
     if (Math.abs(roll) > 0.0002) {
       this.camera.rotateZ(roll);
     }
@@ -920,35 +1206,46 @@ export class ThreeArenaRenderer {
     }
     dustAttr.needsUpdate = true;
 
-    // 2. Sync Cel-Shaded Warrior Paddle + Breathing + Gait Stride + Cape Sway + Momentum Aura
+    // 2. Sync Cel-Shaded Warrior Paddle + 2D Gait Stride + Mouse Aim Facing + Unstretched Barrier Scaling
     const p = state.paddle;
+    const pvy = p.vy ?? 0;
     this.paddleAssembly.group.position.set(toWorldX(p.x), 0, toWorldZ(p.y + p.height * 0.5));
     const widthRatio = (p.width / PADDLE_BASE_WIDTH) * p.squashX;
-    this.paddleAssembly.group.scale.set(widthRatio, p.squashY, 1);
-    this.paddleAssembly.group.rotation.z = p.dashTimer > 0 ? -p.dashDir * 0.18 : 0;
+    this.paddleAssembly.group.scale.set(1, 1, 1);
+    this.paddleAssembly.barrierGroup.scale.set(widthRatio, p.squashY, 1);
+    const dashLeanX = p.dashTimer > 0 ? (p.dashDirY ?? 0) * 0.22 : 0;
+    const dashLeanZ = p.dashTimer > 0 ? -p.dashDir * 0.2 : 0;
+    this.paddleAssembly.group.rotation.x = dashLeanX;
+    this.paddleAssembly.group.rotation.z = dashLeanZ;
 
-    const absVx = Math.abs(p.vx);
-    const speedRatio = Math.min(1, absVx / 520);
+    const moveSpeed2D = Math.hypot(p.vx, pvy);
+    const speedRatio = Math.min(1, moveSpeed2D / 520);
     const breathY = Math.sin(state.time * 3.8) * 0.028;
-    const runBobY = speedRatio * Math.abs(Math.sin(state.time * 16)) * 0.045;
-    this.paddleAssembly.warriorBody.position.y = 0.18 + breathY + runBobY;
-    this.paddleAssembly.warriorBody.rotation.z = Math.max(-0.14, Math.min(0.14, -p.vx * 0.00024));
+    const runBobY = speedRatio * Math.abs(Math.sin(state.time * 17)) * 0.052;
+    const guardDip = p.blockActive && p.parryTimer <= 0 ? -0.05 : 0;
+    this.paddleAssembly.warriorBody.position.y = 0.18 + breathY + runBobY + guardDip;
+    this.paddleAssembly.warriorBody.rotation.z = Math.max(-0.14, Math.min(0.14, -p.vx * 0.0002));
+    this.paddleAssembly.warriorBody.rotation.x = Math.max(-0.14, Math.min(0.14, pvy * 0.00018));
 
-    const strideAmp = speedRatio * 0.44;
-    const strideAngle = Math.sin(state.time * 16) * strideAmp;
+    const yawTarget = p.facingAngle ?? 0;
+    let yawDiff = yawTarget - this.paddleAssembly.warriorBody.rotation.y;
+    while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+    while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    this.paddleAssembly.warriorBody.rotation.y += yawDiff * 0.3;
+    this.paddleAssembly.strikePivot.rotation.y = this.paddleAssembly.warriorBody.rotation.y;
+
+    const strideAmp = speedRatio * 0.48;
+    const strideAngle = Math.sin(state.time * 17) * strideAmp;
     this.paddleAssembly.legL.rotation.x = strideAngle;
     this.paddleAssembly.legR.rotation.x = -strideAngle;
 
     this.paddleAssembly.cape.rotation.x =
-      0.24 + Math.sin(state.time * 4.4) * 0.06 + speedRatio * 0.22;
-    this.paddleAssembly.cape.rotation.z = Math.max(-0.24, Math.min(0.24, -p.vx * 0.00036));
-    this.paddleAssembly.helm.rotation.y = Math.max(-0.24, Math.min(0.24, p.vx * 0.00032));
+      0.24 + Math.sin(state.time * 4.4) * 0.06 + speedRatio * 0.25 + Math.max(0, -pvy * 0.00022);
+    this.paddleAssembly.cape.rotation.z = Math.max(-0.24, Math.min(0.24, -p.vx * 0.0003));
+    this.paddleAssembly.helm.rotation.y = Math.max(-0.22, Math.min(0.22, yawDiff * 0.35));
 
-    if (p.wideTimer > 0) {
-      this.paddleAssembly.warriorBody.scale.set(1.34, 1.09, 1.4);
-    } else {
-      this.paddleAssembly.warriorBody.scale.set(1.16, 1.16, 1.16);
-    }
+    // Keep warrior mesh natural and sculpted regardless of barrier width buffs
+    this.paddleAssembly.warriorBody.scale.setScalar(1.16);
 
     if (p.parryTimer > 0 || p.blockActive) {
       this.paddleAssembly.shieldArm.position.set(-0.34, 0.66, -0.34);
@@ -964,11 +1261,23 @@ export class ThreeArenaRenderer {
 
     if (p.swingTimer > 0) {
       const swingPhase = Math.sin(Math.min(1, p.swingTimer / 0.28) * Math.PI);
-      this.paddleAssembly.swordArm.rotation.y = 1.25 * swingPhase;
-      this.paddleAssembly.swordArm.rotation.x = -0.46 * swingPhase;
+      const comboStep = (p.swingComboStep ?? 0) % 3;
+      if (comboStep === 1) {
+        // Backhand sweep
+        this.paddleAssembly.swordArm.rotation.y = -1.2 * swingPhase;
+        this.paddleAssembly.swordArm.rotation.x = -0.38 * swingPhase;
+      } else if (comboStep === 2) {
+        // Overhead cleave
+        this.paddleAssembly.swordArm.rotation.y = 0.48 * swingPhase;
+        this.paddleAssembly.swordArm.rotation.x = -1.08 * swingPhase;
+      } else {
+        // Forehand slash
+        this.paddleAssembly.swordArm.rotation.y = 1.28 * swingPhase;
+        this.paddleAssembly.swordArm.rotation.x = -0.48 * swingPhase;
+      }
     } else if (p.isCharging) {
-      this.paddleAssembly.swordArm.rotation.y = -0.52 * p.chargeRatio;
-      this.paddleAssembly.swordArm.rotation.x = 0.22 * p.chargeRatio;
+      this.paddleAssembly.swordArm.rotation.y = -0.56 * p.chargeRatio;
+      this.paddleAssembly.swordArm.rotation.x = 0.26 * p.chargeRatio;
     } else {
       this.paddleAssembly.swordArm.rotation.y = Math.sin(state.time * 2.8) * 0.05;
       this.paddleAssembly.swordArm.rotation.x = Math.cos(state.time * 2.8) * 0.04;
@@ -1048,6 +1357,23 @@ export class ThreeArenaRenderer {
       0.95,
       0.62 + mTier * 0.1 + 0.16 * Math.sin(state.time * 4.5)
     );
+
+    const ballInCatchZone =
+      !state.isAttractMode &&
+      state.balls.some(
+        (b) =>
+          !b.stuckToPaddle &&
+          b.vy > 0 &&
+          b.y >= p.y - 125 &&
+          b.y <= p.y + 42 &&
+          Math.abs(b.x - p.x) <= p.width * 0.75 + 48
+      );
+    this.paddleAssembly.catchWindowRing.visible = ballInCatchZone;
+    if (ballInCatchZone) {
+      const catchPulse = 0.96 + 0.12 * Math.sin(state.time * 24);
+      this.paddleAssembly.catchWindowRing.scale.setScalar(catchPulse);
+      this.paddleAssembly.catchWindowRingMat.opacity = 0.55 + 0.35 * Math.sin(state.time * 24);
+    }
 
     this.shieldBeamMesh.visible = p.shieldTimer > 0;
     if (p.shieldTimer > 0) {
@@ -1228,17 +1554,17 @@ export class ThreeArenaRenderer {
 
       let baseS = 1.0;
       if (ball.charged) {
-        bMesh.coreMat.color.setHex(0xffffff);
-        bMesh.coreMat.emissive.setHex(0x67e8f9);
-        bMesh.coreMat.emissiveIntensity = 1.45;
-        baseS = 1.3;
+        bMesh.coreMat.color.setHex(0xfff7ed);
+        bMesh.coreMat.emissive.setHex(0xf97316);
+        bMesh.coreMat.emissiveIntensity = 1.5;
+        baseS = 1.32;
       } else if (rally >= 4) {
-        bMesh.coreMat.color.setHex(0xe0fcff);
-        bMesh.coreMat.emissive.setHex(0x06b6d4);
-        bMesh.coreMat.emissiveIntensity = 1.3;
+        bMesh.coreMat.color.setHex(0xfef9c3);
+        bMesh.coreMat.emissive.setHex(0xf59e0b);
+        bMesh.coreMat.emissiveIntensity = 1.34;
         baseS = 1.18;
       } else if (rally >= 2) {
-        bMesh.coreMat.color.setHex(0xcffafe);
+        bMesh.coreMat.color.setHex(0xecfeff);
         bMesh.coreMat.emissive.setHex(0x22d3ee);
         bMesh.coreMat.emissiveIntensity = 1.18;
         baseS = 1.09;
@@ -1281,6 +1607,12 @@ export class ThreeArenaRenderer {
         spinner.rotation.y = state.time * 2.8 + drop.pulsePhase;
         spinner.position.y = 0.42 + Math.sin(state.time * 5 + drop.pulsePhase) * 0.08;
       }
+      const haloRing = dGroup.userData.haloRing as THREE.Mesh | undefined;
+      if (haloRing) {
+        const pulse = 0.92 + Math.sin(state.time * 6 + drop.pulsePhase) * 0.14;
+        haloRing.scale.setScalar(pulse);
+        haloRing.rotation.z = state.time * 1.4;
+      }
     }
     for (const [id, dGroup] of this.powerUpMap) {
       if (!activeDropIds.has(id)) {
@@ -1290,7 +1622,7 @@ export class ThreeArenaRenderer {
       }
     }
 
-    // 7. Sync Sword Waves / Crossbow Bolts
+    // 7. Sync Crossbow Bolts (oriented along travel vector)
     const activeLaserIds = new Set<number>();
     for (const l of state.lasers) {
       activeLaserIds.add(l.id);
@@ -1302,6 +1634,7 @@ export class ThreeArenaRenderer {
         this.scene.add(lMesh);
       }
       lMesh.position.set(toWorldX(l.x), 0.34, toWorldZ(l.y));
+      lMesh.rotation.y = Math.atan2(-(l.vx ?? 0), -l.vy);
     }
     for (const [id, lMesh] of this.laserMap) {
       if (!activeLaserIds.has(id)) {
@@ -1310,24 +1643,52 @@ export class ThreeArenaRenderer {
       }
     }
 
-    // 8. Sync Boss & Boss Telegraphs
+    // 8. Sync Boss & Boss Stagger / Finisher / Telegraphs
     if (state.boss && state.boss.active) {
       const boss = state.boss;
+      const isStaggered = (boss.staggerTimer ?? 0) > 0 && !boss.dying;
       this.bossAssembly.group.visible = true;
-      this.bossAssembly.group.position.set(toWorldX(boss.x), 0, toWorldZ(boss.y));
-      const dyingScale = boss.dying ? Math.max(0.05, boss.deathTimer / 0.65) : 1;
-      const bossHitBump = boss.hitFlash > 0 ? 1.04 : 1.0;
+      this.bossAssembly.group.position.set(
+        toWorldX(boss.x),
+        isStaggered ? -0.26 : 0,
+        toWorldZ(boss.y)
+      );
+      this.bossAssembly.group.rotation.x = isStaggered ? 0.28 : 0;
+      this.bossAssembly.group.rotation.z = isStaggered ? Math.sin(state.time * 42) * 0.065 : 0;
+
+      const dyingScale = boss.dying ? Math.max(0.05, boss.deathTimer / 0.95) : 1;
+      const bossHitBump = boss.hitFlash > 0 ? 1.05 : isStaggered ? 0.96 : 1.0;
       this.bossAssembly.group.scale.setScalar(dyingScale * bossHitBump);
 
-      this.bossAssembly.coreGroup.rotation.y = state.time * 2.6;
-      this.bossAssembly.hullMat.color.setHex(boss.hitFlash > 0 ? 0xffffff : 0x41475c);
-      this.bossAssembly.hullMat.emissive.setHex(boss.hitFlash > 0 ? 0xfef08a : 0x000000);
+      const tierHullColor = boss.tier >= 3 ? 0x3b3556 : boss.tier === 2 ? 0x563935 : 0x41475c;
+      const tierCoreColor = boss.tier >= 3 ? 0xc084fc : boss.tier === 2 ? 0xfb923c : 0xf7be59;
+      const tierCoreEmissive = boss.tier >= 3 ? 0x9333ea : boss.tier === 2 ? 0xea580c : 0xe09f3e;
 
-      const telegraphing = boss.telegraphTimer > 0 && !boss.dying;
-      this.bossAssembly.coreMat.color.setHex(telegraphing ? 0xf87171 : 0xf7be59);
-      this.bossAssembly.coreMat.emissive.setHex(telegraphing ? 0xd9534f : 0xe09f3e);
-      this.bossAssembly.leftArm.position.z = telegraphing ? 0.34 : 0.18 + Math.sin(state.time * 3) * 0.05;
-      this.bossAssembly.rightArm.position.z = telegraphing ? 0.34 : 0.18 - Math.sin(state.time * 3) * 0.05;
+      this.bossAssembly.coreGroup.rotation.y = isStaggered ? state.time * 0.9 : state.time * (2.2 + boss.tier * 0.45);
+      this.bossAssembly.hullMat.color.setHex(
+        boss.hitFlash > 0 ? 0xffffff : isStaggered ? 0x5c647d : tierHullColor
+      );
+      this.bossAssembly.hullMat.emissive.setHex(
+        boss.hitFlash > 0 ? 0xfef08a : isStaggered ? 0x1e3a4c : 0x000000
+      );
+
+      const telegraphing = boss.telegraphTimer > 0 && !boss.dying && !isStaggered;
+      this.bossAssembly.coreMat.color.setHex(
+        isStaggered ? 0x67e8f9 : telegraphing ? 0xf87171 : tierCoreColor
+      );
+      this.bossAssembly.coreMat.emissive.setHex(
+        isStaggered ? 0x0ea5e9 : telegraphing ? 0xd9534f : tierCoreEmissive
+      );
+      this.bossAssembly.leftArm.position.z = isStaggered
+        ? -0.14
+        : telegraphing
+          ? 0.34
+          : 0.18 + Math.sin(state.time * 3) * 0.05;
+      this.bossAssembly.rightArm.position.z = isStaggered
+        ? -0.14
+        : telegraphing
+          ? 0.34
+          : 0.18 - Math.sin(state.time * 3) * 0.05;
 
       if (telegraphing) {
         for (const tx of boss.telegraphTargetXs) {
@@ -1339,8 +1700,16 @@ export class ThreeArenaRenderer {
     }
 
     this.syncTelegraphBeams(allTelegraphLines, state.time);
+    this.syncChargeAimPreview(state.chargeAimPoints, state.chargeRatio ?? 0, state.time);
+    this.syncMovementZone(state);
+    this.syncAimReticle(state);
 
     // 9. Sync Enemy & Deflected Projectiles (Distinct Crimson Danger Orbs vs Radiant Gold Counter Lances)
+    const highContrast = Boolean(state.highContrastProjectiles);
+    this.hostileProjMat.emissive.setHex(highContrast ? 0xff2855 : 0xb82824);
+    this.hostileProjMat.emissiveIntensity = highContrast ? 0.95 : 0.45;
+    this.hostileRingMat.color.setHex(highContrast ? 0xffe44d : 0xff6254);
+
     const activeProjIds = new Set<number>();
     for (const proj of state.enemyProjectiles) {
       activeProjIds.add(proj.id);
@@ -1380,10 +1749,13 @@ export class ThreeArenaRenderer {
       pEntry.core.rotation.y = state.time * 7;
       pEntry.core.rotation.x = state.time * 5;
       pEntry.halo.rotation.z = state.time * 4;
-      const sc = proj.deflected ? 1.42 : 1.14;
+      const sc = proj.deflected ? 1.42 : highContrast ? 1.38 : 1.14;
+      const haloSc = proj.deflected ? 1.42 : highContrast ? 1.72 : 1.14;
       pEntry.core.scale.setScalar(sc);
-      pEntry.halo.scale.setScalar(sc);
-      pEntry.ring.scale.setScalar((proj.deflected ? 1.35 : 1.05) + 0.14 * Math.sin(state.time * 16 + proj.id));
+      pEntry.halo.scale.setScalar(haloSc);
+      pEntry.ring.scale.setScalar(
+        (proj.deflected ? 1.35 : highContrast ? 1.52 : 1.05) + 0.14 * Math.sin(state.time * 16 + proj.id)
+      );
     }
     for (const [id, pEntry] of this.projMap) {
       if (!activeProjIds.has(id)) {
@@ -1426,6 +1798,110 @@ export class ThreeArenaRenderer {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
+
+    const renderEndMs = performance.now();
+    const cpuMs = renderEndMs - renderStartMs;
+    this.lastRenderEndMs = renderEndMs;
+    if (this.firstFrameRenderMs < 0) {
+      this.firstFrameRenderMs = cpuMs;
+    }
+    this.renderCpuSamples.push(cpuMs);
+    if (this.renderCpuSamples.length > 2400) this.renderCpuSamples.shift();
+    if (cpuMs > 50) this.hitchOver50msCount += 1;
+    if (cpuMs > 16.7) this.renderOver16_7Count += 1;
+
+    const infoRender = this.renderer.info.render;
+    const infoMem = this.renderer.info.memory;
+    this.lastDrawCalls = infoRender.calls;
+    this.lastTriangles = infoRender.triangles;
+    this.lastLines = infoRender.lines;
+    this.lastPoints = infoRender.points;
+    if (infoRender.calls > this.peakDrawCalls) this.peakDrawCalls = infoRender.calls;
+    if (infoRender.triangles > this.peakTriangles) this.peakTriangles = infoRender.triangles;
+    if (infoMem.geometries > this.peakGeometries) this.peakGeometries = infoMem.geometries;
+    if (infoMem.textures > this.peakTextures) this.peakTextures = infoMem.textures;
+
+    const memPerf = (performance as unknown as { memory?: { usedJSHeapSize?: number } }).memory;
+    if (memPerf?.usedJSHeapSize && memPerf.usedJSHeapSize > this.peakJsHeapBytes) {
+      this.peakJsHeapBytes = memPerf.usedJSHeapSize;
+    }
+  }
+
+  public resetTelemetry(): void {
+    this.renderCpuSamples = [];
+    this.frameIntervalSamples = [];
+    this.hitchOver50msCount = 0;
+    this.renderOver16_7Count = 0;
+    this.lastRenderEndMs = 0;
+    this.peakDrawCalls = this.lastDrawCalls;
+    this.peakTriangles = this.lastTriangles;
+    const memPerf = (performance as unknown as { memory?: { usedJSHeapSize?: number } }).memory;
+    const curHeap = memPerf?.usedJSHeapSize ?? 0;
+    this.initialJsHeapBytes = curHeap;
+    this.peakJsHeapBytes = curHeap;
+  }
+
+  public getTelemetrySummary() {
+    const quantile = (arr: number[], q: number) => {
+      if (arr.length === 0) return 0;
+      const sorted = [...arr].sort((a, b) => a - b);
+      const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * q)));
+      return Number(sorted[idx].toFixed(3));
+    };
+    const memPerf = (performance as unknown as { memory?: { usedJSHeapSize?: number; totalJSHeapSize?: number } }).memory;
+    const currentHeap = memPerf?.usedJSHeapSize ?? 0;
+    return {
+      viewport: {
+        width: this.mountEl.clientWidth || window.innerWidth,
+        height: this.mountEl.clientHeight || window.innerHeight,
+        pixelRatio: this.renderer.getPixelRatio(),
+      },
+      glRendererString: this.glRendererString,
+      isSoftwareGl: this.isSoftwareGl,
+      hasGpuTimerQuery: this.hasGpuTimerQuery,
+      shaderCompileMs: Number(this.shaderCompileMs.toFixed(3)),
+      firstFrameRenderMs: Number(Math.max(0, this.firstFrameRenderMs).toFixed(3)),
+      sampleCount: this.renderCpuSamples.length,
+      renderCpuMs: {
+        p50: quantile(this.renderCpuSamples, 0.5),
+        p95: quantile(this.renderCpuSamples, 0.95),
+        p99: quantile(this.renderCpuSamples, 0.99),
+        p99_9: quantile(this.renderCpuSamples, 0.999),
+        max: quantile(this.renderCpuSamples, 1),
+      },
+      frameIntervalMs: {
+        p50: quantile(this.frameIntervalSamples, 0.5),
+        p95: quantile(this.frameIntervalSamples, 0.95),
+        p99: quantile(this.frameIntervalSamples, 0.99),
+        p99_9: quantile(this.frameIntervalSamples, 0.999),
+        max: quantile(this.frameIntervalSamples, 1),
+      },
+      hitchOver50msCount: this.hitchOver50msCount,
+      renderOver16_7Count: this.renderOver16_7Count,
+      rendererInfo: {
+        render: {
+          calls: this.lastDrawCalls,
+          peakCalls: this.peakDrawCalls,
+          triangles: this.lastTriangles,
+          peakTriangles: this.peakTriangles,
+          lines: this.lastLines,
+          points: this.lastPoints,
+        },
+        memory: {
+          geometries: this.renderer.info.memory.geometries,
+          peakGeometries: this.peakGeometries,
+          textures: this.renderer.info.memory.textures,
+          peakTextures: this.peakTextures,
+          programs: this.renderer.info.programs?.length ?? 0,
+        },
+      },
+      jsHeapMB: {
+        initial: Number((this.initialJsHeapBytes / (1024 * 1024)).toFixed(2)),
+        current: Number((currentHeap / (1024 * 1024)).toFixed(2)),
+        peak: Number((this.peakJsHeapBytes / (1024 * 1024)).toFixed(2)),
+        deltaPeak: Number(((this.peakJsHeapBytes - this.initialJsHeapBytes) / (1024 * 1024)).toFixed(2)),
+      },
+    };
   }
 
   private syncTelegraphBeams(lines: Array<{ x: number; startY: number }>, _time: number): void {
@@ -1452,6 +1928,193 @@ export class ThreeArenaRenderer {
       }
       line.visible = false;
     }
+  }
+
+  private syncChargeAimPreview(
+    points: RenderState['chargeAimPoints'],
+    chargeRatio: number,
+    time: number
+  ): void {
+    if (!points || points.length < 2) {
+      this.chargeAimGroup.visible = false;
+      return;
+    }
+
+    this.chargeAimGroup.visible = true;
+    const isApex = chargeRatio >= 0.78;
+    const isCharged = chargeRatio >= 0.25;
+    const lineHex = isApex ? 0xf87171 : isCharged ? 0xf7be59 : 0x9ec7ff;
+    const markerHex = isApex ? 0xfca5a5 : isCharged ? 0xfef08a : 0xdbeafe;
+
+    this.chargeAimMat.color.setHex(lineHex);
+    this.chargeAimMat.opacity = 0.68 + 0.25 * Math.min(1, chargeRatio);
+    this.chargeMarkerMat.color.setHex(markerHex);
+    this.chargeMarkerMat.opacity = 0.76 + 0.22 * Math.min(1, chargeRatio);
+
+    const worldPts = points.map((pt) => new THREE.Vector3(toWorldX(pt.x), 0.24, toWorldZ(pt.y)));
+    this.chargeAimLine.geometry.dispose();
+    this.chargeAimLine.geometry = new THREE.BufferGeometry().setFromPoints(worldPts);
+
+    // Measure total length to distribute glowing tracer beads smoothly along the path
+    const segLengths: number[] = [];
+    let totalLen = 0;
+    for (let i = 0; i < worldPts.length - 1; i++) {
+      const len = worldPts[i].distanceTo(worldPts[i + 1]);
+      segLengths.push(len);
+      totalLen += len;
+    }
+
+    const scrollPhase = (time * 1.45) % 1;
+    for (let b = 0; b < this.chargeBeads.length; b++) {
+      const frac = ((b + scrollPhase) / this.chargeBeads.length);
+      let targetDist = frac * totalLen;
+      let placed = false;
+      for (let s = 0; s < segLengths.length; s++) {
+        const sLen = segLengths[s];
+        if (targetDist <= sLen || s === segLengths.length - 1) {
+          const u = sLen > 0.001 ? Math.min(1, targetDist / sLen) : 0;
+          const bead = this.chargeBeads[b];
+          bead.visible = true;
+          bead.position.lerpVectors(worldPts[s], worldPts[s + 1], u);
+          bead.rotation.y = time * 4 + b;
+          const pulse = 0.75 + 0.35 * Math.sin(time * 9 + b * 0.7);
+          bead.scale.setScalar(pulse * (isApex ? 1.25 : 1));
+          placed = true;
+          break;
+        }
+        targetDist -= sLen;
+      }
+      if (!placed) this.chargeBeads[b].visible = false;
+    }
+
+    if (worldPts.length >= 3) {
+      this.chargeBounceDot.visible = true;
+      this.chargeBounceDot.position.copy(worldPts[1]);
+      this.chargeBounceDot.rotation.y = time * 5;
+      this.chargeBounceRing.visible = true;
+      this.chargeBounceRing.position.set(worldPts[1].x, 0.08, worldPts[1].z);
+      this.chargeBounceRing.scale.setScalar(0.95 + 0.28 * Math.sin(time * 9.5));
+    } else {
+      this.chargeBounceDot.visible = false;
+      this.chargeBounceRing.visible = false;
+    }
+
+    const endPt = worldPts[worldPts.length - 1];
+    this.chargeTipDiamond.position.copy(endPt);
+    this.chargeTipDiamond.rotation.y = time * 4.5;
+    this.chargeTipDiamond.scale.setScalar(1 + 0.16 * Math.sin(time * 10));
+
+    this.chargeTipRing.position.set(endPt.x, 0.08, endPt.z);
+    this.chargeTipRing.scale.setScalar(1 + 0.22 * Math.sin(time * 8));
+  }
+
+  private syncMovementZone(state: RenderState): void {
+    if (state.isAttractMode || !state.movementBounds) {
+      this.moveZoneGroup.visible = false;
+      return;
+    }
+    this.moveZoneGroup.visible = true;
+    const b = state.movementBounds;
+    const p = state.paddle;
+    const padX = Math.min(28, p.width * 0.22);
+    const leftLogX = Math.max(ARENA_WALL_MARGIN + 6, b.minX - padX);
+    const rightLogX = Math.min(ARENA_WIDTH - ARENA_WALL_MARGIN - 6, b.maxX + padX);
+    const topLogY = b.minY - 10;
+    const botLogY = Math.min(ARENA_HEIGHT - 14, b.maxY + 10);
+
+    const x0 = toWorldX(leftLogX);
+    const x1 = toWorldX(rightLogX);
+    const z0 = toWorldZ(topLogY);
+    const z1 = toWorldZ(botLogY);
+    const spanX = Math.max(0.5, x1 - x0);
+    const spanZ = Math.max(0.5, z1 - z0);
+    const cx = (x0 + x1) * 0.5;
+    const cz = (z0 + z1) * 0.5;
+    const t = 0.055;
+
+    this.moveZoneTop.position.set(cx, 0.028, z0);
+    this.moveZoneTop.scale.set(spanX, t, 1);
+
+    this.moveZoneBottom.position.set(cx, 0.028, z1);
+    this.moveZoneBottom.scale.set(spanX, t, 1);
+
+    this.moveZoneLeft.position.set(x0, 0.028, cz);
+    this.moveZoneLeft.scale.set(t, spanZ, 1);
+
+    this.moveZoneRight.position.set(x1, 0.028, cz);
+    this.moveZoneRight.scale.set(t, spanZ, 1);
+
+    const corners: Array<[number, number]> = [
+      [x0, z0],
+      [x1, z0],
+      [x0, z1],
+      [x1, z1],
+    ];
+    for (let i = 0; i < 4; i++) {
+      const c = this.moveZoneCorners[i];
+      c.position.set(corners[i][0], 0.065, corners[i][1]);
+      c.rotation.y = state.time * 2.2 + i * 0.8;
+    }
+
+    const nearEdge =
+      Math.abs(p.x - b.minX) < 26 ||
+      Math.abs(b.maxX - p.x) < 26 ||
+      Math.abs(p.y - b.minY) < 24 ||
+      Math.abs(b.maxY - p.y) < 24;
+
+    const hex =
+      state.movementZoneState === 'cursed'
+        ? 0xef6c57
+        : state.movementZoneState === 'expanded'
+          ? 0x60a5fa
+          : 0xd4a85c;
+    this.moveZoneMat.color.setHex(hex);
+    this.moveZoneMat.opacity = (nearEdge ? 0.68 : 0.38) + 0.08 * Math.sin(state.time * 4.5);
+  }
+
+  private syncAimReticle(state: RenderState): void {
+    const p = state.paddle;
+    if (state.isAttractMode || p.aimX === undefined || p.aimY === undefined) {
+      this.aimReticleGroup.visible = false;
+      this.aimSightLine.visible = false;
+      return;
+    }
+
+    this.aimReticleGroup.visible = true;
+    this.aimSightLine.visible = true;
+
+    const ax = toWorldX(p.aimX);
+    const az = toWorldZ(p.aimY);
+    const px = toWorldX(p.x);
+    const pz = toWorldZ(p.y);
+
+    this.aimReticleGroup.position.set(ax, 0.036, az);
+    const scalePulse = p.isCharging
+      ? Math.max(0.68, 1.0 - p.chargeRatio * 0.28)
+      : 1.0 + 0.08 * Math.sin(state.time * 6);
+    this.aimReticleRing.scale.setScalar(scalePulse);
+    this.aimReticleOuterRing.rotation.z = state.time * (p.isCharging ? 3.2 : 1.15);
+    this.aimReticleOuterRing.scale.setScalar(p.isCharging ? 0.85 + p.chargeRatio * 0.28 : 1.0);
+    this.aimReticleDiamond.rotation.y = -state.time * 4.2;
+
+    const reticleHex =
+      p.isCharging && p.chargeRatio >= 0.78
+        ? 0xf87171
+        : p.isCharging && p.chargeRatio >= 0.25
+          ? 0xfde047
+          : p.isCharging
+            ? 0xf5d482
+            : p.laserTimer > 0 && p.laserCooldown <= 0
+              ? 0x5eead4
+              : 0xf7e2b6;
+    this.aimReticleMat.color.setHex(reticleHex);
+    this.aimSightMat.color.setHex(reticleHex);
+    this.aimSightMat.opacity = p.isCharging ? 0.56 : p.laserTimer > 0 ? 0.42 : 0.26;
+
+    const posAttr = this.aimSightLine.geometry.attributes.position as THREE.BufferAttribute;
+    posAttr.setXYZ(0, px, 0.16, pz);
+    posAttr.setXYZ(1, ax, 0.06, az);
+    posAttr.needsUpdate = true;
   }
 
   private disposeGroup(group: THREE.Group): void {
@@ -1506,10 +2169,36 @@ export class ThreeArenaRenderer {
     (this.dustPoints.material as THREE.Material).dispose();
     this.shieldBeamMesh.geometry.dispose();
     this.shieldBeamMat.dispose();
+    this.chargeAimLine.geometry.dispose();
+    this.chargeAimMat.dispose();
+    this.chargeMarkerMat.dispose();
+    this.chargeTipDiamond.geometry.dispose();
+    this.chargeTipRing.geometry.dispose();
+    this.chargeBounceDot.geometry.dispose();
+    this.chargeBounceRing.geometry.dispose();
+    if (this.chargeBeads.length > 0) {
+      this.chargeBeads[0].geometry.dispose();
+    }
+    this.moveZoneTop.geometry.dispose();
+    if (this.moveZoneCorners.length > 0) {
+      this.moveZoneCorners[0].geometry.dispose();
+    }
+    this.moveZoneMat.dispose();
+    this.aimReticleRing.geometry.dispose();
+    this.aimReticleOuterRing.geometry.dispose();
+    this.aimReticleDiamond.geometry.dispose();
+    this.aimReticleMat.dispose();
+    this.aimSightLine.geometry.dispose();
+    this.aimSightMat.dispose();
     this.particleInstanced.geometry.dispose();
     (this.particleInstanced.material as THREE.Material).dispose();
     this.vfx.dispose();
 
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLostHandler);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestoredHandler);
+    if (this.contextLostBanner && this.contextLostBanner.parentElement === this.mountEl) {
+      this.mountEl.removeChild(this.contextLostBanner);
+    }
     this.composer?.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.mountEl) {

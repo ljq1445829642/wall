@@ -92,3 +92,80 @@ export function rollAvailableRelic(
   const idx = Math.floor(rand() * candidates.length);
   return candidates[idx];
 }
+
+export interface RelicRarityMeta {
+  label: string;
+  darkTextColor: string;
+  parchmentInkColor: string;
+  sealColor: string;
+}
+
+export const RELIC_RARITY_INK_META: Record<RelicDef['rarity'], RelicRarityMeta> = {
+  common: {
+    label: '凡品遗物',
+    darkTextColor: '#8ab4e6',
+    parchmentInkColor: '#254a70',
+    sealColor: '#46688e',
+  },
+  rare: {
+    label: '秘宝遗物',
+    darkTextColor: '#e6b25c',
+    parchmentInkColor: '#874910',
+    sealColor: '#b36b1d',
+  },
+  boss: {
+    label: '镇渊圣物',
+    darkTextColor: '#e67872',
+    parchmentInkColor: '#8c1f19',
+    sealColor: '#a62b24',
+  },
+};
+
+export interface RelicTooltipContent {
+  id: RelicId;
+  name: string;
+  rarity: RelicDef['rarity'];
+  rarityLabel: string;
+  summary: string;
+  accent: string;
+  inkColor: string;
+  sealColor: string;
+}
+
+export function getRelicTooltipContent(
+  relicId: RelicId | null | undefined,
+  options?: { isInFlight?: boolean }
+): RelicTooltipContent | null {
+  if (!relicId || options?.isInFlight) return null;
+  const relic = RELIC_MAP[relicId];
+  if (!relic) return null;
+  const meta = RELIC_RARITY_INK_META[relic.rarity];
+  return {
+    id: relic.id,
+    name: relic.name,
+    rarity: relic.rarity,
+    rarityLabel: meta.label,
+    summary: relic.summary,
+    accent: relic.accent,
+    inkColor: meta.parchmentInkColor,
+    sealColor: meta.sealColor,
+  };
+}
+
+export function computeBackpackTooltipRowOffset(slotIndex: number, columns = 4): {
+  row: number;
+  col: number;
+  topPx: number;
+  caretTopPx: number;
+} {
+  const safeIndex = Math.max(0, Math.floor(slotIndex));
+  const safeCols = Math.max(1, Math.floor(columns));
+  const row = Math.floor(safeIndex / safeCols);
+  const col = safeIndex % safeCols;
+  // Backpack card top padding (10) + header (~26) + mb-2 (8) = 44px; each row is 36px + 6px gap = 42px
+  const slotCenterY = 44 + row * 42 + 18;
+  const topPx = Math.max(0, row * 42);
+  const caretTopPx = Math.max(14, slotCenterY - topPx - 6);
+  return { row, col, topPx, caretTopPx };
+}
+

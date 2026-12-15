@@ -36,7 +36,10 @@ export const InkSplatterOverlay: React.FC<InkSplatterOverlayProps> = ({
   if (!active) return null;
 
   const palette = getInkSplatterPalette(active.kind);
-  const peakOpacity = Math.min(0.76, 0.4 + active.intensity * 0.34);
+  const peakOpacity =
+    active.kind === 'parry'
+      ? Math.min(0.54, 0.28 + active.intensity * 0.24)
+      : Math.min(0.76, 0.4 + active.intensity * 0.34);
 
   return (
     <div

@@ -1,11 +1,26 @@
-import React from 'react';
-import { RelicDef, RelicId } from '../game/types';
+import React, { useEffect, useState } from 'react';
+import { getRelicTooltipContent, RELIC_RARITY_INK_META } from '../game/relics';
+import { RARITY_META } from '../game/roguelike';
+import { StatusEffectDef } from '../game/statusEffects';
+import { AugmentInkArt } from './AugmentInkArt';
+import {
+  ActiveStatusEffect,
+  AugmentId,
+  AugmentRarity,
+  CurseDef,
+  CurseId,
+  RelicDef,
+  RelicId,
+  RoguelikeAugment,
+} from '../game/types';
 
 export const RELIC_RARITY_LABELS: Record<RelicDef['rarity'], { label: string; color: string }> = {
-  common: { label: '凡品遗物', color: '#8ab4e6' },
-  rare: { label: '秘宝遗物', color: '#e6b25c' },
-  boss: { label: '镇渊圣物', color: '#e67872' },
+  common: { label: RELIC_RARITY_INK_META.common.label, color: RELIC_RARITY_INK_META.common.darkTextColor },
+  rare: { label: RELIC_RARITY_INK_META.rare.label, color: RELIC_RARITY_INK_META.rare.darkTextColor },
+  boss: { label: RELIC_RARITY_INK_META.boss.label, color: RELIC_RARITY_INK_META.boss.darkTextColor },
 };
+
+export type TooltipPointerSide = 'left' | 'top' | 'bottom' | 'right';
 
 interface RelicInkIconProps {
   relicId: RelicId;
@@ -277,12 +292,567 @@ export const RelicInkIcon: React.FC<RelicInkIconProps> = ({ relicId, className =
   }
 };
 
+interface AugmentRuneBadgeIconProps {
+  augmentId?: AugmentId;
+  rarity: AugmentRarity;
+  className?: string;
+}
+
+/**
+ * Hand-inked arcane rune emblem for augments, colored by forged bronze/jade/azure/crimson rarity.
+ */
+export const AugmentRuneBadgeIcon: React.FC<AugmentRuneBadgeIconProps> = ({
+  augmentId,
+  rarity,
+  className = 'h-4 w-4',
+}) => {
+  if (augmentId) {
+    return <AugmentInkArt augmentId={augmentId} className={className} />;
+  }
+
+  const palette: Record<AugmentRarity, { fill: string; highlight: string }> = {
+    white: { fill: '#cfa052', highlight: '#f7dca4' },
+    green: { fill: '#4ea87b', highlight: '#a8e8c4' },
+    blue: { fill: '#4e91cc', highlight: '#b8dcff' },
+    red: { fill: '#cf5353', highlight: '#ffc2b8' },
+  };
+  const { fill, highlight } = palette[rarity];
+
+  if (rarity === 'red') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <polygon
+          points="12,2 14.8,8.6 22,9.4 16.5,14.2 18.2,21.5 12,17.6 5.8,21.5 7.5,14.2 2,9.4 9.2,8.6"
+          fill={fill}
+          stroke="#080a0e"
+          strokeWidth="1.9"
+          strokeLinejoin="round"
+        />
+        <circle cx="12" cy="12" r="2.6" fill={highlight} stroke="#080a0e" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+
+  if (rarity === 'blue') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <polygon
+          points="12,2 20,12 12,22 4,12"
+          fill={fill}
+          stroke="#080a0e"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+        <polygon
+          points="12,6 16,12 12,18 8,12"
+          fill={highlight}
+          stroke="#080a0e"
+          strokeWidth="1.2"
+        />
+      </svg>
+    );
+  }
+
+  if (rarity === 'green') {
+    return (
+      <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+        <polygon
+          points="12,2.5 20.5,8.5 17.5,19.5 6.5,19.5 3.5,8.5"
+          fill={fill}
+          stroke="#080a0e"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+        <path d="M12 7 L15 13 L12 16 L9 13 Z" fill={highlight} stroke="#080a0e" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <polygon
+        points="7,3.5 17,3.5 21,12 17,20.5 7,20.5 3,12"
+        fill={fill}
+        stroke="#080a0e"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="12" r="3.2" fill={highlight} stroke="#080a0e" strokeWidth="1.3" />
+    </svg>
+  );
+};
+
+interface CurseSigilIconProps {
+  curseId: CurseId;
+  className?: string;
+}
+
+/**
+ * Bespoke hand-inked chromatic curse sigils (crimson/violet/ochre/cobalt wax seals — zero plain white text).
+ */
+export const CurseSigilIcon: React.FC<CurseSigilIconProps> = ({
+  curseId,
+  className = 'h-4 w-4',
+}) => {
+  switch (curseId) {
+    case 'lead_boots':
+      return (
+        <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+          <path
+            d="M8 4 H15 V13 L20 16 V20 H6 V12 L8 10 Z"
+            fill="#d95f43"
+            stroke="#080a0e"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <path d="M7 15 H19" stroke="#f7c8a6" strokeWidth="1.4" />
+          <circle cx="9.5" cy="8.5" r="1.4" fill="#f7c8a6" stroke="#080a0e" strokeWidth="1" />
+        </svg>
+      );
+    case 'fragile_armor':
+      return (
+        <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+          <polygon
+            points="12,3 20,6.5 18,15.5 12,21 6,15.5 4,6.5"
+            fill="#d64a6c"
+            stroke="#080a0e"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <polyline
+            points="13,5 10,11 14,13 11,19"
+            fill="none"
+            stroke="#ffd4df"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    case 'frenzy_enemies':
+      return (
+        <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+          <path
+            d="M5 6 C7 10, 8 11, 12 10 C16 11, 17 10, 19 6 C20 12, 18 18, 12 21 C6 18, 4 12, 5 6 Z"
+            fill="#9b4cc4"
+            stroke="#080a0e"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <ellipse cx="12" cy="14" rx="4.2" ry="2.4" fill="#f5c9ff" stroke="#080a0e" strokeWidth="1.3" />
+          <circle cx="12" cy="14" r="1.3" fill="#080a0e" />
+        </svg>
+      );
+    case 'greedy_tax':
+      return (
+        <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5" fill="#cf8636" stroke="#080a0e" strokeWidth="2" />
+          <rect x="9.5" y="9.5" width="5" height="5" fill="#221208" stroke="#f7deb0" strokeWidth="1.2" />
+          <path d="M5 19 L19 5" stroke="#080a0e" strokeWidth="2.1" strokeLinecap="round" />
+        </svg>
+      );
+    case 'heavy_atmosphere':
+    default:
+      return (
+        <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+          <circle cx="12" cy="12" r="8.5" fill="#476cb8" stroke="#080a0e" strokeWidth="2" />
+          <path
+            d="M7 11 C9 8, 15 8, 17 12 C15 16, 9 16, 8 12"
+            fill="none"
+            stroke="#cfe3ff"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <circle cx="12" cy="12" r="2" fill="#cfe3ff" stroke="#080a0e" strokeWidth="1.2" />
+        </svg>
+      );
+  }
+};
+
+interface ParchmentTooltipShellProps {
+  id?: string;
+  testId?: string;
+  dataAttrs?: Record<string, string | undefined>;
+  pointerSide?: TooltipPointerSide;
+  pointerOffsetPx?: number;
+  className?: string;
+  style?: React.CSSProperties;
+  accentInkColor: string;
+  sealColor: string;
+  badgeLabel: string;
+  stampLabel: string;
+  title: string;
+  description: string;
+  footerText?: string;
+  variant?: 'parchment' | 'curse';
+}
+
+export const ParchmentTooltipShell: React.FC<ParchmentTooltipShellProps> = ({
+  id,
+  testId,
+  dataAttrs,
+  pointerSide = 'left',
+  pointerOffsetPx = 18,
+  className = '',
+  style,
+  accentInkColor,
+  sealColor,
+  badgeLabel,
+  stampLabel,
+  title,
+  description,
+  footerText,
+  variant = 'parchment',
+}) => {
+  const isCurse = variant === 'curse';
+  const bgGradient = isCurse
+    ? 'linear-gradient(166deg, #edd6c3 0%, #dfb89b 58%, #ca9577 100%)'
+    : 'linear-gradient(166deg, #f3e4c3 0%, #e7d3a7 58%, #d4ba86 100%)';
+
+  const caretClassAndStyle = (() => {
+    switch (pointerSide) {
+      case 'top':
+        return {
+          cls: 'absolute -top-[7px] h-3 w-3 rotate-45 border-l-2 border-t-2 border-[#1b1109]',
+          bg: isCurse ? '#ebd1bc' : '#f1e2c0',
+          pos: { left: `${pointerOffsetPx}px` } as React.CSSProperties,
+        };
+      case 'bottom':
+        return {
+          cls: 'absolute -bottom-[7px] h-3 w-3 rotate-45 border-b-2 border-r-2 border-[#1b1109]',
+          bg: isCurse ? '#ce9b7f' : '#d8bf8b',
+          pos: { left: `${pointerOffsetPx}px` } as React.CSSProperties,
+        };
+      case 'right':
+        return {
+          cls: 'absolute -right-[7px] h-3 w-3 rotate-45 border-r-2 border-t-2 border-[#1b1109]',
+          bg: isCurse ? '#e2bea3' : '#e8d4a7',
+          pos: { top: `${pointerOffsetPx}px` } as React.CSSProperties,
+        };
+      case 'left':
+      default:
+        return {
+          cls: 'absolute -left-[7px] h-3 w-3 rotate-45 border-b-2 border-l-2 border-[#1b1109]',
+          bg: isCurse ? '#e6c5ac' : '#ebd8ad',
+          pos: { top: `${pointerOffsetPx}px` } as React.CSSProperties,
+        };
+    }
+  })();
+
+  return (
+    <div
+      id={id}
+      role="tooltip"
+      data-testid={testId}
+      {...dataAttrs}
+      className={`relic-tooltip-enter pointer-events-none relative w-[232px] rounded-xl border-2 border-[#4d3219] px-3.5 py-2.5 text-left ${className}`}
+      style={{
+        background: bgGradient,
+        backgroundImage: `repeating-linear-gradient(-45deg, rgba(84, 52, 24, 0.036) 0px, rgba(84, 52, 24, 0.036) 1px, transparent 1px, transparent 7px), ${bgGradient}`,
+        boxShadow: isCurse
+          ? 'inset 0 0 0 1px rgba(132, 36, 36, 0.42), inset 0 0 18px rgba(122, 34, 34, 0.16), 0 8px 20px rgba(14, 10, 8, 0.72)'
+          : 'inset 0 0 0 1px rgba(102, 66, 30, 0.36), inset 0 0 18px rgba(118, 76, 34, 0.16), 0 8px 20px rgba(14, 10, 8, 0.72)',
+        ...style,
+      }}
+    >
+      <span
+        aria-hidden="true"
+        className={caretClassAndStyle.cls}
+        style={{ backgroundColor: caretClassAndStyle.bg, ...caretClassAndStyle.pos }}
+      />
+
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute right-1.5 top-1.5 h-2 w-2 border-r border-t border-[#3b2412]/40"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-1.5 right-1.5 h-2 w-2 border-b border-r border-[#3b2412]/40"
+      />
+
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className="flex items-center gap-1.5 text-[10px] font-bold tracking-[0.18em]"
+          style={{ color: accentInkColor }}
+        >
+          <span
+            aria-hidden="true"
+            className="inline-block h-1.5 w-1.5 rotate-45 border border-[#1b1109]"
+            style={{ backgroundColor: sealColor }}
+          />
+          {badgeLabel}
+        </span>
+        <span
+          aria-hidden="true"
+          className="text-[10px] tracking-widest text-[#6b4827]/78 font-serif"
+        >
+          {stampLabel}
+        </span>
+      </div>
+
+      <div className="mt-0.5 font-brush text-[21px] leading-tight tracking-wider text-[#1e1108]">
+        {title}
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="my-1.5 h-[1px] w-full"
+        style={{
+          background:
+            'linear-gradient(90deg, rgba(46, 26, 12, 0.55) 0%, rgba(46, 26, 12, 0.25) 68%, transparent 100%)',
+        }}
+      />
+
+      <p className="text-xs font-medium leading-relaxed text-[#382212]">
+        {description}
+      </p>
+
+      {footerText && (
+        <div
+          className="mt-1.5 border-t border-[#4b2d15]/20 pt-1 text-[10px] font-bold tracking-wider"
+          style={{ color: accentInkColor }}
+        >
+          {footerText}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export interface RelicParchmentTooltipProps {
+  relic: RelicDef;
+  id?: string;
+  testId?: string;
+  pointerSide?: TooltipPointerSide;
+  pointerOffsetPx?: number;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+/**
+ * Hand-inked aged parchment tooltip displaying relic rarity, calligraphic name, and effect summary.
+ * Zero backdrop-blur; uses layered parchment tones, brush ink borders, and crisp directional caret.
+ */
+export const RelicParchmentTooltip: React.FC<RelicParchmentTooltipProps> = ({
+  relic,
+  id,
+  testId = 'relic-tooltip',
+  pointerSide = 'left',
+  pointerOffsetPx = 18,
+  className = '',
+  style,
+}) => {
+  const content = getRelicTooltipContent(relic.id) ?? {
+    id: relic.id,
+    name: relic.name,
+    rarity: relic.rarity,
+    rarityLabel: RELIC_RARITY_INK_META[relic.rarity].label,
+    summary: relic.summary,
+    accent: relic.accent,
+    inkColor: RELIC_RARITY_INK_META[relic.rarity].parchmentInkColor,
+    sealColor: RELIC_RARITY_INK_META[relic.rarity].sealColor,
+  };
+
+  return (
+    <ParchmentTooltipShell
+      id={id}
+      testId={testId}
+      dataAttrs={{ 'data-relic-id': relic.id }}
+      pointerSide={pointerSide}
+      pointerOffsetPx={pointerOffsetPx}
+      className={className}
+      style={style}
+      accentInkColor={content.inkColor}
+      sealColor={content.sealColor}
+      badgeLabel={content.rarityLabel}
+      stampLabel="印记"
+      title={content.name}
+      description={content.summary}
+    />
+  );
+};
+
+const AUGMENT_PARCHMENT_INK: Record<AugmentRarity, { inkColor: string; sealColor: string }> = {
+  white: { inkColor: '#7a4b14', sealColor: '#b57b2c' },
+  green: { inkColor: '#1f5c3e', sealColor: '#3f8f65' },
+  blue: { inkColor: '#1e4a7a', sealColor: '#4482c4' },
+  red: { inkColor: '#8c1f24', sealColor: '#bf363b' },
+};
+
+export interface AugmentParchmentTooltipProps {
+  augment: RoguelikeAugment;
+  count?: number;
+  id?: string;
+  testId?: string;
+  pointerSide?: TooltipPointerSide;
+  pointerOffsetPx?: number;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+export const AugmentParchmentTooltip: React.FC<AugmentParchmentTooltipProps> = ({
+  augment,
+  count = 1,
+  id,
+  testId = 'augment-tooltip',
+  pointerSide = 'bottom',
+  pointerOffsetPx = 20,
+  className = '',
+  style,
+}) => {
+  const rarity = RARITY_META[augment.rarity];
+  const ink = AUGMENT_PARCHMENT_INK[augment.rarity];
+  return (
+    <ParchmentTooltipShell
+      id={id}
+      testId={testId}
+      dataAttrs={{ 'data-augment-id': augment.id }}
+      pointerSide={pointerSide}
+      pointerOffsetPx={pointerOffsetPx}
+      className={className}
+      style={style}
+      accentInkColor={ink.inkColor}
+      sealColor={ink.sealColor}
+      badgeLabel={`${rarity.label}秘术`}
+      stampLabel="铭刻"
+      title={augment.name}
+      description={augment.summary}
+      footerText={`当前层数 ${count} / ${augment.maxStacks}`}
+    />
+  );
+};
+
+export interface CurseParchmentTooltipProps {
+  curse: CurseDef;
+  id?: string;
+  testId?: string;
+  pointerSide?: TooltipPointerSide;
+  pointerOffsetPx?: number;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+export const CurseParchmentTooltip: React.FC<CurseParchmentTooltipProps> = ({
+  curse,
+  id,
+  testId = 'curse-tooltip',
+  pointerSide = 'bottom',
+  pointerOffsetPx = 20,
+  className = '',
+  style,
+}) => (
+  <ParchmentTooltipShell
+    id={id}
+    testId={testId}
+    dataAttrs={{ 'data-curse-id': curse.id }}
+    pointerSide={pointerSide}
+    pointerOffsetPx={pointerOffsetPx}
+    className={className}
+    style={style}
+    variant="curse"
+    accentInkColor="#7c1d24"
+    sealColor={curse.sealColor}
+    badgeLabel="渊墟厄咒"
+    stampLabel="忌印"
+    title={curse.name}
+    description={curse.summary}
+    footerText="可于篝火或黑市泉水净化"
+  />
+);
+
+export interface StatusParchmentTooltipProps {
+  status: ActiveStatusEffect;
+  def: StatusEffectDef;
+  id?: string;
+  testId?: string;
+  pointerSide?: TooltipPointerSide;
+  pointerOffsetPx?: number;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+export const StatusParchmentTooltip: React.FC<StatusParchmentTooltipProps> = ({
+  status,
+  def,
+  id,
+  testId = 'status-tooltip',
+  pointerSide = 'bottom',
+  pointerOffsetPx = 176,
+  className = '',
+  style,
+}) => (
+  <ParchmentTooltipShell
+    id={id}
+    testId={testId}
+    dataAttrs={{ 'data-status-id': status.id }}
+    pointerSide={pointerSide}
+    pointerOffsetPx={pointerOffsetPx}
+    className={className}
+    style={style}
+    accentInkColor={status.id === 'burning' ? '#8c2817' : status.id === 'frozen' ? '#1c4d7a' : '#734a14'}
+    sealColor={def.accent}
+    badgeLabel="战局减益"
+    stampLabel="状态"
+    title={def.name}
+    description={def.effectSummary}
+    footerText={`剩余 ${status.remaining.toFixed(1)} 秒`}
+  />
+);
+
+export interface ActionParchmentTooltipProps {
+  label: string;
+  shortcut?: string;
+  id?: string;
+  testId?: string;
+  pointerSide?: TooltipPointerSide;
+  pointerOffsetPx?: number;
+  className?: string;
+}
+
+export const ActionParchmentTooltip: React.FC<ActionParchmentTooltipProps> = ({
+  label,
+  shortcut,
+  id,
+  testId = 'action-tooltip',
+  pointerSide = 'top',
+  pointerOffsetPx = 104,
+  className = '',
+}) => (
+  <div
+    id={id}
+    role="tooltip"
+    data-testid={testId}
+    className={`relic-tooltip-enter pointer-events-none relative whitespace-nowrap rounded-lg border border-[#4d3219] px-3 py-1 text-left ${className}`}
+    style={{
+      background: 'linear-gradient(166deg, #f3e4c3 0%, #e7d3a7 58%, #d4ba86 100%)',
+      boxShadow:
+        'inset 0 0 0 1px rgba(102, 66, 30, 0.36), 0 6px 16px rgba(14, 10, 8, 0.68)',
+    }}
+  >
+    {pointerSide === 'top' && (
+      <span
+        aria-hidden="true"
+        className="absolute -top-[6px] h-2.5 w-2.5 rotate-45 border-l-2 border-t-2 border-[#1b1109] bg-[#f1e2c0]"
+        style={{ left: `${pointerOffsetPx}px` }}
+      />
+    )}
+    <span className="font-display text-xs font-bold tracking-wider text-[#1e1108]">{label}</span>
+    {shortcut && (
+      <span className="ml-1.5 text-[10px] font-bold tracking-wider text-[#6e4522]">{shortcut}</span>
+    )}
+  </div>
+);
+
 export interface RelicScrollCardProps {
   relic: RelicDef;
   wrapperClassName?: string;
   bodyClassName?: string;
   medallionRef?: React.RefObject<HTMLDivElement | null>;
   hideMedallionIcon?: boolean;
+  enableIconTooltip?: boolean;
+  tooltipTestId?: string;
+  pauseRollAnimation?: boolean;
+  onIconHoverChange?: (hovered: boolean) => void;
 }
 
 /**
@@ -295,43 +865,76 @@ export const RelicScrollCard: React.FC<RelicScrollCardProps> = ({
   bodyClassName = 'relic-scroll-body',
   medallionRef,
   hideMedallionIcon = false,
+  enableIconTooltip = false,
+  tooltipTestId = 'relic-scroll-tooltip',
+  pauseRollAnimation = false,
+  onIconHoverChange,
 }) => {
   const rarityMeta = RELIC_RARITY_LABELS[relic.rarity];
+  const [iconHovered, setIconHovered] = useState(false);
+
+  const canShowTooltip = enableIconTooltip && !hideMedallionIcon;
+  const tooltipId = `relic-scroll-tooltip-${relic.id}`;
+
+  const setHoverState = (next: boolean) => {
+    setIconHovered(next);
+    onIconHoverChange?.(next);
+  };
 
   return (
-    <div className={`${wrapperClassName} relative w-full max-w-[440px]`}>
+    <div
+      className={`${wrapperClassName} relative w-full max-w-[440px]`}
+      style={pauseRollAnimation ? { animationPlayState: 'paused' } : undefined}
+    >
       {/* Top Wooden & Bronze Scroll Roller */}
       <div
-        className="relative z-10 mx-auto flex h-3.5 w-[103%] -ml-[1.5%] items-center justify-between border-2 border-[#080a0e]"
+        className="relative z-10 mx-auto flex h-3.5 w-[103%] -ml-[1.5%] items-center justify-between rounded-full border border-[#3a2412]"
         style={{
-          background: 'linear-gradient(180deg, #8e6739 0%, #5c3e1f 65%, #3d2812 100%)',
-          boxShadow: '0 3px 0 rgba(7,8,12,0.85)',
+          background: 'linear-gradient(180deg, #9a7040 0%, #644321 65%, #422a13 100%)',
+          boxShadow: '0 4px 10px rgba(12, 9, 6, 0.65)',
         }}
       >
-        <span className="h-4.5 w-3 -ml-1 border-2 border-[#080a0e] bg-[#d19a47]" />
+        <span className="h-4.5 w-3 -ml-1 rounded-full border border-[#3a2412] bg-[#d6a04c]" />
         <span className="h-[1px] flex-1 bg-[#f4dfb6]/35 mx-1" />
-        <span className="h-4.5 w-3 -mr-1 border-2 border-[#080a0e] bg-[#d19a47]" />
+        <span className="h-4.5 w-3 -mr-1 rounded-full border border-[#3a2412] bg-[#d6a04c]" />
       </div>
 
-      {/* Semi-transparent Hand-Inked Parchment Body */}
+      {/* Warm Burnished Parchment & Walnut Body */}
       <div
-        className={`${bodyClassName} mx-1 border-x-2 border-[#080a0e] px-5 py-3.5`}
+        className={`${bodyClassName} mx-1 rounded-b-lg border-x border-[#593b1f] px-5 py-3.5`}
         style={{
-          backgroundColor: 'rgba(26, 21, 16, 0.86)',
+          backgroundColor: 'rgba(42, 32, 23, 0.94)',
           backgroundImage:
-            'repeating-linear-gradient(-45deg, rgba(232, 200, 145, 0.03) 0px, rgba(232, 200, 145, 0.03) 1px, transparent 1px, transparent 8px)',
+            'repeating-linear-gradient(-45deg, rgba(232, 200, 145, 0.038) 0px, rgba(232, 200, 145, 0.038) 1px, transparent 1px, transparent 8px)',
           boxShadow:
-            'inset 0 0 0 1px rgba(210, 166, 94, 0.36), 6px 8px 0 rgba(7, 8, 12, 0.72)',
+            'inset 0 0 0 1px rgba(214, 170, 98, 0.38), 0 12px 26px rgba(10, 8, 6, 0.68)',
+          ...(pauseRollAnimation ? { animationPlayState: 'paused' as const } : {}),
         }}
       >
         <div className="flex items-center gap-3.5">
           {/* Hand-drawn Inked Relic Medallion */}
           <div
             ref={medallionRef}
-            className="relative flex h-13 w-13 shrink-0 items-center justify-center border-2 border-[#080a0e]"
+            data-testid={canShowTooltip ? 'relic-scroll-icon' : undefined}
+            data-relic-id={relic.id}
+            tabIndex={canShowTooltip ? 0 : undefined}
+            aria-label={canShowTooltip ? `${relic.name}：${relic.summary}` : undefined}
+            aria-describedby={canShowTooltip && iconHovered ? tooltipId : undefined}
+            onMouseEnter={canShowTooltip ? () => setHoverState(true) : undefined}
+            onMouseLeave={canShowTooltip ? () => setHoverState(false) : undefined}
+            onFocus={canShowTooltip ? () => setHoverState(true) : undefined}
+            onBlur={canShowTooltip ? () => setHoverState(false) : undefined}
+            className={`relative flex h-13 w-13 shrink-0 items-center justify-center rounded-xl border border-[#5e4122] transition-transform ${
+              canShowTooltip
+                ? 'pointer-events-auto cursor-help hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#e8c891]'
+                : ''
+            }`}
             style={{
-              backgroundColor: 'rgba(13, 15, 22, 0.88)',
-              boxShadow: `inset 0 0 0 1px ${relic.accent}, 3px 3px 0 rgba(7,8,12,0.85)`,
+              backgroundColor: 'rgba(28, 33, 49, 0.92)',
+              boxShadow:
+                canShowTooltip && iconHovered
+                  ? `inset 0 0 0 1px #f7de7e, 0 0 0 1px ${relic.accent}, 0 4px 10px rgba(10, 8, 6, 0.65)`
+                  : `inset 0 0 0 1px ${relic.accent}, 0 4px 10px rgba(10, 8, 6, 0.65)`,
             }}
           >
             {!hideMedallionIcon && <RelicInkIcon relicId={relic.id} className="h-9 w-9" />}
@@ -339,7 +942,7 @@ export const RelicScrollCard: React.FC<RelicScrollCardProps> = ({
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="border border-[#080a0e] bg-[#9c3232] px-1.5 py-0.5 text-[10px] font-bold tracking-widest text-[#f7eedc]">
+              <span className="rounded-md border border-[#521a16] bg-[#9c3232] px-2 py-0.5 text-[10px] font-bold tracking-widest text-[#f7eedc]">
                 新获遗物
               </span>
               <span
@@ -362,35 +965,78 @@ export const RelicScrollCard: React.FC<RelicScrollCardProps> = ({
 
       {/* Bottom Wooden & Bronze Scroll Roller */}
       <div
-        className="relic-scroll-bottom-roller relative z-10 mx-auto flex h-3.5 w-[103%] -ml-[1.5%] items-center justify-between border-2 border-[#080a0e]"
+        className="relic-scroll-bottom-roller relative z-10 mx-auto flex h-3.5 w-[103%] -ml-[1.5%] items-center justify-between rounded-full border border-[#3a2412]"
         style={{
-          background: 'linear-gradient(180deg, #8e6739 0%, #5c3e1f 65%, #3d2812 100%)',
-          boxShadow: '0 4px 0 rgba(7,8,12,0.85)',
+          background: 'linear-gradient(180deg, #9a7040 0%, #644321 65%, #422a13 100%)',
+          boxShadow: '0 6px 12px rgba(12, 9, 6, 0.7)',
         }}
       >
-        <span className="h-4.5 w-3 -ml-1 border-2 border-[#080a0e] bg-[#d19a47]" />
+        <span className="h-4.5 w-3 -ml-1 rounded-full border border-[#3a2412] bg-[#d6a04c]" />
         <span className="h-[1px] flex-1 bg-[#f4dfb6]/35 mx-1" />
-        <span className="h-4.5 w-3 -mr-1 border-2 border-[#080a0e] bg-[#d19a47]" />
+        <span className="h-4.5 w-3 -mr-1 rounded-full border border-[#3a2412] bg-[#d6a04c]" />
       </div>
+
+      {/* Floating Hand-Inked Parchment Tooltip anchored outside overflow:hidden scroll body */}
+      {canShowTooltip && iconHovered && (
+        <div className="pointer-events-none absolute left-3 top-[calc(100%+10px)] z-50">
+          <RelicParchmentTooltip
+            id={tooltipId}
+            testId={tooltipTestId}
+            relic={relic}
+            pointerSide="top"
+            pointerOffsetPx={30}
+          />
+        </div>
+      )}
     </div>
   );
 };
 
 interface RelicScrollBannerProps {
   relic: RelicDef;
+  onTooltipHoverChange?: (hovered: boolean) => void;
 }
 
 /**
  * Semi-transparent unrolling parchment scroll popup shown outside combat (event/shop/map).
  */
-export const RelicScrollBanner: React.FC<RelicScrollBannerProps> = ({ relic }) => {
+export const RelicScrollBanner: React.FC<RelicScrollBannerProps> = ({
+  relic,
+  onTooltipHoverChange,
+}) => {
+  const [isIconHovered, setIsIconHovered] = useState(false);
+  const [unrollSettled, setUnrollSettled] = useState(false);
+
+  useEffect(() => {
+    setUnrollSettled(false);
+    const timer = window.setTimeout(() => {
+      setUnrollSettled(true);
+    }, 620);
+    return () => window.clearTimeout(timer);
+  }, [relic.id]);
+
+  const shouldPause = isIconHovered && unrollSettled;
+
+  useEffect(() => {
+    onTooltipHoverChange?.(shouldPause);
+    return () => {
+      onTooltipHoverChange?.(false);
+    };
+  }, [shouldPause, onTooltipHoverChange]);
+
   return (
     <div
       data-testid="relic-scroll-banner"
-      className="pointer-events-none fixed inset-x-0 top-14 z-45 flex justify-center px-4"
+      className="pointer-events-none fixed inset-x-0 top-14 z-50 flex justify-center px-4"
       aria-live="polite"
     >
-      <RelicScrollCard relic={relic} />
+      <RelicScrollCard
+        relic={relic}
+        enableIconTooltip
+        tooltipTestId="relic-scroll-tooltip"
+        pauseRollAnimation={shouldPause}
+        onIconHoverChange={setIsIconHovered}
+      />
     </div>
   );
 };

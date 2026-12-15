@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>《星陨破阵》量化平衡与性能审计报告 (Held-Out)</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 28px auto; max-width: 1180px; padding: 0 20px; background: #f7f4ec; color: #1f1b18; line-height: 1.5; }
+    h1, h2 { border-bottom: 2px solid #d4c6ab; padding-bottom: 6px; margin-top: 28px; }
+    code { background: #eae2d0; padding: 2px 5px; border-radius: 4px; font-size: 0.9em; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 0.9rem; background: #fffdf8; }
+    th, td { border: 1px solid #d9ceb7; padding: 7px 10px; text-align: left; }
+    th { background: #efe6d3; }
+    .warn-row { background: #fee2e2; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
+    .kpi { background: #fffdf8; border: 1px solid #d9ceb7; padding: 12px; border-radius: 6px; }
+    .kpi .label { font-size: 0.8rem; color: #6e6353; }
+    .kpi .val { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <h1>《星陨破阵》量化平衡与性能审计报告</h1>
+  <p>Generated: <code>2026-12-14T08:23:20.726Z</code></p>
+  <p>Rerun command: <code>npm run sim -- --calibrate 0 --validate 2000 --reuse-calibration reports/calibration-metrics.json --ascension all --hero all --bot all --out reports</code></p>
+  <p>Held-out policy: Main tables report exclusively the held-out validation seed set; calibration set is used only to compute reference Wilson 95% CIs. (Calibration: 8000 runs on seeds 1..8000; Reported below: <strong>2000 held-out runs</strong> on seeds 100001..102000)</p>
+
+  <div class="kpi-grid">
+    <div class="kpi"><div class="label">Held-Out Overall Win Rate</div><div class="val">6.50%</div><div>CI [5.50%, 7.67%]</div></div>
+    <div class="kpi"><div class="label">Final Loadout Shannon Entropy</div><div class="val">3.8618 / 4 bits</div><div>Evenness: 96.5%</div></div>
+    <div class="kpi"><div class="label">Run Duration (p50 / p90)</div><div class="val">39.33s / 214.1s</div><div>Mean: 84.5s (max 600s)</div></div>
+    <div class="kpi"><div class="label">Lv.3 40–60% Violations</div><div class="val">27</div><div>Aug=16, Rel=6, Cur=5</div></div>
+  </div>
+
+  <h2>External Referee CI Gates: <span style="color:#b91c1c">FAILED</span></h2>
+       <ul><li><strong>PASS</strong> · Replay State-Hash Determinism (Double Run Same Seed) — seed=424242 hashA=a9578b54a06fa207 === hashB=a9578b54a06fa207; distinct seed=999991 -&gt; 98b9f08e1f148d42</li>
+<li><strong>PASS</strong> · Held-Out Win Rate Within 8,000-Seed Wilson 95% CI — Overall held-out 6.50% vs 8k CI [5.90%, 6.97%]; per-cell pass=9/18 (out-of-CI cells: vanguard@L0, vanguard@L1, vanguard@L3, vanguard@L4, vanguard@L5, duelist@L2, duelist@L3, duelist@L4, arcanist@L5)</li>
+<li><strong>FAIL</strong> · Lv.3 Augment / Relic / Curse Picked Win Rate in [40%, 60%] — 27 out-of-band items: augment:magnetic_rails=21.4%(n=14), augment:repair_core=21.7%(n=23), augment:hyper_velocity=15.4%(n=13), augment:ricochet_overdrive=22.2%(n=9), augment:aegis_recharge=30.0%(n=10), augment:swift_charge=13.6%(n=22), augment:iron_bastion=22.2%(n=9), augment:plasma_capacitor=25.0%(n=24), augment:momentum_master=12.5%(n=24), augment:crit_prism=19.1%(n=21), augment:volatile_shards=12.0%(n=25), augment:counter_guard=10.5%(n=19), augment:twin_split=17.4%(n=23), augment:crimson_cleave=11.1%(n=18), augment:pierce_matrix=14.3%(n=14), augment:thorns_bulwark=0.0%(n=9), relic:ember_horn=20.0%(n=20), relic:shatter_maul=26.7%(n=15), relic:crimson_chalice=29.4%(n=17), relic:twin_satellites=0.0%(n=3), relic:thunder_prism=16.7%(n=18), relic:undying_sigil=0.0%(n=1), curse:lead_boots=2.4%(n=167), curse:fragile_armor=1.8%(n=165), curse:frenzy_enemies=1.8%(n=169), curse:greedy_tax=3.9%(n=156), curse:heavy_atmosphere=1.3%(n=152)</li>
+<li><strong>FAIL</strong> · 800p Frame Budget (p99 &lt;= 16.7ms, &gt;50ms hitch = 0, Real GPU) — GL=&quot;ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)&quot; (softwareGl=true), renderCpu p99=18.1ms, frameInterval p99=941.3ms, &gt;50ms hitches=0 (compile=52.2ms, firstFrame=110.1ms)</li></ul>
+
+  <h2>Bot Tier Breakdown (Held-Out)</h2>
+  <table><thead><tr><th>Bot Tier</th><th>Runs</th><th>Wins</th><th>Win Rate</th><th>Wilson 95% CI</th><th>Avg Floor</th><th>Avg Duration</th></tr></thead><tbody><tr>
+        <td><code>random</code></td>
+        <td>342</td>
+        <td>0</td>
+        <td><strong>0.00%</strong></td>
+        <td>[0.00%, 1.11%]</td>
+        <td>1.58</td>
+        <td>33.39s</td>
+      </tr>
+<tr>
+        <td><code>greedy</code></td>
+        <td>684</td>
+        <td>0</td>
+        <td><strong>0.00%</strong></td>
+        <td>[0.00%, 0.56%]</td>
+        <td>1.01</td>
+        <td>22.25s</td>
+      </tr>
+<tr>
+        <td><code>good</code></td>
+        <td>974</td>
+        <td>130</td>
+        <td><strong>13.35%</strong></td>
+        <td>[11.35%, 15.63%]</td>
+        <td>3.29</td>
+        <td>146.18s</td>
+      </tr></tbody></table>
+
+  <h2>Hero × Calamity Win Rates (Held-Out, Wilson 95% CI)</h2>
+  <table><thead><tr><th>Hero</th><th>Calamity</th><th>Runs</th><th>Wins</th><th>Win Rate</th><th>Wilson 95% CI</th><th>Avg Floor</th><th>Avg Duration</th></tr></thead><tbody><tr>
+        <td>凯恩 (<code>vanguard</code>)</td>
+        <td>Lv.0</td>
+        <td>112</td>
+        <td>8</td>
+        <td><strong>7.14%</strong></td>
+        <td>[3.66%, 13.46%]</td>
+        <td>2.44</td>
+        <td>89.2s</td>
+      </tr>
+<tr>
+        <td>凯恩 (<code>vanguard</code>)</td>
+        <td>Lv.1</td>
+        <td>111</td>
+        <td>9</td>
+        <td><strong>8.11%</strong></td>
+        <td>[4.32%, 14.69%]</td>
+        <td>2.69</td>
+        <td>90.16s</td>
+      </tr>
+<tr>
+        <td>凯恩 (<code>vanguard</code>)</td>
+        <td>Lv.2</td>
+        <td>111</td>
+        <td>7</td>
+        <td><strong>6.31%</strong></td>
+        <td>[3.09%, 12.45%]</td>
+        <td>2.2</td>
+        <td>81.37s</td>
+      </tr>
+<tr>
+        <td>凯恩 (<code>vanguard</code>)</td>
+        <td>Lv.3</td>
+        <td>111</td>
+        <td>1</td>
+        <td><strong>0.90%</strong></td>
+        <td>[0.16%, 4.93%]</td>
+        <td>1.95</td>
+        <td>71.81s</td>
+      </tr>
+<tr>
+        <td>凯恩 (<code>vanguard</code>)</td>
+        <td>Lv.4</td>
+        <td>111</td>
+        <td>0</td>
+        <td><strong>0.00%</strong></td>
+        <td>[0.00%, 3.35%]</td>
+        <td>1.68</td>
+        <td>58.26s</td>
+      </tr>
+<tr>
+        <td>凯恩 (<code>vanguard</code>)</td>
+        <td>Lv.5</td>
+        <td>111</td>
+        <td>3</td>
+        <td><strong>2.70%</strong></td>
+        <td>[0.92%, 7.65%]</td>
+        <td>1.69</td>
+        <td>66.56s</td>
+      </tr>
+<tr>
+        <td>薇拉 (<code>duelist</code>)</td>
+        <td>Lv.0</td>
+        <td>112</td>
+        <td>11</td>
+        <td><strong>9.82%</strong></td>
+        <td>[5.57%, 16.73%]</td>
+        <td>2.56</td>
+        <td>103s</td>
+      </tr>
+<tr>
+        <td>薇拉 (<code>duelist</code>)</td>
+        <td>Lv.1</td>
+        <td>111</td>
+        <td>11</td>
+        <td><strong>9.91%</strong></td>
+        <td>[5.62%, 16.88%]</td>
+        <td>2.32</td>
+        <td>97.41s</td>
+      </tr>
+<tr>
+        <td>薇拉 (<code>duelist</code>)</td>
+        <td>Lv.2</td>
+        <td>111</td>
+        <td>8</td>
+        <td><strong>7.21%</strong></td>
+        <td>[3.70%, 13.58%]</td>
+        <td>2.19</td>
+        <td>98.91s</td>
+      </tr>
+<tr>
+        <td>薇拉 (<code>duelist</code>)</td>
+        <td>Lv.3</td>
+        <td>111</td>
+        <td>1</td>
+        <td><strong>0.90%</strong></td>
+        <td>[0.16%, 4.93%]</td>
+        <td>1.86</td>
+        <td>70.08s</td>
+      </tr>
+<tr>
+        <td>薇拉 (<code>duelist</code>)</td>
+        <td>Lv.4</td>
+        <td>111</td>
+        <td>5</td>
+        <td><strong>4.50%</strong></td>
+        <td>[1.94%, 10.11%]</td>
+        <td>1.63</td>
+        <td>66.54s</td>
+      </tr>
+<tr>
+        <td>薇拉 (<code>duelist</code>)</td>
+        <td>Lv.5</td>
+        <td>111</td>
+        <td>1</td>
+        <td><strong>0.90%</strong></td>
+        <td>[0.16%, 4.93%]</td>
+        <td>1.73</td>
+        <td>62.17s</td>
+      </tr>
+<tr>
+        <td>莱昂 (<code>arcanist</code>)</td>
+        <td>Lv.0</td>
+        <td>111</td>
+        <td>20</td>
+        <td><strong>18.02%</strong></td>
+        <td>[11.98%, 26.20%]</td>
+        <td>3.03</td>
+        <td>121.73s</td>
+      </tr>
+<tr>
+        <td>莱昂 (<code>arcanist</code>)</td>
+        <td>Lv.1</td>
+        <td>111</td>
+        <td>19</td>
+        <td><strong>17.12%</strong></td>
+        <td>[11.24%, 25.19%]</td>
+        <td>3.14</td>
+        <td>105.96s</td>
+      </tr>
+<tr>
+        <td>莱昂 (<code>arcanist</code>)</td>
+        <td>Lv.2</td>
+        <td>111</td>
+        <td>15</td>
+        <td><strong>13.51%</strong></td>
+        <td>[8.36%, 21.10%]</td>
+        <td>2.85</td>
+        <td>110.02s</td>
+      </tr>
+<tr>
+        <td>莱昂 (<code>arcanist</code>)</td>
+        <td>Lv.3</td>
+        <td>111</td>
+        <td>7</td>
+        <td><strong>6.31%</strong></td>
+        <td>[3.09%, 12.45%]</td>
+        <td>2.34</td>
+        <td>84.61s</td>
+      </tr>
+<tr>
+        <td>莱昂 (<code>arcanist</code>)</td>
+        <td>Lv.4</td>
+        <td>111</td>
+        <td>3</td>
+        <td><strong>2.70%</strong></td>
+        <td>[0.92%, 7.65%]</td>
+        <td>1.99</td>
+        <td>81.03s</td>
+      </tr>
+<tr>
+        <td>莱昂 (<code>arcanist</code>)</td>
+        <td>Lv.5</td>
+        <td>111</td>
+        <td>1</td>
+        <td><strong>0.90%</strong></td>
+        <td>[0.16%, 4.93%]</td>
+        <td>1.64</td>
+        <td>62.06s</td>
+      </tr></tbody></table>
+
+  <h2>8,000-Seed Calibration vs 2,000-Seed Held-Out CI Consistency</h2>
+         <p>Overall Held-Out (6.50%) within 8k Wilson CI [5.90%, 6.97%]: <strong>true</strong> | Hero×Calamity cells inside 8k CI: <strong>9/18</strong></p>
+
+  <h2>Augments (Offer Rate / Pick Rate / Win Rate Delta / Lv.3 Gate)</h2>
+  <table><thead><tr><th>Augment</th><th>Rarity</th><th>Offer Rate</th><th>Pick Rate</th><th>Picked Win Rate</th><th>Delta (vs Not Picked)</th><th>Lv.3 Win Rate</th></tr></thead><tbody><tr class="warn-row">
+        <td>分星双影 (<code>twin_split</code>)</td>
+        <td>blue</td>
+        <td>5.53% (317)</td>
+        <td>77.92% (247)</td>
+        <td>41.15%</td>
+        <td>+30.89%</td>
+        <td>17.39% (n=23)</td>
+      </tr>
+<tr class="warn-row">
+        <td>破甲暴击 (<code>crit_prism</code>)</td>
+        <td>blue</td>
+        <td>5.46% (313)</td>
+        <td>73.16% (229)</td>
+        <td>35.00%</td>
+        <td>+4.49%</td>
+        <td>19.05% (n=21)</td>
+      </tr>
+<tr class="warn-row">
+        <td>余烬愈伤 (<code>repair_core</code>)</td>
+        <td>white</td>
+        <td>8.67% (497)</td>
+        <td>35.41% (176)</td>
+        <td>23.75%</td>
+        <td>-3.75%</td>
+        <td>21.74% (n=23)</td>
+      </tr>
+<tr class="warn-row">
+        <td>连弩精通 (<code>plasma_capacitor</code>)</td>
+        <td>green</td>
+        <td>6.82% (391)</td>
+        <td>46.55% (182)</td>
+        <td>32.28%</td>
+        <td>+6.76%</td>
+        <td>25.00% (n=24)</td>
+      </tr>
+<tr class="warn-row">
+        <td>爆裂符文 (<code>volatile_shards</code>)</td>
+        <td>blue</td>
+        <td>5.31% (304)</td>
+        <td>60.20% (183)</td>
+        <td>34.62%</td>
+        <td>-1.09%</td>
+        <td>12.00% (n=25)</td>
+      </tr>
+<tr class="warn-row">
+        <td>凝神蓄力 (<code>swift_charge</code>)</td>
+        <td>green</td>
+        <td>6.32% (362)</td>
+        <td>49.17% (178)</td>
+        <td>29.68%</td>
+        <td>+2.55%</td>
+        <td>13.64% (n=22)</td>
+      </tr>
+<tr class="warn-row">
+        <td>穿星之锋 (<code>pierce_matrix</code>)</td>
+        <td>red</td>
+        <td>2.57% (147)</td>
+        <td>95.24% (140)</td>
+        <td>36.43%</td>
+        <td>+36.43%</td>
+        <td>14.29% (n=14)</td>
+      </tr>
+<tr class="warn-row">
+        <td>破风疾行 (<code>hyper_velocity</code>)</td>
+        <td>white</td>
+        <td>8.90% (510)</td>
+        <td>28.04% (143)</td>
+        <td>39.71%</td>
+        <td>+21.81%</td>
+        <td>15.38% (n=13)</td>
+      </tr>
+<tr class="warn-row">
+        <td>反击重盾 (<code>counter_guard</code>)</td>
+        <td>blue</td>
+        <td>4.62% (265)</td>
+        <td>50.19% (133)</td>
+        <td>32.33%</td>
+        <td>-1.67%</td>
+        <td>10.53% (n=19)</td>
+      </tr>
+<tr class="warn-row">
+        <td>红莲剑意 (<code>crimson_cleave</code>)</td>
+        <td>red</td>
+        <td>2.44% (140)</td>
+        <td>90.71% (127)</td>
+        <td>40.16%</td>
+        <td>+12.89%</td>
+        <td>11.11% (n=18)</td>
+      </tr>
+<tr class="warn-row">
+        <td>乘风蓄势 (<code>momentum_master</code>)</td>
+        <td>green</td>
+        <td>7.09% (406)</td>
+        <td>33.99% (138)</td>
+        <td>41.27%</td>
+        <td>+16.80%</td>
+        <td>12.50% (n=24)</td>
+      </tr>
+<tr class="warn-row">
+        <td>磁石护臂 (<code>magnetic_rails</code>)</td>
+        <td>white</td>
+        <td>8.76% (502)</td>
+        <td>19.72% (99)</td>
+        <td>38.95%</td>
+        <td>+17.03%</td>
+        <td>21.43% (n=14)</td>
+      </tr>
+<tr class="warn-row">
+        <td>铁壁架势 (<code>iron_bastion</code>)</td>
+        <td>green</td>
+        <td>7.16% (410)</td>
+        <td>17.32% (71)</td>
+        <td>44.78%</td>
+        <td>+24.37%</td>
+        <td>22.22% (n=9)</td>
+      </tr>
+<tr class="warn-row">
+        <td>连击共鸣 (<code>ricochet_overdrive</code>)</td>
+        <td>white</td>
+        <td>8.53% (489)</td>
+        <td>12.68% (62)</td>
+        <td>31.67%</td>
+        <td>+5.94%</td>
+        <td>22.22% (n=9)</td>
+      </tr>
+<tr class="warn-row">
+        <td>玄岩底盾 (<code>aegis_recharge</code>)</td>
+        <td>white</td>
+        <td>9.41% (539)</td>
+        <td>11.32% (61)</td>
+        <td>49.15%</td>
+        <td>+25.93%</td>
+        <td>30.00% (n=10)</td>
+      </tr>
+<tr class="warn-row">
+        <td>荆棘战甲 (<code>thorns_bulwark</code>)</td>
+        <td>red</td>
+        <td>2.41% (138)</td>
+        <td>28.99% (40)</td>
+        <td>31.58%</td>
+        <td>-5.77%</td>
+        <td>0.00% (n=9)</td>
+      </tr></tbody></table>
+
+  <h2>Relics (Offer Rate / Pick Rate / Win Rate Delta / Lv.3 Gate)</h2>
+  <table><thead><tr><th>Relic</th><th>Rarity</th><th>Offer Rate</th><th>Pick Rate</th><th>Picked Win Rate</th><th>Delta (vs Overall)</th><th>Lv.3 Win Rate</th></tr></thead><tbody><tr class="warn-row">
+        <td>炎魔犄角 (<code>ember_horn</code>)</td>
+        <td>rare</td>
+        <td>7.50% (150)</td>
+        <td>96.69% (146)</td>
+        <td>52.05%</td>
+        <td>+45.55%</td>
+        <td>20.00% (n=20)</td>
+      </tr>
+<tr class="warn-row">
+        <td>雷鸣棱镜 (<code>thunder_prism</code>)</td>
+        <td>rare</td>
+        <td>7.15% (143)</td>
+        <td>97.90% (140)</td>
+        <td>51.43%</td>
+        <td>+44.93%</td>
+        <td>16.67% (n=18)</td>
+      </tr>
+<tr class="warn-row">
+        <td>嗜血圣杯 (<code>crimson_chalice</code>)</td>
+        <td>rare</td>
+        <td>6.65% (133)</td>
+        <td>99.25% (132)</td>
+        <td>55.30%</td>
+        <td>+48.80%</td>
+        <td>29.41% (n=17)</td>
+      </tr>
+<tr class="warn-row">
+        <td>碎岩重锤 (<code>shatter_maul</code>)</td>
+        <td>rare</td>
+        <td>6.00% (120)</td>
+        <td>99.17% (119)</td>
+        <td>55.46%</td>
+        <td>+48.96%</td>
+        <td>26.67% (n=15)</td>
+      </tr>
+<tr class="warn-row">
+        <td>双星契约 (<code>twin_satellites</code>)</td>
+        <td>boss</td>
+        <td>0.35% (7)</td>
+        <td>100.00% (7)</td>
+        <td>42.86%</td>
+        <td>+36.36%</td>
+        <td>0.00% (n=3)</td>
+      </tr>
+<tr class="">
+        <td>古铜镇镜 (<code>bronze_mirror</code>)</td>
+        <td>common</td>
+        <td>0.25% (5)</td>
+        <td>100.00% (5)</td>
+        <td>20.00%</td>
+        <td>+13.50%</td>
+        <td>N/A (n=0)</td>
+      </tr>
+<tr class="warn-row">
+        <td>不屈残契 (<code>undying_sigil</code>)</td>
+        <td>boss</td>
+        <td>0.15% (3)</td>
+        <td>100.00% (3)</td>
+        <td>0.00%</td>
+        <td>-6.50%</td>
+        <td>0.00% (n=1)</td>
+      </tr>
+<tr class="">
+        <td>行商印玺 (<code>guild_seal</code>)</td>
+        <td>common</td>
+        <td>0.10% (2)</td>
+        <td>100.00% (2)</td>
+        <td>50.00%</td>
+        <td>+43.50%</td>
+        <td>N/A (n=0)</td>
+      </tr>
+<tr class="">
+        <td>星陨罗盘 (<code>star_compass</code>)</td>
+        <td>common</td>
+        <td>0.00% (0)</td>
+        <td>0.00% (0)</td>
+        <td>0.00%</td>
+        <td>+0.00%</td>
+        <td>N/A (n=0)</td>
+      </tr>
+<tr class="">
+        <td>聚能秘匣 (<code>arcane_cell</code>)</td>
+        <td>common</td>
+        <td>0.00% (0)</td>
+        <td>0.00% (0)</td>
+        <td>0.00%</td>
+        <td>+0.00%</td>
+        <td>N/A (n=0)</td>
+      </tr></tbody></table>
+
+  <h2>Curses</h2>
+  <table><thead><tr><th>Curse</th><th>Applied Runs</th><th>Win Rate w/ Curse</th><th>Delta (vs Overall)</th><th>Lv.3 Win Rate</th></tr></thead><tbody><tr class="warn-row">
+        <td>铅铸重靴 (<code>lead_boots</code>)</td>
+        <td>892 (44.60%)</td>
+        <td>3.92%</td>
+        <td>-2.58%</td>
+        <td>2.40% (n=167)</td>
+      </tr>
+<tr class="warn-row">
+        <td>碎甲裂痕 (<code>fragile_armor</code>)</td>
+        <td>938 (46.90%)</td>
+        <td>6.29%</td>
+        <td>-0.21%</td>
+        <td>1.82% (n=165)</td>
+      </tr>
+<tr class="warn-row">
+        <td>渊墟狂躁 (<code>frenzy_enemies</code>)</td>
+        <td>947 (47.35%)</td>
+        <td>5.17%</td>
+        <td>-1.33%</td>
+        <td>1.78% (n=169)</td>
+      </tr>
+<tr class="warn-row">
+        <td>贪婪蚀金 (<code>greedy_tax</code>)</td>
+        <td>898 (44.90%)</td>
+        <td>6.46%</td>
+        <td>-0.04%</td>
+        <td>3.85% (n=156)</td>
+      </tr>
+<tr class="warn-row">
+        <td>迟滞力场 (<code>heavy_atmosphere</code>)</td>
+        <td>913 (45.65%)</td>
+        <td>3.61%</td>
+        <td>-2.89%</td>
+        <td>1.32% (n=152)</td>
+      </tr></tbody></table>
+
+  <h2>Per-Floor Mortality Curve</h2>
+  <table><thead><tr><th>Floor</th><th>Entries</th><th>Clears</th><th>Deaths</th><th>Floor Mortality</th><th>Death Causes</th></tr></thead><tbody><tr>
+        <td>Floor 1</td>
+        <td>2000</td>
+        <td>710</td>
+        <td>1290</td>
+        <td><strong>64.50%</strong></td>
+        <td><code>{&quot;breach_crushed&quot;:13,&quot;dasher&quot;:95,&quot;ball_miss&quot;:532,&quot;burn&quot;:341,&quot;projectile&quot;:296,&quot;breach_death_line&quot;:13}</code></td>
+      </tr>
+<tr>
+        <td>Floor 2</td>
+        <td>677</td>
+        <td>447</td>
+        <td>230</td>
+        <td><strong>33.97%</strong></td>
+        <td><code>{&quot;ball_miss&quot;:172,&quot;burn&quot;:15,&quot;dasher&quot;:28,&quot;projectile&quot;:14,&quot;breach_death_line&quot;:1}</code></td>
+      </tr>
+<tr>
+        <td>Floor 3</td>
+        <td>404</td>
+        <td>265</td>
+        <td>139</td>
+        <td><strong>34.41%</strong></td>
+        <td><code>{&quot;ball_miss&quot;:93,&quot;dasher&quot;:16,&quot;breach_death_line&quot;:11,&quot;projectile&quot;:11,&quot;breach_crushed&quot;:3,&quot;burn&quot;:5}</code></td>
+      </tr>
+<tr>
+        <td>Floor 4</td>
+        <td>28</td>
+        <td>21</td>
+        <td>7</td>
+        <td><strong>25.00%</strong></td>
+        <td><code>{&quot;ball_miss&quot;:5,&quot;burn&quot;:1,&quot;breach_death_line&quot;:1}</code></td>
+      </tr>
+<tr>
+        <td>Floor 5</td>
+        <td>293</td>
+        <td>205</td>
+        <td>88</td>
+        <td><strong>30.03%</strong></td>
+        <td><code>{&quot;burn&quot;:8,&quot;ball_miss&quot;:55,&quot;breach_death_line&quot;:8,&quot;dasher&quot;:6,&quot;projectile&quot;:9,&quot;breach_crushed&quot;:2}</code></td>
+      </tr>
+<tr>
+        <td>Floor 6</td>
+        <td>100</td>
+        <td>74</td>
+        <td>26</td>
+        <td><strong>26.00%</strong></td>
+        <td><code>{&quot;ball_miss&quot;:18,&quot;breach_death_line&quot;:4,&quot;dasher&quot;:2,&quot;burn&quot;:2}</code></td>
+      </tr>
+<tr>
+        <td>Floor 7</td>
+        <td>0</td>
+        <td>0</td>
+        <td>0</td>
+        <td><strong>0.00%</strong></td>
+        <td><code>{}</code></td>
+      </tr>
+<tr>
+        <td>Floor 8</td>
+        <td>182</td>
+        <td>111</td>
+        <td>71</td>
+        <td><strong>39.01%</strong></td>
+        <td><code>{&quot;ball_miss&quot;:42,&quot;burn&quot;:18,&quot;projectile&quot;:11}</code></td>
+      </tr></tbody></table>
+
+  <h2>Encounter Mode Breakdown (Expedition Nodes)</h2>
+  <table><thead><tr><th>Combat Rule</th><th>Entries</th><th>Clears</th><th>Deaths</th><th>Mortality</th><th>Avg Duration</th></tr></thead><tbody><tr>
+        <td><code>standard</code></td>
+        <td>2498</td>
+        <td>944</td>
+        <td>1554</td>
+        <td><strong>62.21%</strong></td>
+        <td>49.17s</td>
+      </tr>
+<tr>
+        <td><code>siege</code></td>
+        <td>547</td>
+        <td>443</td>
+        <td>104</td>
+        <td><strong>19.01%</strong></td>
+        <td>15.06s</td>
+      </tr>
+<tr>
+        <td><code>tetris</code></td>
+        <td>457</td>
+        <td>335</td>
+        <td>122</td>
+        <td><strong>26.70%</strong></td>
+        <td>24.78s</td>
+      </tr>
+<tr>
+        <td><code>boss</code></td>
+        <td>182</td>
+        <td>111</td>
+        <td>71</td>
+        <td><strong>39.01%</strong></td>
+        <td>99.92s</td>
+      </tr></tbody></table>
+
+  <h2>Damage Source Attribution</h2>
+  <table><thead><tr><th>Source</th><th>Total Effective Damage</th><th>Share %</th></tr></thead><tbody><tr>
+        <td><code>explosive_chain</code></td>
+        <td>86,715</td>
+        <td><strong>26.80%</strong></td>
+      </tr>
+<tr>
+        <td><code>ball_charged</code></td>
+        <td>79,926</td>
+        <td><strong>24.71%</strong></td>
+      </tr>
+<tr>
+        <td><code>ball_passive</code></td>
+        <td>64,687</td>
+        <td><strong>20.00%</strong></td>
+      </tr>
+<tr>
+        <td><code>arcane_volley</code></td>
+        <td>27,452</td>
+        <td><strong>8.49%</strong></td>
+      </tr>
+<tr>
+        <td><code>laser_crossbow</code></td>
+        <td>23,514</td>
+        <td><strong>7.27%</strong></td>
+      </tr>
+<tr>
+        <td><code>parry_deflect</code></td>
+        <td>22,528</td>
+        <td><strong>6.96%</strong></td>
+      </tr>
+<tr>
+        <td><code>ball_strike</code></td>
+        <td>14,479</td>
+        <td><strong>4.48%</strong></td>
+      </tr>
+<tr>
+        <td><code>melee_cleave</code></td>
+        <td>2,570</td>
+        <td><strong>0.79%</strong></td>
+      </tr>
+<tr>
+        <td><code>relic_lightning</code></td>
+        <td>1,635</td>
+        <td><strong>0.51%</strong></td>
+      </tr></tbody></table>
+
+  <h2>Phase 4 Prototype Re-Evaluation (Same 2,000 Held-Out Seeds)</h2>
+       <table><thead><tr><th>Prototype</th><th>Baseline Win Rate</th><th>Proto Win Rate</th><th>Delta</th><th>Entropy (Before -> After)</th><th>Lv.3 Out-of-Band Items</th></tr></thead><tbody>
+       <tr>
+             <td><strong>Decision 1 Prototype: Hero Rebalance (Buff Vanguard reach/+6s shield &amp; Duelist; trim Arcanist 10s-&gt;4s shield)</strong> (<code>proto_a_hero_rebalance</code>)</td>
+             <td>6.50%</td>
+             <td>6.45%</td>
+             <td>-0.05%</td>
+             <td>3.862 -> 3.871 bits</td>
+             <td>27 -> 26</td>
+           </tr>
+<tr>
+             <td><strong>Decision 2 Prototype: Pool Rework (Buff Red trap thorns_bulwark &amp; counter_guard; unblock Common Relics; cap twin_split)</strong> (<code>proto_b_augment_rebalance</code>)</td>
+             <td>6.50%</td>
+             <td>6.65%</td>
+             <td>+0.15%</td>
+             <td>3.862 -> 3.853 bits</td>
+             <td>27 -> 28</td>
+           </tr>
+<tr>
+             <td><strong>Decision 3 Prototype: Map Streamlining (Cut Siege 0.75%-mortality pinata branch in Expedition &amp; Row 6 double campfire)</strong> (<code>proto_c_map_streamlined</code>)</td>
+             <td>6.50%</td>
+             <td>2.50%</td>
+             <td>-4.00%</td>
+             <td>3.862 -> 3.851 bits</td>
+             <td>27 -> 28</td>
+           </tr>
+       </tbody></table>
+  <h2>Phase 3: 800p (1280×800) Frame Budget Trace</h2>
+       <p>GL Renderer: <code>ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)</code> | Software GL: <strong>true</strong> | <code>EXT_disjoint_timer_query_webgl2</code>: <strong>true</strong></p>
+       <ul>
+         <li>Render CPU ms (n=19): p50=5.8ms | p99=18.1ms | p99.9=18.1ms | max=18.7ms</li>
+         <li>Frame Interval ms: p50=758.3ms | p99=941.3ms | p99.9=941.3ms</li>
+         <li>Shader Compile: 52.2ms | First Frame Render: 110.1ms | &gt;50ms Hitches: 0</li>
+         <li><code>renderer.info</code>: draw calls=416 (peak 443), triangles=43698 (peak 44338), geometries=208, textures=6, programs=17</li>
+         <li>JS Heap MB: initial=37.77, peak=37.77, deltaPeak=0</li>
+       </ul>
+</body>
+</html>

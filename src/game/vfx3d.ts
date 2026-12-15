@@ -154,9 +154,10 @@ void main() {
 }
 `;
 
-// 4. Flowing FBM Plasma Ball Trail Shader
+// 4. Flowing FBM Plasma Ball Trail Shader with Comic Ink Rim
 const TRAIL_FRAG = `
 uniform float uTime;
+uniform float uChargeBoost;
 uniform vec3 uColorCore;
 uniform vec3 uColorEdge;
 varying vec2 vUv;
@@ -165,16 +166,18 @@ ${NOISE_GLSL}
 void main() {
   // vUv.x: 0 = ball head, 1 = tail tip; vUv.y: 0..1 across width
   float across = abs(vUv.y - 0.5) * 2.0;
-  float alongFade = pow(1.0 - vUv.x, 1.55);
-  float n = vnoise(vec2(vUv.x * 6.5 - uTime * 11.0, vUv.y * 4.0));
+  float alongFade = pow(1.0 - vUv.x, 1.45);
+  float n = vnoise(vec2(vUv.x * 7.2 - uTime * (11.0 + uChargeBoost * 6.0), vUv.y * 4.5));
 
-  float coreBand = exp(-pow(across / mix(0.65, 0.18, vUv.x), 2.0));
-  float outerWisp = exp(-pow(across / 0.85, 2.0)) * (0.45 + 0.55 * n);
-  float alpha = clamp((coreBand * 0.9 + outerWisp * 0.5) * alongFade, 0.0, 1.0);
+  float coreBand = exp(-pow(across / mix(0.66, 0.16, vUv.x), 2.0));
+  float outerWisp = exp(-pow(across / 0.88, 2.0)) * (0.42 + 0.58 * n);
+  float alpha = clamp((coreBand * 0.94 + outerWisp * 0.56) * alongFade, 0.0, 1.0);
   if (alpha < 0.01) discard;
 
-  vec3 col = mix(uColorEdge, uColorCore, clamp(coreBand * (1.0 - vUv.x * 0.6), 0.0, 1.0));
-  gl_FragColor = vec4(col * 1.35, alpha * 0.88);
+  float edgeInk = smoothstep(0.55, 0.88, across) * (1.0 - vUv.x * 0.4) * 0.24;
+  vec3 col = mix(uColorEdge, uColorCore, clamp(coreBand * (1.0 - vUv.x * 0.55), 0.0, 1.0));
+  col = mix(col, vec3(0.06, 0.05, 0.08), edgeInk);
+  gl_FragColor = vec4(col * (1.35 + uChargeBoost * 0.28), alpha * 0.92);
 }
 `;
 
@@ -282,6 +285,7 @@ export class VfxSystem3D {
   public readonly telegraphMat: THREE.ShaderMaterial;
 
   private lastUpdateTime = 0;
+  private chargedEmberAccum = 0;
 
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
@@ -433,15 +437,17 @@ export class VfxSystem3D {
     }
 
     if (ev.kind === 'parry') {
-      this.spawnShockwave(wx, wz, 4.4, 0.44, new THREE.Color(0xffffff), new THREE.Color(0xfde047));
-      this.spawnSlash(wx, wz - 0.15, 3.8, 0.3, new THREE.Color(0xffffff), new THREE.Color(0xfbbf24), 0);
-      this.spawnSparks(ev.x, ev.y, '#fde047', 24, 380, 0.45);
+      this.spawnShockwave(wx, wz, 4.9, 0.46, new THREE.Color(0xffffff), new THREE.Color(0xfde047));
+      this.spawnShockwave(wx, wz, 2.9, 0.28, new THREE.Color(0xfffbeb), new THREE.Color(0xf59e0b));
+      this.spawnSlash(wx, wz - 0.15, 4.1, 0.32, new THREE.Color(0xffffff), new THREE.Color(0xfbbf24), 0);
+      this.spawnSparks(ev.x, ev.y, '#fde047', 28, 410, 0.48);
       return;
     }
 
     if (ev.kind === 'dash') {
-      this.spawnShockwave(wx, wz, 2.8, 0.32, new THREE.Color(0xe0f2fe), new THREE.Color(0x5b9bd5));
-      this.spawnSparks(ev.x, ev.y, '#7dd3fc', 14, 280, 0.35);
+      this.spawnShockwave(wx, wz, 3.0, 0.32, new THREE.Color(0xe0f2fe), new THREE.Color(0x5b9bd5));
+      this.spawnSlash(wx, wz, 2.6, 0.22, new THREE.Color(0xf0f9ff), new THREE.Color(0x60a5fa), ev.angle ?? 0);
+      this.spawnSparks(ev.x, ev.y, '#7dd3fc', 18, 320, 0.36);
       return;
     }
 
@@ -622,10 +628,17 @@ export class VfxSystem3D {
       sp.mesh.scale.set(sp.size * stretch * (0.4 + lifeRatio * 0.7), sp.size * (0.4 + lifeRatio * 0.7), 1);
     }
 
-    // Update Ball Comet Trails
+    // Update Ball Comet Trails + Charged Ember Shedding
+    this.chargedEmberAccum += dt;
+    const emitChargedEmber = this.chargedEmberAccum >= 0.042;
+    if (emitChargedEmber) this.chargedEmberAccum = 0;
+
     const activeIds = new Set<number>();
     for (const ball of balls) {
       if (ball.stuckToPaddle || ball.trail.length < 2) continue;
+      if (emitChargedEmber && (ball.charged || (ball.rallyCount ?? 0) >= 4)) {
+        this.spawnSparks(ball.x, ball.y, ball.charged ? '#fb923c' : '#fde047', 1, 95, 0.24);
+      }
       if (this.trails.size >= MAX_TRAIL_BALLS && !this.trails.has(ball.id)) continue;
       activeIds.add(ball.id);
       let slot = this.trails.get(ball.id);
@@ -676,6 +689,7 @@ export class VfxSystem3D {
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
+        uChargeBoost: { value: 0 },
         uColorCore: { value: new THREE.Color(0xfef3c7) },
         uColorEdge: { value: new THREE.Color(0x5b9bd5) },
       },
@@ -696,20 +710,25 @@ export class VfxSystem3D {
   private syncTrailSlot(slot: TrailSlot, ball: Ball, time: number): void {
     const pts = ball.trail;
     const pos = slot.positions;
-    const baseHalfW = ball.charged ? 0.24 : 0.15 + Math.min(0.1, (ball.rallyCount ?? 0) * 0.018);
+    const rally = ball.rallyCount ?? 0;
+    const baseHalfW = ball.charged ? 0.28 : 0.16 + Math.min(0.11, rally * 0.02);
 
     if (ball.charged) {
-      slot.mat.uniforms.uColorCore.value.setHex(0xffffff);
-      slot.mat.uniforms.uColorEdge.value.setHex(0x67e8f9);
-    } else if ((ball.rallyCount ?? 0) >= 4) {
-      slot.mat.uniforms.uColorCore.value.setHex(0xe0fcff);
-      slot.mat.uniforms.uColorEdge.value.setHex(0x06b6d4);
-    } else if ((ball.rallyCount ?? 0) >= 2) {
-      slot.mat.uniforms.uColorCore.value.setHex(0xcffafe);
+      slot.mat.uniforms.uColorCore.value.setHex(0xfffbeb);
+      slot.mat.uniforms.uColorEdge.value.setHex(0xf97316);
+      slot.mat.uniforms.uChargeBoost.value = 1.0;
+    } else if (rally >= 4) {
+      slot.mat.uniforms.uColorCore.value.setHex(0xfff4cc);
+      slot.mat.uniforms.uColorEdge.value.setHex(0xf59e0b);
+      slot.mat.uniforms.uChargeBoost.value = 0.65;
+    } else if (rally >= 2) {
+      slot.mat.uniforms.uColorCore.value.setHex(0xfef9c3);
       slot.mat.uniforms.uColorEdge.value.setHex(0x22d3ee);
+      slot.mat.uniforms.uChargeBoost.value = 0.3;
     } else {
       slot.mat.uniforms.uColorCore.value.setHex(0xe0f2fe);
       slot.mat.uniforms.uColorEdge.value.setHex(0x38bdf8);
+      slot.mat.uniforms.uChargeBoost.value = 0.0;
     }
     slot.mat.uniforms.uTime.value = time;
 

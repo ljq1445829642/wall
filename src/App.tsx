@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AchievementToast, CodexModal } from './components/CodexModal';
 import { CampfireModal, EventModal, ShopModal } from './components/AdventureModals';
 import { ExpeditionMapModal } from './components/ExpeditionMapModal';
 import {
@@ -10,11 +11,22 @@ import {
   PauseModal,
 } from './components/GameModals';
 import { HudOverlay } from './components/HudOverlay';
+import { InkTransitionCurtain } from './components/InkTransitionCurtain';
 import { RelicScrollBanner } from './components/RelicArtwork';
 import { SettingsModal } from './components/SettingsModal';
+import { StoryChronicleModal } from './components/StoryChronicleModal';
 import { TitleOverlay } from './components/TitleOverlay';
+import {
+  AchievementDef,
+  AchievementState,
+  evaluateAchievements,
+  loadAchievements,
+} from './game/achievements';
+import { shouldTriggerInkTransition } from './game/combatFeel';
 import { INITIAL_LIVES, MAX_LIVES } from './game/constants';
+import { CURSE_MAP } from './game/curses';
 import { PrismBreakerEngine } from './game/engine';
+import { loadRunHistory, recordRunHistory, RunHistoryEntry } from './game/history';
 import {
   getBestLeaderboardScore,
   loadLeaderboard,
@@ -22,11 +34,20 @@ import {
 } from './game/leaderboard';
 import { bankRunProgress, loadMetaState, purchaseMetaUpgrade } from './game/meta';
 import { RELIC_MAP } from './game/relics';
+import { AUGMENT_MAP } from './game/roguelike';
 import { GameSettings, loadSettings, resetSettings } from './game/settings';
+import { ActiveRunSave, loadActiveRun } from './game/runSave';
 import { STATUS_EFFECT_MAP } from './game/statusEffects';
 import {
+  loadStoryProgress,
+  recordStoryMilestone,
+  StoryProgressState,
+} from './game/story';
+import {
   AugmentId,
+  CurseId,
   GameMode,
+  GamePhase,
   HeroId,
   HudSnapshot,
   LeaderboardEntry,
@@ -41,17 +62,36 @@ export default function App() {
   const engineRef = useRef<PrismBreakerEngine | null>(null);
 
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>(() => loadLeaderboard());
+  const [runHistory, setRunHistory] = useState<RunHistoryEntry[]>(() => loadRunHistory());
   const [metaState, setMetaState] = useState<MetaState>(() => loadMetaState());
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
   const [selectedHero, setSelectedHero] = useState<HeroId>('vanguard');
+  const [selectedMode, setSelectedMode] = useState<GameMode>('expedition');
+  const [selectedCalamity, setSelectedCalamity] = useState<number>(0);
   const [showHeroSelect, setShowHeroSelect] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showArmory, setShowArmory] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showCodex, setShowCodex] = useState(false);
+  const [achievements, setAchievements] = useState<AchievementState>(() => loadAchievements());
+  const [storyProgress, setStoryProgress] = useState<StoryProgressState>(() => loadStoryProgress());
+  const [pendingPrologueStart, setPendingPrologueStart] = useState<{
+    heroId: HeroId;
+    mode: GameMode;
+    calamityLevel: number;
+  } | null>(null);
+  const [achievementQueue, setAchievementQueue] = useState<AchievementDef[]>([]);
+  const [activeAchievementToast, setActiveAchievementToast] = useState<AchievementDef | null>(null);
+  const [savedRun, setSavedRun] = useState<ActiveRunSave | null>(() => loadActiveRun());
   const [muted, setMuted] = useState(() => loadSettings().muted);
   const prevRelicsRef = useRef<RelicId[]>([]);
+  const prevPhaseRef = useRef<GamePhase | null>(null);
+  const prevBossCountRef = useRef(0);
+  const recordedRunRef = useRef(false);
+  const [inkTransitionSeq, setInkTransitionSeq] = useState(0);
   const [relicScrollQueue, setRelicScrollQueue] = useState<RelicId[]>([]);
   const [activeScrollRelic, setActiveScrollRelic] = useState<RelicId | null>(null);
+  const [scrollBannerTooltipHovered, setScrollBannerTooltipHovered] = useState(false);
 
   const initialBest = getBestLeaderboardScore(leaderboard);
   const [hud, setHud] = useState<HudSnapshot>({
@@ -75,6 +115,8 @@ export default function App() {
     bossHp: 0,
     bossMaxHp: 0,
     laserTime: 0,
+    laserCooldown: 0,
+    laserCooldownMax: 0.95,
     wideTime: 0,
     shieldTime: 0,
     parryCooldown: 0,
@@ -134,6 +176,12 @@ export default function App() {
     inkSplatterIntensity: 0,
     statusEffects: [],
     popups: [],
+    clearConditionText: '',
+    clearConditionDetail: '',
+    remainingBricks: 0,
+    remainingEnemies: 0,
+    calamityLevel: 0,
+    gamepadConnected: false,
   });
 
   useEffect(() => {
@@ -181,10 +229,23 @@ export default function App() {
       setSelectedHero(urlHero);
     }
 
+    const calParam = Number(params.get('calamity') || '0');
+    const urlCalamity =
+      Number.isFinite(calParam) && calParam >= 0 && calParam <= 5 ? Math.floor(calParam) : 0;
+    if (calParam > 0) {
+      setSelectedCalamity(urlCalamity);
+    }
+
+    const seedRaw = params.get('seed');
+    const urlSeed =
+      seedRaw !== null && Number.isFinite(Number(seedRaw)) && Number(seedRaw) > 0
+        ? Math.floor(Number(seedRaw)) >>> 0
+        : undefined;
+
     if (params.get('autostart') === '1') {
       const stageParam = Number(params.get('stage') || '1');
       const startStage = Number.isFinite(stageParam) && stageParam >= 1 ? Math.floor(stageParam) : 1;
-      engine.startNewGame(urlMode === 'expedition' ? startStage : 0, false, urlMode, urlHero);
+      engine.startNewGame(urlMode === 'expedition' ? startStage : 0, false, urlMode, urlHero, urlCalamity, urlSeed);
       const relicParam = params.get('relic');
       if (relicParam) {
         const ids = relicParam
@@ -210,10 +271,49 @@ export default function App() {
         }
       }
       const splatterParam = params.get('splatter');
-      if (splatterParam === 'damage' || splatterParam === 'clear') {
+      if (splatterParam === 'damage' || splatterParam === 'clear' || splatterParam === 'parry') {
         window.setTimeout(() => {
           engine.triggerInkSplatter(splatterParam, 0.9);
         }, 250);
+      }
+      const augmentParam = params.get('augment');
+      if (augmentParam) {
+        const augIds = augmentParam
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s): s is AugmentId => s in AUGMENT_MAP);
+        if (augIds.length > 0) {
+          window.setTimeout(() => {
+            augIds.forEach((id) => engine.grantAugment(id));
+          }, 150);
+        }
+      }
+      const curseParam = params.get('curse');
+      if (curseParam) {
+        const curseIds = curseParam
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s): s is CurseId => s in CURSE_MAP);
+        if (curseIds.length > 0) {
+          window.setTimeout(() => {
+            curseIds.forEach((id) => engine.applyCurse(id));
+          }, 150);
+        }
+      }
+      const powerupParam = params.get('powerup');
+      if (powerupParam) {
+        const kinds = powerupParam
+          .split(',')
+          .map((s) => s.trim())
+          .filter(
+            (s): s is 'multiball' | 'laser' | 'wide' | 'shield' | 'life' =>
+              s === 'multiball' || s === 'laser' || s === 'wide' || s === 'shield' || s === 'life'
+          );
+        if (kinds.length > 0) {
+          window.setTimeout(() => {
+            kinds.forEach((k) => engine.grantPowerUp(k));
+          }, 180);
+        }
       }
       const rallyParam = params.get('rally');
       if (rallyParam) {
@@ -227,8 +327,56 @@ export default function App() {
           }, 300 + idx * 750);
         });
       }
+    } else if (params.get('draft') === '1') {
+      engine.startNewGame(1, false, 'expedition', urlHero);
+      window.setTimeout(() => {
+        const augParam = params.get('augment');
+        const preferredIds = augParam
+          ? augParam
+              .split(',')
+              .map((s) => s.trim())
+              .filter((s): s is AugmentId => s in AUGMENT_MAP)
+          : undefined;
+        engine.openDraftForPreview(preferredIds);
+      }, 150);
     } else if (params.get('map') === '1') {
       engine.startNewGame(0, false, 'expedition', urlHero);
+      const relicParam = params.get('relic');
+      if (relicParam) {
+        const ids = relicParam
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s): s is RelicId => s in RELIC_MAP);
+        if (ids.length > 0) {
+          window.setTimeout(() => {
+            ids.forEach((id) => engine.grantRelic(id));
+          }, 250);
+        }
+      }
+      const augmentParam = params.get('augment');
+      if (augmentParam) {
+        const augIds = augmentParam
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s): s is AugmentId => s in AUGMENT_MAP);
+        if (augIds.length > 0) {
+          window.setTimeout(() => {
+            augIds.forEach((id) => engine.grantAugment(id));
+          }, 250);
+        }
+      }
+      const curseParam = params.get('curse');
+      if (curseParam) {
+        const curseIds = curseParam
+          .split(',')
+          .map((s) => s.trim())
+          .filter((s): s is CurseId => s in CURSE_MAP);
+        if (curseIds.length > 0) {
+          window.setTimeout(() => {
+            curseIds.forEach((id) => engine.applyCurse(id));
+          }, 250);
+        }
+      }
     }
 
     return () => {
@@ -244,10 +392,42 @@ export default function App() {
     setShowHeroSelect(true);
   }, []);
 
-  const handleConfirmHeroStart = useCallback((heroId: HeroId) => {
-    setSelectedHero(heroId);
+  const handleConfirmHeroStart = useCallback(
+    (heroId: HeroId, mode: GameMode, calamityLevel: number) => {
+      setSelectedHero(heroId);
+      setSelectedMode(mode);
+      setSelectedCalamity(calamityLevel);
+      setShowHeroSelect(false);
+      if (mode === 'expedition' && !storyProgress.seenPrologue) {
+        setPendingPrologueStart({ heroId, mode, calamityLevel });
+        return;
+      }
+      engineRef.current?.startNewGame(0, true, mode, heroId, calamityLevel);
+    },
+    [storyProgress.seenPrologue]
+  );
+
+  const handleProceedFromPrologue = useCallback(() => {
+    const target = pendingPrologueStart;
+    setPendingPrologueStart(null);
+    setStoryProgress((prev) => recordStoryMilestone(prev, { seenPrologue: true }));
+    if (target) {
+      engineRef.current?.startNewGame(0, true, target.mode, target.heroId, target.calamityLevel);
+    }
+  }, [pendingPrologueStart]);
+
+  const handleContinueRun = useCallback(() => {
+    const latest = loadActiveRun();
+    if (!latest) return;
+    setSavedRun(latest);
+    setSelectedHero(latest.heroId);
+    setSelectedMode(latest.gameMode);
+    setSelectedCalamity(latest.calamityLevel ?? 0);
     setShowHeroSelect(false);
-    engineRef.current?.startNewGame(0, true, 'expedition', heroId);
+    setShowLeaderboard(false);
+    setShowArmory(false);
+    setShowSettings(false);
+    engineRef.current?.restoreSavedRun(latest);
   }, []);
 
   const handleRestartGame = useCallback(() => {
@@ -258,8 +438,14 @@ export default function App() {
     const isUrlOverride =
       new URLSearchParams(window.location.search).get('mode') === 'siege' ||
       new URLSearchParams(window.location.search).get('mode') === 'tetris';
-    engineRef.current?.startNewGame(0, true, isUrlOverride ? hud.gameMode : 'expedition', selectedHero);
-  }, [hud.gameMode, selectedHero]);
+    engineRef.current?.startNewGame(
+      0,
+      true,
+      isUrlOverride ? hud.gameMode : selectedMode,
+      selectedHero,
+      selectedCalamity
+    );
+  }, [hud.gameMode, selectedMode, selectedHero, selectedCalamity]);
 
   const handleSelectMapNode = useCallback((nodeId: string) => {
     engineRef.current?.selectMapNode(nodeId);
@@ -294,6 +480,20 @@ export default function App() {
   const handleResetSettings = useCallback(() => {
     const defaults = resetSettings();
     handleUpdateSettings(defaults);
+  }, [handleUpdateSettings]);
+
+  const handleReloadSaveBackup = useCallback(() => {
+    const nextMeta = loadMetaState();
+    const nextSettings = loadSettings();
+    const nextLeaderboard = loadLeaderboard();
+    setMetaState(nextMeta);
+    setAchievements(loadAchievements());
+    setStoryProgress(loadStoryProgress());
+    setRunHistory(loadRunHistory());
+    setLeaderboard(nextLeaderboard);
+    handleUpdateSettings(nextSettings);
+    engineRef.current?.updateMetaState(nextMeta);
+    engineRef.current?.setBestScore(getBestLeaderboardScore(nextLeaderboard));
   }, [handleUpdateSettings]);
 
   const handleParry = useCallback(() => {
@@ -370,9 +570,19 @@ export default function App() {
     [hud.score, hud.stage]
   );
 
-  // Bind Enter / Space on Title screen to open Hero Select (unless a specific menu item is focused)
+  // Bind Enter / Space on Title screen to activate primary action (Continue if savedRun exists, else Hero Select)
   useEffect(() => {
-    if (hud.phase !== 'title' || showLeaderboard || showArmory || showHeroSelect || showSettings) return;
+    if (
+      hud.phase !== 'title' ||
+      showLeaderboard ||
+      showArmory ||
+      showHeroSelect ||
+      showSettings ||
+      showCodex ||
+      pendingPrologueStart
+    ) {
+      return;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Enter' || e.code === 'Space') {
         const activeEl = document.activeElement as HTMLElement | null;
@@ -380,14 +590,152 @@ export default function App() {
           return;
         }
         e.preventDefault();
-        handleOpenHeroSelect();
+        if (savedRun) {
+          handleContinueRun();
+        } else {
+          handleOpenHeroSelect();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [hud.phase, showLeaderboard, showArmory, showHeroSelect, showSettings, handleOpenHeroSelect]);
+  }, [
+    hud.phase,
+    savedRun,
+    showLeaderboard,
+    showArmory,
+    showHeroSelect,
+    showSettings,
+    showCodex,
+    pendingPrologueStart,
+    handleContinueRun,
+    handleOpenHeroSelect,
+  ]);
+
+  // Global Escape handler to close stacked sub-modals cleanly (SettingsModal manages its own capture Esc)
+  useEffect(() => {
+    if (showSettings) return;
+    if (!showCodex && !showArmory && !showHeroSelect && !showLeaderboard) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Escape') return;
+      e.preventDefault();
+      if (showCodex) {
+        setShowCodex(false);
+      } else if (showArmory) {
+        setShowArmory(false);
+      } else if (showLeaderboard) {
+        setShowLeaderboard(false);
+      } else if (showHeroSelect) {
+        setShowHeroSelect(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showSettings, showCodex, showArmory, showHeroSelect, showLeaderboard]);
 
   const showCombatHud = hud.phase === 'playing' || hud.phase === 'paused';
+
+  useEffect(() => {
+    if (shouldTriggerInkTransition(prevPhaseRef.current, hud.phase)) {
+      setInkTransitionSeq((s) => s + 1);
+    }
+    prevPhaseRef.current = hud.phase;
+    if (hud.phase === 'title' || hud.phase === 'playing' || hud.phase === 'map') {
+      recordedRunRef.current = false;
+    }
+    if ((hud.phase === 'gameover' || hud.phase === 'victory') && !hud.isTutorial && !recordedRunRef.current) {
+      recordedRunRef.current = true;
+      setRunHistory(
+        recordRunHistory({
+          heroId: hud.heroId,
+          mode: hud.gameMode,
+          calamityLevel: hud.calamityLevel ?? 0,
+          outcome: hud.phase === 'victory' ? 'victory' : 'defeat',
+          stage: hud.stage,
+          score: hud.score,
+          maxCombo: hud.maxCombo,
+          parriesCount: hud.parriesCount,
+          shardsEarned: hud.shardsEarned,
+          relicCount: hud.activeRelics.length,
+        })
+      );
+    }
+    if (hud.phase === 'title' || hud.phase === 'gameover' || hud.phase === 'victory') {
+      setSavedRun(loadActiveRun());
+    }
+  }, [
+    hud.phase,
+    hud.isTutorial,
+    hud.heroId,
+    hud.gameMode,
+    hud.calamityLevel,
+    hud.stage,
+    hud.score,
+    hud.maxCombo,
+    hud.parriesCount,
+    hud.shardsEarned,
+    hud.activeRelics.length,
+  ]);
+
+  // Evaluate Steam-style achievements on key gameplay milestones
+  useEffect(() => {
+    const res = evaluateAchievements(achievements, hud);
+    if (res.changed) {
+      setAchievements(res.nextState);
+    }
+    if (res.newlyUnlocked.length > 0) {
+      setAchievementQueue((prev) => [...prev, ...res.newlyUnlocked]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    hud.phase,
+    hud.heroId,
+    hud.parriesCount,
+    hud.combo,
+    hud.maxCombo,
+    hud.bossesDefeated,
+    hud.outcome,
+    hud.activeRelics.length,
+    hud.bricksCleared,
+    hud.siegeWave,
+    hud.tetrisClearedCount,
+    hud.activeCurses.length,
+    hud.calamityLevel,
+  ]);
+
+  // Persist chronicle region unlocks & boss defeats as the player progresses
+  useEffect(() => {
+    if (hud.isTutorial || hud.phase === 'title') {
+      prevBossCountRef.current = 0;
+      return;
+    }
+    const bossJustDefeated = hud.bossesDefeated > prevBossCountRef.current;
+    prevBossCountRef.current = hud.bossesDefeated;
+    const runOutcome =
+      hud.phase === 'victory' ? 'victory' : hud.phase === 'gameover' ? 'defeat' : null;
+    if (hud.stage > 1 || bossJustDefeated || runOutcome !== null) {
+      setStoryProgress((prev) =>
+        recordStoryMilestone(prev, {
+          stageReached: hud.stage,
+          bossDefeated: bossJustDefeated,
+          outcome: runOutcome,
+        })
+      );
+    }
+  }, [hud.phase, hud.stage, hud.bossesDefeated, hud.isTutorial]);
+
+  useEffect(() => {
+    if (activeAchievementToast || achievementQueue.length === 0) return;
+    const [next, ...rest] = achievementQueue;
+    setActiveAchievementToast(next);
+    setAchievementQueue(rest);
+  }, [activeAchievementToast, achievementQueue]);
+
+  useEffect(() => {
+    if (!activeAchievementToast) return;
+    const timer = window.setTimeout(() => setActiveAchievementToast(null), 3800);
+    return () => window.clearTimeout(timer);
+  }, [activeAchievementToast]);
 
   // Detect newly gained relics outside combat HUD (event/shop/map) and queue unrolling scroll banner;
   // when HudOverlay is mounted (playing/paused), HudOverlay owns the center scroll -> corner flight animation.
@@ -415,26 +763,37 @@ export default function App() {
   }, [activeScrollRelic, relicScrollQueue]);
 
   useEffect(() => {
-    if (!activeScrollRelic) return;
+    if (!activeScrollRelic || scrollBannerTooltipHovered) return;
     const timer = window.setTimeout(() => {
       setActiveScrollRelic(null);
-    }, 3550);
+    }, 4850);
     return () => window.clearTimeout(timer);
-  }, [activeScrollRelic]);
+  }, [activeScrollRelic, scrollBannerTooltipHovered]);
 
   const scrollRelicDef = activeScrollRelic ? RELIC_MAP[activeScrollRelic] : null;
 
   return (
-    <main className="relative h-full w-full overflow-hidden bg-[#0b0d14]">
+    <main className="relative h-full w-full overflow-hidden bg-[#141926]">
       {/* Isolated Three.js WebGL Mount — never unmounts on HUD updates */}
       <div ref={mountRef} className="absolute inset-0 cursor-crosshair" />
 
       {hud.phase === 'title' && (
         <TitleOverlay
           muted={muted}
-          hasModalOpen={showLeaderboard || showArmory || showHeroSelect || showSettings}
+          language={settings.language}
+          hasModalOpen={
+            showLeaderboard ||
+            showArmory ||
+            showHeroSelect ||
+            showSettings ||
+            showCodex ||
+            Boolean(pendingPrologueStart)
+          }
+          savedRun={savedRun}
+          onContinueRun={handleContinueRun}
           onStart={handleOpenHeroSelect}
           onStartTutorial={handleStartTutorial}
+          onOpenCodex={() => setShowCodex(true)}
           onOpenSettings={() => setShowSettings(true)}
           onOpenArmory={() => setShowArmory(true)}
           onOpenLeaderboard={() => setShowLeaderboard(true)}
@@ -442,15 +801,28 @@ export default function App() {
         />
       )}
 
-      {showHeroSelect && hud.phase === 'title' && (
+      {showHeroSelect && hud.phase === 'title' && !pendingPrologueStart && (
         <HeroSelectModal
           selectedHero={selectedHero}
+          selectedMode={selectedMode}
+          selectedCalamity={selectedCalamity}
+          language={settings.language}
           onSelectHero={(heroId) => {
             setSelectedHero(heroId);
             engineRef.current?.setSelectedHero(heroId);
           }}
+          onSelectMode={setSelectedMode}
+          onSelectCalamity={setSelectedCalamity}
           onConfirm={handleConfirmHeroStart}
           onClose={() => setShowHeroSelect(false)}
+        />
+      )}
+
+      {pendingPrologueStart && hud.phase === 'title' && (
+        <StoryChronicleModal
+          heroId={pendingPrologueStart.heroId}
+          language={settings.language}
+          onProceed={handleProceedFromPrologue}
         />
       )}
 
@@ -458,6 +830,7 @@ export default function App() {
         <HudOverlay
           hud={hud}
           muted={muted}
+          settings={settings}
           onToggleMute={handleToggleMute}
           onPause={handlePause}
           onParry={handleParry}
@@ -470,6 +843,7 @@ export default function App() {
         <ExpeditionMapModal
           hud={hud}
           expeditionMap={hud.expeditionMap}
+          language={settings.language}
           onSelectNode={handleSelectMapNode}
           onOpenArmory={() => setShowArmory(true)}
           onQuitToTitle={handleQuitToTitle}
@@ -481,6 +855,7 @@ export default function App() {
           event={hud.activeEvent}
           lives={hud.lives}
           gold={hud.gold}
+          language={settings.language}
           onChoose={handleChooseEventOption}
           onContinue={handleFinishEvent}
         />
@@ -493,6 +868,7 @@ export default function App() {
           lives={hud.lives}
           maxLives={hud.maxLives}
           activeCursesCount={hud.activeCurses.length}
+          language={settings.language}
           onBuy={handleBuyShopItem}
           onLeave={handleLeaveShop}
         />
@@ -505,6 +881,7 @@ export default function App() {
           forgeBonusDamage={hud.forgeBonusDamage}
           activeCursesCount={hud.activeCurses.length}
           campfireDone={hud.campfireDone}
+          language={settings.language}
           onAction={handleCampfireAction}
           onLeave={handleLeaveCampfire}
         />
@@ -513,6 +890,8 @@ export default function App() {
       {showLeaderboard && hud.phase === 'title' && (
         <LeaderboardModal
           entries={leaderboard}
+          history={runHistory}
+          language={settings.language}
           onClose={() => setShowLeaderboard(false)}
         />
       )}
@@ -520,6 +899,7 @@ export default function App() {
       {showArmory && (
         <ArmoryModal
           meta={metaState}
+          language={settings.language}
           onUpgrade={handlePurchaseUpgrade}
           onClose={() => setShowArmory(false)}
         />
@@ -530,6 +910,7 @@ export default function App() {
           stage={hud.stage}
           choices={hud.draftChoices}
           activeAugments={hud.activeAugments}
+          language={settings.language}
           onSelect={handleSelectAugment}
         />
       )}
@@ -537,6 +918,9 @@ export default function App() {
       {hud.phase === 'paused' && (
         <PauseModal
           hud={hud}
+          language={settings.language}
+          keyBindings={settings.keyBindings}
+          gamepadConnected={hud.gamepadConnected}
           onResume={handleResume}
           onOpenSettings={() => setShowSettings(true)}
           onRestart={handleRestartGame}
@@ -548,6 +932,7 @@ export default function App() {
         <GameOverModal
           hud={hud}
           leaderboard={leaderboard}
+          language={settings.language}
           onSaveScore={handleSaveScore}
           onOpenArmory={() => setShowArmory(true)}
           onPlayAgain={handleRestartGame}
@@ -559,12 +944,31 @@ export default function App() {
           settings={settings}
           onChange={handleUpdateSettings}
           onReset={handleResetSettings}
+          onReloadSave={handleReloadSaveBackup}
           onClose={() => setShowSettings(false)}
         />
       )}
-      {scrollRelicDef && hud.phase !== 'title' && !showCombatHud && (
-        <RelicScrollBanner key={scrollRelicDef.id} relic={scrollRelicDef} />
+      {showCodex && (
+        <CodexModal
+          achievements={achievements}
+          storyProgress={storyProgress}
+          leaderboard={leaderboard}
+          runHistory={runHistory}
+          language={settings.language}
+          onClose={() => setShowCodex(false)}
+        />
       )}
+      {activeAchievementToast && (
+        <AchievementToast achievement={activeAchievementToast} language={settings.language} />
+      )}
+      {scrollRelicDef && hud.phase !== 'title' && !showCombatHud && (
+        <RelicScrollBanner
+          key={scrollRelicDef.id}
+          relic={scrollRelicDef}
+          onTooltipHoverChange={setScrollBannerTooltipHovered}
+        />
+      )}
+      <InkTransitionCurtain transitionSeq={inkTransitionSeq} />
     </main>
   );
 }
